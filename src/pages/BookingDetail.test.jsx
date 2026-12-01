@@ -810,13 +810,24 @@ describe('BookingDetail · consistent cards', () => {
     expect(screen.getByRole('heading', { name: 'Before you go' })).toBeInTheDocument()
   })
 
-  it('drops Add to calendar and the packing list after the session', async () => {
+  it('drops When, Where and the packing list after the session', async () => {
+    givenAddress('12 Club Street, Singapore 069410', {
+      arrival: 'Lift B to #04-56, ring the bell',
+      phone: '+6591234567',
+    })
     givenBooking(detailBooking({ sessions: { ...detailBooking().sessions, starts_at: hoursFromNow(-5) } }))
     renderDetail()
-    expect(await screen.findByRole('heading', { name: 'When' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'How was it with Mei Ling?' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'When' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add to calendar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Invite a friend' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Where' })).not.toBeInTheDocument()
+    expect(screen.queryByText('12 Club Street, Singapore 069410')).not.toBeInTheDocument()
+    expect(screen.queryByText('Lift B to #04-56, ring the bell')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Call' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Before you go' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Invite a friend' })).toBeInTheDocument()
+    expect(supabase.rpc).not.toHaveBeenCalledWith('listing_address', expect.anything())
+    expect(supabase.rpc).not.toHaveBeenCalledWith('booking_host_contact', expect.anything())
   })
 
   it('drops Add to calendar and the packing list on a cancelled booking', async () => {
