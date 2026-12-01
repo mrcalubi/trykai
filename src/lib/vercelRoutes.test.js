@@ -18,20 +18,45 @@ const robots = readFileSync(resolve(root, 'public/robots.txt'), 'utf8')
 const appPaths = [...appSource.matchAll(/path="([^"]+)"/g)].map(([, path]) => path).filter((path) => path !== '*')
 const UUID = '0b6c2f1e-8d1a-4f43-9a7e-2c5d8e9f1a2b'
 
-/** Vercel route source (path-to-regexp style) as an anchored RegExp. */
+/**
+ * Vercel route source (path-to-regexp style) as an anchored RegExp, with
+ * named groups for its parameters. Follows what Vercel really does:
+ * `:name` is one segment, `:name(re)` is that regex, and `:name*` is any
+ * number of segments but no trailing slash (so `/ingest/:path*` never matched
+ * PostHog's `/ingest/e/`).
+ */
 function sourcePattern(source) {
   const pattern = source
-    .replace(/\./g, '\\.')
-    .replace(/:[A-Za-z]+\*/g, '.*')
-    .replace(/:[A-Za-z]+/g, '[^/]+')
+    .split(/(:[A-Za-z]+(?:\([^)]*\)|\*)?)/)
+    .map((part) => {
+      const param = part.match(/^:([A-Za-z]+)(?:\(([^)]*)\)|(\*))?$/)
+      if (!param) return part.replace(/\./g, '\\.')
+      const [, name, custom, star] = param
+      if (custom !== undefined) return `(?<${name}>${custom})`
+      if (star) return `(?<${name}>[^/]+(?:/[^/]+)*)?`
+      return `(?<${name}>[^/]+)`
+    })
+    .join('')
   return new RegExp(`^${pattern}$`)
+}
+
+function ruleFor(path) {
+  return vercel.rewrites.find((rewrite) => !rewrite.has && sourcePattern(rewrite.source).test(path))
 }
 
 /** Where Vercel sends a path: a rewrite destination, a static file, or 404. */
 function destinationFor(path) {
   if (path === '/') return '/index.html'
-  const rule = vercel.rewrites.find((rewrite) => !rewrite.has && sourcePattern(rewrite.source).test(path))
+  const rule = ruleFor(path)
   return rule ? rule.destination : '404'
+}
+
+/** The full URL a rewrite forwards to, with its parameters filled in. */
+function forwardedUrl(path) {
+  const rule = ruleFor(path)
+  if (!rule) return '404'
+  const params = sourcePattern(rule.source).exec(path).groups ?? {}
+  return rule.destination.replace(/:([A-Za-z]+)\*?/g, (_, name) => params[name] ?? '')
 }
 
 describe('vercel.json app routes', () => {
@@ -61,10 +86,23 @@ describe('vercel.json app routes', () => {
 
 describe('PostHog proxy', () => {
   it('forwards /ingest to PostHog EU, static files first', () => {
-    expect(destinationFor('/ingest/static/array.js')).toBe('https://eu-assets.i.posthog.com/static/:path*')
-    expect(destinationFor('/ingest/array/phc_x/config.js')).toBe('https://eu-assets.i.posthog.com/array/:path*')
-    expect(destinationFor('/ingest/e/')).toBe('https://eu.i.posthog.com/:path*')
-    expect(destinationFor('/ingest/i/v0/e/')).toBe('https://eu.i.posthog.com/:path*')
+    expect(forwardedUrl('/ingest/static/array.js')).toBe('https://eu-assets.i.posthog.com/static/array.js')
+    expect(forwardedUrl('/ingest/array/phc_x/config.js')).toBe('https://eu-assets.i.posthog.com/array/phc_x/config.js')
+    expect(forwardedUrl('/ingest/flags')).toBe('https://eu.i.posthog.com/flags')
+  })
+
+  it('keeps the trailing slash PostHog puts on every event URL', () => {
+    // posthog-js posts to /e/ and /i/v0/e/. A `:path*` rule skips these and
+    // Vercel serves our 404 page instead, so no event ever arrives.
+    expect(forwardedUrl('/ingest/e/')).toBe('https://eu.i.posthog.com/e/')
+    expect(forwardedUrl('/ingest/i/v0/e/')).toBe('https://eu.i.posthog.com/i/v0/e/')
+    expect(forwardedUrl('/ingest/flags/')).toBe('https://eu.i.posthog.com/flags/')
+  })
+
+  it('models Vercel so a `:path*` rule would fail the test above', () => {
+    const star = sourcePattern('/ingest/:path*')
+    expect(star.test('/ingest/e')).toBe(true)
+    expect(star.test('/ingest/e/')).toBe(false)
   })
 
   it('matches the path analytics.js sends to', () => {

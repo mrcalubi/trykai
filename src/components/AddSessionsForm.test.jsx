@@ -71,11 +71,17 @@ function renderForm(props = {}) {
 }
 
 beforeEach(() => {
+  // Keep today+1 and today+2 in the same month. selectCalendarDate only clicks
+  // Next month, so tapping an earlier date after a later one fails at a
+  // month boundary (29 Nov 2026: tomorrow is 30 Nov, the day after is 1 Dec).
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-10T02:00:00Z'))
   window.sessionStorage.clear()
   HTMLElement.prototype.scrollIntoView = vi.fn()
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   delete HTMLElement.prototype.scrollIntoView
 })
 

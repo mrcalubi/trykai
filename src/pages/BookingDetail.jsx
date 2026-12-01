@@ -342,7 +342,10 @@ export default function BookingDetail() {
     const listing = data.sessions?.listings
     const listingId = listing?.id
     const hostId = listing?.host_id
-    if (data.status === 'confirmed' && listingId) {
+    // The exact address, directions and host phone are for getting there:
+    // once the session is over the guest no longer needs them.
+    const sessionOver = sessionHasEnded(sessionForReview(data.sessions), new Date())
+    if (data.status === 'confirmed' && listingId && !sessionOver) {
       const [{ data: revealed }, { data: arrival }, { data: contact }, revealedPlaces] = await Promise.all([
         supabase.rpc('listing_address', { listing_id: listingId }),
         supabase.rpc('listing_arrival_instructions', { listing_id: listingId }),
@@ -638,7 +641,7 @@ export default function BookingDetail() {
     return { name, different }
   }
 
-  const whereCard = address ? (
+  const whereCard = address && !ended ? (
     <section className="booking-card booking-where">
       <h2 className="booking-card__title">Where</h2>
       {placeName ? <p className="booking-where__place">{placeName}</p> : null}
@@ -955,7 +958,7 @@ export default function BookingDetail() {
             </section>
           ) : null}
 
-          {whenCard}
+          {ended ? null : whenCard}
           {seatsOpenForClaims ? (
             <WhosComing
               booking={booking}
