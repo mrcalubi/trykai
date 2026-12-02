@@ -1080,6 +1080,8 @@ The Edge Function log line `send-reminders {...}` includes `review_emails_sent`,
 
 # Day One guests and bring a friend
 
+> **Bring a friend ended 2 December 2026.** Friends' seats pay the booking fee again. To bring the offer back, set `BRING_A_FRIEND_FEE_WAIVER = true` in `supabase/functions/_shared/booking.ts` and ship it through the normal PR (the site and `create-payment-intent` both read it).
+
 **Day One:** the first 50 people with a confirmed seat before 1 December 2026 (Singapore time) get a numbered "Day One #N" badge on their profile for good. Booking it or taking a friend's seat both count. The banner on browse, listing and profile pages rotates between "Be one of our first 50 guests" (with a days-left chip) and "Bring a friend, skip their booking fee"; tapping it shows the details. Below 20 spots it says "Only N Day One spots left". It disappears at launch.
 
 Who has a number (production SQL rules apply):

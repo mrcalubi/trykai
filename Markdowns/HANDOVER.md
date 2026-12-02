@@ -65,7 +65,7 @@ Details and reasons are in DECISIONS.md under the same dates. All of it is on pr
 - **Review prompts and reminders** (#258, `00051`): the hourly `send-reminders` job asks both sides to review after a session and nudges on day 5. `which_migrations.sql` (#250) tells you which migrations a database has.
 - **Booking page cards match** (#254), host join state and payout wording fixes (#253, #257).
 - **Telegram host updates** (#260, `00052`): a host connects Telegram once in Settings; booking, cancel, move, reminder and review emails also arrive as one Telegram line. Two bots (staging and production), each with its own webhook. Caleb set both up on 9 November.
-- **Bring a friend** (#261): a booking pays the booking fee once, on one seat, however many guests. The listing card, checkout and receipt spell out the saving.
+- **Bring a friend** (#261): a booking paid the booking fee once, on one seat, however many guests. **Switched off 2 December 2026** (`BRING_A_FRIEND_FEE_WAIVER = false` in `_shared/booking.ts`); the listing still shows the group saving, worded as "Booking together costs less than booking alone."
 - **Day One guests** (#261, `00053`): the first 50 people with a confirmed seat before 1 December get a numbered Day One badge on their profile for good. The database hands out numbers (lowest free number, so a deleted row is reused).
 - **Launch banner**: deep coral bar under the nav on home, listings and profiles. It rotates "Be one of our first 50" (with days left) and "Bring a friend, skip their fee"; tap for details. Shorter wording on phones. Gone after launch.
 - **Home and profile** (#263): the home chip reads "Sessions from $X"; a host's own profile also shows their guest side. The 3 November Telegram band was removed: no page can paint over Telegram's own see-through header, so that strip is accepted (#262 declined).
@@ -116,7 +116,7 @@ Details and reasons are in DECISIONS.md under the same dates.
 | | Rule | Code |
 |---|---|---|
 | Guest price | Host price + 12% (S$2.50 floor), rounded up to the dollar; group discount 5/10/15/20% on the lesson only | `booking.ts`, `pricing.js` |
-| Booking fee on groups | Charged once per booking, on one seat's price (bring a friend, 8 November). PayNow total never drops below lesson + add-ons | `seatBookingFeeCents`, `calculateGuestCharge` |
+| Booking fee on groups | 12% of the whole lesson, S$2.50 floor once per booking (bring-a-friend waiver off since 2 December; switch `BRING_A_FRIEND_FEE_WAIVER`). PayNow total never drops below lesson + add-ons | `bookingFeeBaseCents`, `seatBookingFeeCents`, `calculateGuestCharge` |
 | PayNow | Sliding 5/4/3/2% off the whole card total, add-ons included | `paynowDiscountRate` |
 | Add-ons | `ceil(host price × 1.12)` per unit; host keeps the host price | `calculateBookingCharge` |
 | Host fee | 10% of the **lesson only**, after the host's first 3 confirmed bookings; founding hosts never | `hostPayoutBreakdown` |

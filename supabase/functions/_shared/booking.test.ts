@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BRING_A_FRIEND_FEE_WAIVER,
+  bookingFeeBaseCents,
   bookTogetherSavingCents,
   seatBookingFeeCents,
   CARD_FEE_FLOOR_CENTS,
@@ -347,10 +349,10 @@ describe('prepareBooking', () => {
       ok: true,
       guestsCount: 2,
       paymentRail: 'card',
-      // 2 × S$23.75 (5% group discount) + one booking fee (12% of one seat)
+      // 2 × S$23.75 (5% group discount) + 12% of the S$47.50 lesson = S$53.20 → S$54
       lessonAmount: 4750,
-      totalAmount: 5100,
-      platformFee: 350,
+      totalAmount: 5400,
+      platformFee: 650,
     })
   })
 
@@ -365,10 +367,10 @@ describe('prepareBooking', () => {
       ok: true,
       guestsCount: 4,
       paymentRail: 'card',
-      // 4 × S$25, one booking fee of S$3 for the first seat only
+      // 4 × S$25 + 12% of the S$100 lesson
       lessonAmount: 10000,
-      totalAmount: 10300,
-      platformFee: 300,
+      totalAmount: 11200,
+      platformFee: 1200,
     })
   })
 
@@ -1011,22 +1013,30 @@ describe('prepareCheckoutAddons', () => {
   })
 })
 
-describe('bring a friend: one booking fee per booking', () => {
-  it('charges the booking fee on the first seat only', () => {
+describe('booking fee per booking (bring-a-friend waiver off since 2 December 2026)', () => {
+  it('is off, and the fee base follows the switch', () => {
+    expect(BRING_A_FRIEND_FEE_WAIVER).toBe(false)
+    expect(bookingFeeBaseCents(4500, 3)).toBe(4500)
+    expect(bookingFeeBaseCents(4500, 3, false)).toBe(4500)
+    // with the waiver back on, only one seat's share carries the fee
+    expect(bookingFeeBaseCents(4500, 3, true)).toBe(1500)
+    expect(bookingFeeBaseCents(4500, 0, true)).toBe(4500)
+  })
+
+  it('charges 12% of the whole lesson, S$2.50 floor once', () => {
     expect(seatBookingFeeCents(1500)).toBe(250)
     expect(seatBookingFeeCents(5000)).toBe(600)
-    // 3 × S$15: S$45 + S$2.50 = S$47.50, rounded up to S$48
-    expect(calculateGuestCharge(4500, 'card', 3)).toEqual({ lessonAmount: 4500, totalAmount: 4800, platformFee: 300 })
-    // one seat is unchanged
-    expect(calculateGuestCharge(1500, 'card', 1)).toEqual(calculateGuestCharge(1500, 'card'))
+    // 3 × S$15: S$45 + S$5.40 = S$50.40, rounded up to S$51
+    expect(calculateGuestCharge(4500, 'card', 3)).toEqual({ lessonAmount: 4500, totalAmount: 5100, platformFee: 600 })
+    // seats no longer change the price
+    expect(calculateGuestCharge(4500, 'card', 3)).toEqual(calculateGuestCharge(4500, 'card'))
     expect(calculateGuestCharge(1500, 'card', 0)).toEqual(calculateGuestCharge(1500, 'card'))
   })
 
   it('never lets the PayNow discount reach the host\'s money', () => {
-    // 10 × S$15: S$152.50 → S$153; 2% off would be S$149.94, below the S$150 lesson
     const paynow = calculateGuestCharge(15000, 'paynow', 10)
-    expect(paynow.totalAmount).toBe(15000)
-    expect(paynow.platformFee).toBe(0)
+    expect(paynow.totalAmount).toBeGreaterThanOrEqual(15000)
+    expect(paynow.platformFee).toBeGreaterThanOrEqual(0)
     const withAddons = calculateBookingCharge({
       lessonCents: 15000,
       addons: [{ hostUnitCents: 500, quantity: 10 }],
@@ -1037,17 +1047,17 @@ describe('bring a friend: one booking fee per booking', () => {
     expect(withAddons.platformFee).toBeGreaterThanOrEqual(0)
   })
 
-  it('passes seats through calculateBookingCharge', () => {
-    const together = calculateBookingCharge({ lessonCents: 3000, rail: 'card', seats: 2 })
-    expect(together.totalAmount).toBe(3300)
+  it('gives the same total with or without seats in calculateBookingCharge', () => {
+    // S$30 + S$3.60 = S$33.60, rounded up to S$34
+    expect(calculateBookingCharge({ lessonCents: 3000, rail: 'card', seats: 2 }).totalAmount).toBe(3400)
     expect(calculateBookingCharge({ lessonCents: 3000, rail: 'card' }).totalAmount).toBe(3400)
   })
 
   it('works out what booking together saves', () => {
-    // alone: S$18 each = S$36. Together: 2 × S$14.25 (5% off) + S$2.50 = S$31
-    expect(bookTogetherSavingCents(1500, 2, true)).toBe(500)
-    // no group discount: S$36 vs S$32.50 → S$33
-    expect(bookTogetherSavingCents(1500, 2, false)).toBe(300)
+    // alone: S$18 each = S$36. Together: S$28.50 (5% off) + S$3.42 = S$31.92 → S$32
+    expect(bookTogetherSavingCents(1500, 2, true)).toBe(400)
+    // no group discount: S$36 vs S$30 + S$3.60 → S$34
+    expect(bookTogetherSavingCents(1500, 2, false)).toBe(200)
     expect(bookTogetherSavingCents(1500, 1, true)).toBe(0)
     expect(bookTogetherSavingCents(1500, Number.NaN, true)).toBe(0)
   })
