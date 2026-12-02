@@ -1095,7 +1095,7 @@ order by d.number;
 
 To take a number back (a founder or a test account): delete that row. Nobody else's number changes; the freed number goes to the next guest who books. Do it before launch week so the spot is not wasted.
 
-**Bring a friend:** a booking pays the booking fee once, for the first seat. Friends' seats have none. Nothing to switch on; it applies to every new booking. On a big group paying by card TryKai can make nothing or lose up to about S$3 to Stripe (DECISIONS.md, 8 November 2026).
+**Bring a friend (ended 2 December 2026):** while it ran, a booking paid the booking fee once, for the first seat, and friends' seats had none. It is now off (`BRING_A_FRIEND_FEE_WAIVER = false`). On a big group paying by card TryKai can make nothing or lose up to about S$3 to Stripe (DECISIONS.md, 8 November 2026).
 
 # Marketing emails
 
