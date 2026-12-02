@@ -93,8 +93,8 @@ describe('pricing.js matches booking.ts', () => {
 
   it('labels the live all-in price per person', () => {
     expect(groupPriceLabel(2500, 1)).toBe('$28 per person')
-    expect(groupPriceLabel(2500, 2)).toBe('$25.50 each · 5% group discount')
-    expect(groupPriceLabel(2500, 4, false)).toBe('$25.75 each')
+    expect(groupPriceLabel(2500, 2)).toBe('$27 each · 5% group discount')
+    expect(groupPriceLabel(2500, 4, false)).toBe('$28 each')
     expect(groupPriceLabel(135800, 1)).toBe('$1,521 per person')
     expect(discountedPerPersonCents(2500, 4)).toBe(2125)
   })

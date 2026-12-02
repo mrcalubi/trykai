@@ -1,4 +1,5 @@
 import {
+  BRING_A_FRIEND_FEE_WAIVER,
   calculateGuestCharge,
   discountedLessonCents,
   groupDiscountRate,
@@ -340,8 +341,9 @@ export type ReceiptRow = { label: string; amountCents: number | null }
 
 /**
  * Guest-facing receipt. The advertised all-in card price is the unit price so
- * a booking fee never appears as its own row. Group discount and the friends'
- * seats having no booking fee (both already inside the unit price) are noted;
+ * a booking fee never appears as its own row. Group discount (and, while the
+ * bring-a-friend waiver is on, friends' seats having no booking fee; both
+ * already inside the unit price) are noted;
  * PayNow saving is the only line with an amount taken off.
  *
  * `addsUp` is false when the rows would not sum to what the guest actually
@@ -379,7 +381,7 @@ export function receiptRows(options: {
   if (rate > 0 && cardListTotal > cardDiscountedTotal) {
     rows.push({ label: `Group discount (${Math.round(rate * 100)}%)`, amountCents: null })
   }
-  if (guestsCount > 1) {
+  if (guestsCount > 1 && BRING_A_FRIEND_FEE_WAIVER) {
     rows.push({
       label: 'Bring-a-friend saving',
       amountCents: null,

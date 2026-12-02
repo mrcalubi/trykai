@@ -1112,10 +1112,10 @@ describe('ListingDetail booking', () => {
     await user.click(await screen.findByRole('button', { name: 'Book' }))
     expect(paynowRail()).toHaveTextContent('Save $1.53')
 
-    await user.click(screen.getByRole('button', { name: 'Add a friend and save $11' }))
+    await user.click(screen.getByRole('button', { name: 'Add a friend and save $6' }))
     await user.click(cardRail())
-    expect(continueToPayment()).toHaveTextContent('Pay $91 by card')
-    expect(paynowRail()).toHaveTextContent('Save $1.82')
+    expect(continueToPayment()).toHaveTextContent('Pay $96 by card')
+    expect(paynowRail()).toHaveTextContent('Save $1.92')
   })
 
   it('tells PayNow guests to screenshot the QR only on the payment step', async () => {
@@ -1535,20 +1535,20 @@ describe('ListingDetail booking', () => {
     await user.click(cardRail())
 
     expect(screen.queryByText(/per person/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add a friend and save $5' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a friend and save $2' })).toBeInTheDocument()
     expect(continueToPayment()).toHaveTextContent('Pay $28 by card')
 
-    await user.click(screen.getByRole('button', { name: 'Add a friend and save $5' }))
-    expect(screen.getByText('Group price applied, you save $5')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add a friend and save $2' }))
+    expect(screen.getByText('Group price applied, you save $2')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add a friend/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add 1 more/ })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'More guests' }))
     await user.click(screen.getByRole('button', { name: 'More guests' }))
-    expect(screen.getByText('Group price applied, you save $24')).toBeInTheDocument()
-    expect(continueToPayment()).toHaveTextContent('Pay $88 by card')
+    expect(screen.getByText('Group price applied, you save $16')).toBeInTheDocument()
+    expect(continueToPayment()).toHaveTextContent('Pay $96 by card')
     await user.click(paynowRail())
-    expect(continueToPayment()).toHaveTextContent('Pay $86.24 with PayNow')
+    expect(continueToPayment()).toHaveTextContent('Pay $94.08 with PayNow')
   })
 
   it('shows spots left under Guests only when the session is nearly full', async () => {
@@ -1571,8 +1571,10 @@ describe('ListingDetail booking', () => {
     givenListing(makeListing({ price_per_person: 1500 }))
     givenSessions([makeSession({ id: 'session-7', spots_remaining: 4 })])
     renderPage()
-    const friend = await screen.findByText('Bring a friend, save $5.')
-    expect(screen.getByText(/Their seat skips/)).toBeInTheDocument()
+    const friend = await screen.findByText('Bring a friend, save $4.')
+    // the bring-a-friend fee waiver ended at launch, so no promise of a skipped fee
+    expect(screen.getByText(/Booking together costs less than booking alone/)).toBeInTheDocument()
+    expect(screen.queryByText(/Their seat skips/)).not.toBeInTheDocument()
     // Under "Pick a date, then a time", which is the section title on phones.
     expect(
       screen.getByText('Pick a date, then a time').compareDocumentPosition(friend) &
@@ -1585,7 +1587,7 @@ describe('ListingDetail booking', () => {
     givenSessions([makeSession({ id: 'session-7', starts_at: hoursFromNow(72), spots_remaining: 3 })])
     givenSignedIn()
     supabase.functions.invoke.mockResolvedValue({
-      data: { clientSecret: 'cs_test_1', booking_id: 'booking-1', total_amount: 9100 },
+      data: { clientSecret: 'cs_test_1', booking_id: 'booking-1', total_amount: 9600 },
       error: null,
     })
     const { user } = renderPage()

@@ -24,6 +24,7 @@ import {
 } from '../lib/sessionCalendar'
 import {
   addonGuestUnitCents,
+  BRING_A_FRIEND_FEE_WAIVER,
   bookTogetherSavingCents,
   calculateBookingCharge,
   discountedLessonCents,
@@ -883,8 +884,10 @@ export default function ListingDetail() {
         Math.min(checkoutSession.spots_remaining, MAX_GUESTS_PER_BOOKING),
       )
     : ''
-  // Bring a friend (DECISIONS.md, 8 November 2026): friends' seats skip the
-  // booking fee. Card prices, against everyone booking alone.
+  // Booking together vs everyone booking alone, card prices. While the
+  // bring-a-friend waiver is on (DECISIONS.md, 8 November 2026) this includes
+  // the friends' booking fees; since 2 December 2026 it is the group discount
+  // and the S$2.50 floor paid once.
   const friendSavingCents = bookTogetherSavingCents(listing.price_per_person, 2, groupPricing)
   const togetherSavingCents = bookTogetherSavingCents(listing.price_per_person, guestsCount, groupPricing)
   const maxBookable = checkoutSession
@@ -1469,8 +1472,10 @@ export default function ListingDetail() {
               <p className="bring-friend bring-friend--line">
                 <Icon name="users" size={16} strokeWidth={2} className="bring-friend__icon" />
                 <span>
-                  <strong>Bring a friend, save {formatCents(friendSavingCents)}.</strong> Their seat skips
-                  the booking fee.
+                  <strong>Bring a friend, save {formatCents(friendSavingCents)}.</strong>{' '}
+                  {BRING_A_FRIEND_FEE_WAIVER
+                    ? 'Their seat skips the booking fee.'
+                    : 'Booking together costs less than booking alone.'}
                 </span>
               </p>
             )}
