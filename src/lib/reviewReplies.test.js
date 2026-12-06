@@ -6,6 +6,7 @@ import {
   fetchReviewReplies,
   loadRepliesInto,
   mergeReplies,
+  notifyReplyEmail,
   replaceReply,
   REPLY_MAX_LENGTH,
   saveReviewReply,
@@ -82,6 +83,12 @@ describe('review replies', () => {
     supabase.rpc.mockResolvedValueOnce({ data: [REPLY], error: null })
     expect(await saveReviewReply('r1', ' Thanks! ')).toEqual({ reply: REPLY })
     expect(supabase.rpc).toHaveBeenCalledWith('reply_to_review', { p_review_id: 'r1', p_body: 'Thanks!' })
+    await vi.waitFor(() =>
+      expect(supabase.functions.invoke).toHaveBeenCalledWith(
+        'review-reply-email',
+        expect.objectContaining({ body: { review_id: 'r1' } }),
+      ),
+    )
     supabase.rpc.mockResolvedValueOnce({ data: REPLY, error: null })
     expect(await saveReviewReply('r1', 'Thanks!')).toEqual({ reply: REPLY })
   })
@@ -98,6 +105,19 @@ describe('review replies', () => {
     expect(await saveReviewReply('r1', 'Hi')).toEqual({ error: "Couldn't save your reply. Try again." })
     supabase.rpc.mockRejectedValueOnce(new Error('offline'))
     expect(await saveReviewReply('r1', 'Hi')).toEqual({ error: "Couldn't save your reply. Try again." })
+  })
+
+  it('does not email the guest when the save fails', async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: {} })
+    await saveReviewReply('r1', 'Hi')
+    expect(supabase.functions.invoke).not.toHaveBeenCalled()
+  })
+
+  it('asks for the guest email without throwing when the function fails', async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: { access_token: 't' } } })
+    supabase.functions.invoke.mockRejectedValueOnce(new Error('down'))
+    await expect(notifyReplyEmail('r1')).resolves.toBeUndefined()
+    await expect(notifyReplyEmail('')).resolves.toBeUndefined()
   })
 
   it('deletes a reply', async () => {
