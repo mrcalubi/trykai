@@ -15216,13 +15216,14 @@ body.add-dates-open {
   border-top: 1px solid var(--border);
 }
 
-/* One time on the chosen day: "9:00 – 10:30 am  4 spots left", then only what
-   the guest hasn't picked yet: "Wheel-thrown mug · Bishan". */
+/* One time on the chosen day, with the spots always on the line below it so
+   short and long times look the same: "9:00 – 10:30 am" / "4 spots left".
+   Then only what the guest hasn't picked yet: "Wheel-thrown mug · Bishan". */
 .session-card__when {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   margin: 0;
 }
 
