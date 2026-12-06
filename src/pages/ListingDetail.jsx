@@ -79,7 +79,7 @@ import {
   sessionsAt,
   teamNote,
 } from '../lib/listingLocations'
-import { landingFor, sessionsOfClass } from '../lib/classCalendar'
+import { landingFor, sessionsOfClass, withoutClosed } from '../lib/classCalendar'
 import { usePageTitle } from '../lib/pageTitle'
 import { MOSAIC_VISIBLE_PHOTOS } from '../lib/listingPhotos'
 import { hostRatingFromRpc } from '../lib/twoWayReviews'
@@ -785,6 +785,10 @@ export default function ListingDetail() {
 
   const monthCacheKey = visibleMonth ? `${id}:${visibleMonth}` : null
   const monthSessions = monthCacheKey ? sessionsByMonth[monthCacheKey] : undefined
+  // Guests never see a session past the booking cutoff: it can't be booked, and
+  // a day of "Booking closed" cards is a dead end. The host still sees them.
+  const shownMonthSessions =
+    monthSessions && !isOwnListing ? withoutClosed(monthSessions, listing.booking_cutoff_hours) : monthSessions
   const activeTypes = sessionTypes.active
   const filterType = activeTypes.find((type) => type.id === typeFilter) ?? null
   const multiPlace = places.several
@@ -794,7 +798,7 @@ export default function ListingDetail() {
   const placeOf = (session) => (multiPlace ? (places.byId[session?.location_id]?.name ?? '') : '')
   const sessionsByDay = monthSessions
     ? groupSessionsByDay(
-        sessionsAt(sessionsOfType(monthSessions, filterType?.id), shownPlace?.id),
+        sessionsAt(sessionsOfType(shownMonthSessions, filterType?.id), shownPlace?.id),
         visibleMonth,
       )
     : {}

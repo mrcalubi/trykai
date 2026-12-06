@@ -2090,7 +2090,23 @@ describe('ListingDetail booking cutoff', () => {
     expect(selects).toBeGreaterThanOrEqual(2)
   })
 
-  it('keeps a session inside the cutoff visible with Booking closed and no Book button', async () => {
+  it('hides a session inside the cutoff from guests and shows the next one they can book', async () => {
+    givenListing(makeListing({ booking_cutoff_hours: 48, users: { stripe_payouts_enabled: true } }))
+    givenSessions([
+      makeSession({ id: 'session-soon', starts_at: hoursFromNow(24), spots_remaining: 8 }),
+      makeSession({ id: 'session-later', starts_at: hoursFromNow(72), spots_remaining: 4 }),
+    ])
+    givenReviews([])
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Book' })).toBeEnabled()
+    expect(screen.getAllByRole('button', { name: 'Book' })).toHaveLength(1)
+    expect(screen.queryByText('Booking closed')).not.toBeInTheDocument()
+    expect(screen.queryByText('8 spots')).not.toBeInTheDocument()
+  })
+
+  it('still shows the host their own session inside the cutoff as Booking closed', async () => {
+    givenSignedIn(makeAuthSession({ user: { id: 'host-1' } }))
     givenListing(makeListing({ booking_cutoff_hours: 3, users: { stripe_payouts_enabled: true } }))
     givenSessions([makeSession({ id: 'session-soon', starts_at: hoursFromNow(2), spots_remaining: 4 })])
     givenReviews([])
@@ -2098,7 +2114,6 @@ describe('ListingDetail booking cutoff', () => {
 
     expect(await screen.findByText('Booking closed')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Book' })).not.toBeInTheDocument()
-    expect(screen.getByText(/spots left/)).toBeInTheDocument()
   })
 })
 

@@ -12,6 +12,15 @@ export function sessionsOfClass(sessions, classId) {
   return classId ? all.filter((session) => session.type_id === classId) : all
 }
 
+/**
+ * Sessions a guest can still book or see as full: those inside the listing's
+ * cutoff are left out, so the calendar has no dot for a day that is all
+ * "Booking closed". Full sessions stay; they show the class is popular.
+ */
+export function withoutClosed(sessions, cutoffHours, now = Date.now()) {
+  return (sessions ?? []).filter((session) => !isBookingClosed(session.starts_at, cutoffHours, now))
+}
+
 /** A date a guest can still book: not past the listing's cutoff, not full. */
 export function isBookable(session, cutoffHours, now = Date.now()) {
   return (
