@@ -144,19 +144,39 @@ export function addonGuestUnitCents(hostCents: number): number {
 }
 
 /**
- * Booking fee for one seat: 12% of that seat's lesson price, S$2.50 floor.
- * Bring a friend (DECISIONS.md, 8 November 2026): a booking pays this once,
- * for the first seat, whatever the number of guests. Friends' seats carry no
- * booking fee.
+ * Bring a friend (DECISIONS.md, 8 November 2026): when on, a booking pays the
+ * booking fee once, on one seat's price, so friends' seats carry no fee.
+ * Turned off 2 December 2026 after launch: the fee is 12% of the whole
+ * (group-discounted) lesson again, S$2.50 floor once per booking, as before
+ * 8 November. Flip back to true to bring the offer back; nothing else changes.
+ * Bookings already made keep the amounts stored on them.
  */
+export const BRING_A_FRIEND_FEE_WAIVER = false
+
+/**
+ * The lesson amount the booking fee is charged on: one seat's share while the
+ * waiver is on, the whole lesson otherwise. `waiver` is a parameter only so
+ * tests can cover both settings.
+ */
+export function bookingFeeBaseCents(
+  lessonCents: number,
+  seats = 1,
+  waiver = BRING_A_FRIEND_FEE_WAIVER,
+): number {
+  const seatCount = Math.max(1, Math.floor(Number(seats) || 1))
+  return waiver ? Math.round(lessonCents / seatCount) : lessonCents
+}
+
+/** Booking fee on a lesson amount: 12%, S$2.50 floor. */
 export function seatBookingFeeCents(seatLessonCents: number): number {
   return Math.max(Math.round(seatLessonCents * CARD_FEE_RATE), CARD_FEE_FLOOR_CENTS)
 }
 
 /**
  * How much a group saves by booking together instead of each person booking
- * alone at the one-seat price: the friends' booking fees plus any group
- * discount, card prices. 0 for one guest.
+ * alone at the one-seat price, card prices: any group discount, the S$2.50
+ * floor paid once, and (only while BRING_A_FRIEND_FEE_WAIVER is on) the
+ * friends' booking fees. 0 for one guest.
  */
 export function bookTogetherSavingCents(
   pricePerPerson: number,
@@ -175,8 +195,8 @@ export function bookTogetherSavingCents(
 }
 
 /**
- * Card path: the booking fee for one seat (above) on top of the whole
- * lesson, then the all-in total is rounded UP to the next whole dollar.
+ * Card path: the booking fee (above; on one seat only while the bring-a-friend
+ * waiver is on) on top of the whole lesson, then the all-in total is rounded UP to the next whole dollar.
  * `seats` is the number of guests in `lessonCents` (1 for a single seat, the
  * default). PayNow takes `paynowDiscountRate` off that same all-in total but
  * never below the lesson, so the discount can only come out of TryKai's fee.
@@ -189,7 +209,7 @@ export function calculateGuestCharge(
   seats = 1,
 ): GuestCharge {
   const seatCount = Math.max(1, Math.floor(Number(seats) || 1))
-  const cardFee = seatBookingFeeCents(Math.round(lessonCents / seatCount))
+  const cardFee = seatBookingFeeCents(bookingFeeBaseCents(lessonCents, seatCount))
   const cardTotal = roundUpToDollar(lessonCents + cardFee)
 
   if (rail === 'paynow') {
@@ -246,7 +266,7 @@ export function calculateBookingCharge(options: {
   lessonCents: number
   addons?: BookingAddonLine[]
   rail: PaymentRail
-  /** Guests in `lessonCents`. The booking fee is charged on one seat only. */
+  /** Guests in `lessonCents`. Only matters while BRING_A_FRIEND_FEE_WAIVER is on. */
   seats?: number
 }): BookingCharge {
   const addons = options.addons ?? []

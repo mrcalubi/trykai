@@ -7,6 +7,7 @@
  */
 
 import {
+  BRING_A_FRIEND_FEE_WAIVER,
   addonGuestUnitCents,
   bookTogetherSavingCents,
   calculateBookingCharge,
@@ -27,6 +28,7 @@ import {
 import { formatCents } from './cancellationPolicy'
 
 export {
+  BRING_A_FRIEND_FEE_WAIVER,
   addonGuestUnitCents,
   bookTogetherSavingCents,
   calculateBookingCharge,
