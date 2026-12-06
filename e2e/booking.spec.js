@@ -52,7 +52,7 @@ test.describe('listing detail', () => {
     await expect(page.getByRole('button', { name: 'Book' })).toBeEnabled()
   })
 
-  test('keeps a session inside the cutoff visible but closed', async ({ page }) => {
+  test('hides a session inside the cutoff from guests', async ({ page }) => {
     await stubAllExternalCalls(page, {
       listings: [{ ...LATTE_ART, booking_cutoff_hours: 3 }],
       sessions: [{ ...OPEN_SESSION, starts_at: hoursFromNow(2), spots_remaining: 3, status: 'open' }],
@@ -60,7 +60,8 @@ test.describe('listing detail', () => {
     })
     await page.goto('/listings/listing-latte')
 
-    await expect(page.getByText('Booking closed')).toBeVisible()
+    await expect(page.getByText(/^No sessions in /)).toBeVisible()
+    await expect(page.getByText('Booking closed')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Book' })).toHaveCount(0)
   })
 

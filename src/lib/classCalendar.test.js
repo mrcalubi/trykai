@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isBookable, landingFor, sessionsOfClass } from './classCalendar'
+import { isBookable, landingFor, sessionsOfClass, withoutClosed } from './classCalendar'
 
 const NOW = Date.parse('2026-11-16T04:00:00Z') // Mon 16 Nov, noon in Singapore
 
@@ -18,6 +18,14 @@ describe('class calendar', () => {
   it('sorts and filters by class', () => {
     expect(sessionsOfClass(ALL, null).map((item) => item.id)).toEqual(['soon', 'sat-am', 'sat', 'full', 'dec'])
     expect(sessionsOfClass(ALL, 't2').map((item) => item.id)).toEqual(['sat-am', 'full', 'dec'])
+  })
+
+  it('leaves out sessions past the cutoff but keeps full ones', () => {
+    expect(withoutClosed(ALL, 3, NOW).map((item) => item.id)).toEqual(['dec', 'sat', 'full', 'sat-am'])
+    // A 48-hour cutoff from noon Monday closes Wednesday noon and earlier.
+    const WED = session('wed', '2026-11-18T02:00:00Z', 't1') // 10 am Wednesday
+    expect(withoutClosed([WED, SAT], 48, NOW).map((item) => item.id)).toEqual(['sat'])
+    expect(withoutClosed(null, 3, NOW)).toEqual([])
   })
 
   it('knows what a guest can still book', () => {
