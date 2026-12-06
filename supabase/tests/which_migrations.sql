@@ -84,7 +84,8 @@ checks(migration, what, applied) as (
         and p.proname = 'add_listing_session'
         and pg_get_functiondef(p.oid) like '%already on%'
     )),
-    ('00058', 'reviews.edited_at', exists (select 1 from c where table_name = 'reviews' and column_name = 'edited_at'))
+    ('00058', 'reviews.edited_at', exists (select 1 from c where table_name = 'reviews' and column_name = 'edited_at')),
+    ('00062', 'review_replies.guest_notified_at', exists (select 1 from c where table_name = 'review_replies' and column_name = 'guest_notified_at'))
 )
 select migration, case when applied then 'applied' else 'MISSING' end as status, what
 from checks

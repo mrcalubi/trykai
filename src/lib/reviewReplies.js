@@ -64,6 +64,25 @@ export function checkReplyBody(body) {
 
 const SAVE_ERROR = "Couldn't save your reply. Try again."
 
+/**
+ * Emails the guest that the host replied (review-reply-email). Only the first
+ * save sends; the function ignores edits. Never awaited, never throws.
+ */
+export async function notifyReplyEmail(reviewId) {
+  if (!reviewId) return
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    await supabase.functions.invoke('review-reply-email', {
+      body: { review_id: reviewId },
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+    })
+  } catch {
+    // Best effort: the reply already saved.
+  }
+}
+
 /** { reply } on success, { error } otherwise. */
 export async function saveReviewReply(reviewId, body) {
   const { text, error: invalid } = checkReplyBody(body)
@@ -82,6 +101,7 @@ export async function saveReviewReply(reviewId, body) {
     }
     const row = Array.isArray(data) ? data[0] : data
     if (!row) return { error: SAVE_ERROR }
+    void notifyReplyEmail(reviewId)
     return { reply: row }
   } catch {
     return { error: SAVE_ERROR }
