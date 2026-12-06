@@ -38,6 +38,7 @@ const FUNCTIONS = [
   'report-booking-problem',
   'reschedule-booking',
   'review-emails',
+  'review-reply-email',
   'send-reminders',
   'singpass-callback',
   'singpass-start',
