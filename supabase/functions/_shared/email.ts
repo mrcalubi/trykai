@@ -964,6 +964,32 @@ export function reviewNudgeGuestHtml(options: {
   )
 }
 
+export function reviewReplyGuestSubject(hostName: string): string {
+  return `${hostName} replied to your review`
+}
+
+export function reviewReplyGuestHtml(options: {
+  siteUrl: string
+  guestName?: string | null
+  hostName: string
+  listingId: string
+  listingTitle: string
+  reply: string
+}): string {
+  const base = emailSiteUrl(options.siteUrl)
+  const host = options.hostName.trim() || 'Your host'
+  return wrapEmail(
+    `${emailHeading(reviewReplyGuestSubject(host))}
+    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(host)} replied to your review of <strong>${escapeHtml(options.listingTitle)}</strong>:</p>
+    <p style="margin:0 0 16px;padding:12px 16px;background:${EMAIL_COLORS.cream};border-radius:12px;white-space:pre-wrap;">${escapeHtml(options.reply)}</p>
+    ${primaryButton(`${base}/listings/${encodeURIComponent(options.listingId)}#reviews`, 'See the reply')}
+    ${emailSignOff('see-you')}`,
+    base,
+    `${host} replied to your review`,
+  )
+}
+
 export function reviewPrivateNoteOpsSubject(): string {
   return 'Private note on a review'
 }
