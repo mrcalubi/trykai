@@ -427,6 +427,10 @@ Deliberately held as buffer. If everything is on track, use it for final polish,
 
 Who does what: Caleb applies migrations and sets secrets. Claude and Cursor never hold a Supabase access token, and nobody pastes secrets into chat. `SUPABASE_ACCESS_TOKEN` lives only in GitHub Actions secrets.
 
+## Nudges: who is waiting, and bumping hosts
+
+Admins with Telegram connected (Settings → Connect Telegram) get a message each time a guest newly nudges a listing with no dates. Send **/nudges** to the TryKai bot at any time for the full list, longest waiting first, with each host's phone and email. Bump the host; once they add dates, everyone keen is emailed automatically and the listing drops off the list. The command only answers admins.
+
 ## Bookings view and new-booking alerts
 
 **Who booked what:** `/admin/bookings` on the site (signed in as an admin; "Bookings" in the menu). Upcoming classes, or latest bookings including cancellations. No SQL needed.

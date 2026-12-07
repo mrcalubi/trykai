@@ -23,6 +23,7 @@ Deno.serve(async (req) => {
     )
     const outcome = await handleTelegramUpdate(admin, update ?? {}, {
       token: Deno.env.get('TELEGRAM_BOT_TOKEN'),
+      siteUrl: Deno.env.get('SITE_URL'),
     })
     console.log('telegram-webhook', outcome)
   } catch (err) {

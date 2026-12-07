@@ -11,6 +11,7 @@ import {
   TELEGRAM_REPLIES,
   telegramDeepLink,
 } from './telegram.ts'
+import { formatNudgeDigest, loadOpenNudges } from './adminNudges.ts'
 
 type Result<T> = PromiseLike<{ data: T | null; error: { message?: string } | null }>
 
@@ -50,7 +51,7 @@ type TelegramUpdate = {
   }
 }
 
-export type UpdateOutcome = 'linked' | 'bad_code' | 'stopped' | 'help' | 'ignored'
+export type UpdateOutcome = 'linked' | 'bad_code' | 'stopped' | 'help' | 'ignored' | 'nudges'
 
 /**
  * Handle one Telegram update. Only private chats; only /start CODE and /stop
@@ -59,7 +60,7 @@ export type UpdateOutcome = 'linked' | 'bad_code' | 'stopped' | 'help' | 'ignore
 export async function handleTelegramUpdate(
   admin: AdminLike,
   update: TelegramUpdate,
-  options: { token: string | undefined; now?: Date; send?: typeof sendTelegram },
+  options: { token: string | undefined; now?: Date; send?: typeof sendTelegram; siteUrl?: string },
 ): Promise<UpdateOutcome> {
   const message = update?.message
   const chatId = message?.chat?.id
@@ -101,6 +102,29 @@ export async function handleTelegramUpdate(
     await (admin.from('telegram_link_codes').delete().eq('code', code) as Result<unknown>)
     await reply(TELEGRAM_REPLIES.connected)
     return 'linked'
+  }
+
+  // Admin only: every listing with open nudges, so a founder can bump hosts.
+  // Anyone else gets the usual help line, so the command stays invisible.
+  if (isCommand(text, 'nudges')) {
+    // One chat can be linked to more than one account, so look for any admin.
+    const { data: admins } = await (admin
+      .from('users')
+      .select('id')
+      .eq('telegram_chat_id', chatId)
+      .eq('is_admin', true)
+      .limit(1) as Result<{ id: string }[]>)
+    if (admins?.length) {
+      let body: string
+      try {
+        body = formatNudgeDigest(await loadOpenNudges(admin, now.getTime()), now.getTime(), options.siteUrl)
+      } catch (err) {
+        console.error('telegram /nudges failed', err instanceof Error ? err.message : err)
+        body = "Couldn't load nudges just now. Try again in a minute."
+      }
+      await reply(body)
+      return 'nudges'
+    }
   }
 
   await reply(TELEGRAM_REPLIES.help)

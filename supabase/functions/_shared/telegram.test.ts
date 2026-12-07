@@ -56,6 +56,19 @@ function fakeAdmin(results: Record<string, { data?: unknown; error?: { message: 
         maybeSingle() {
           return builder
         },
+        limit() {
+          return builder
+        },
+        is(column: string, value: unknown) {
+          call.filters.push([column, value])
+          return builder
+        },
+        gt() {
+          return builder
+        },
+        in() {
+          return builder
+        },
         then(resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) {
           const result = results[`${table}.${call.op}`] ?? {}
           return Promise.resolve({ data: result.data ?? null, error: result.error ?? null }).then(resolve, reject)
@@ -330,6 +343,36 @@ describe('telegram webhook updates', () => {
     })
     await expect(handleTelegramUpdate(admin, privateMessage(`/start ${code}`), { token: 'T', now, send })).rejects.toThrow('telegram link: nope')
     expect(calls.some((c) => c.op === 'delete')).toBe(false)
+  })
+
+  it('answers /nudges for an admin with every listing waiting for dates', async () => {
+    const { admin, send } = setup({
+      'users.select': { data: [{ id: 'admin-1' }] },
+      'listing_interests.select': {
+        data: [
+          {
+            listing_id: 'listing-1',
+            updated_at: '2026-11-03T10:00:00.000Z',
+            group_size: 2,
+            guest: { display_name: 'Mei' },
+            listings: { id: 'listing-1', title: 'Clay basics', is_active: true, host: { display_name: 'Pris', phone: '91234567', email: 'pris@example.com' } },
+          },
+        ],
+      },
+      'listing_interest_host_notices.select': { data: [] },
+    })
+    const outcome = await handleTelegramUpdate(admin, privateMessage('/nudges'), { token: 'T', now, send, siteUrl: 'https://trykai.sg' })
+    expect(outcome).toBe('nudges')
+    const text = send.mock.calls[0][0].message.text
+    expect(text).toContain('1. Clay basics · Pris')
+    expect(text).toContain('1 keen, 2 people (Mei) · first nudge 4 days ago')
+    expect(text).toContain('Bump: 91234567 · pris@example.com')
+  })
+
+  it('treats /nudges from anyone else as an unknown message', async () => {
+    const { admin, send } = setup({ 'users.select': { data: [] } })
+    expect(await handleTelegramUpdate(admin, privateMessage('/nudges'), { token: 'T', now, send })).toBe('help')
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ message: { text: TELEGRAM_REPLIES.help } }))
   })
 
   it('explains how to connect for a bare /start or any other message', async () => {
