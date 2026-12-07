@@ -5,7 +5,8 @@
 // throw into the Stripe webhook: a failed alert must never undo a booking.
 
 import { bookingReference, escapeHtml, formatSessionDate, publicDisplayName } from './email.ts'
-import { envValue, sendTelegram, type TelegramMessage } from './telegram.ts'
+import type { TelegramMessage } from './telegram.ts'
+import { type AdminClientLike, sendTelegramToAdmins } from './adminTelegram.ts'
 
 /** Pending rows are checkouts that were never paid, so the view leaves them out. */
 export const ADMIN_BOOKING_STATUSES = ['confirmed', 'cancelled'] as const
@@ -190,10 +191,6 @@ export function adminNewBookingEmail(o: AdminBookingAlert): { subject: string; h
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
-// Same loose shape as telegram.ts, so the real Supabase client fits.
-// deno-lint-ignore no-explicit-any
-type AdminClientLike = { from: (table: string) => any }
-
 /**
  * Telegram to every admin who connected Telegram in Settings, plus one email to
  * ADMIN_NOTIFY_EMAIL as the record. Never throws.
@@ -208,25 +205,11 @@ export async function notifyAdminsOfBooking(
     fetchImpl?: FetchLike
   },
 ): Promise<{ telegram: number; email: boolean }> {
-  let telegram = 0
   let email = false
-  try {
-    const token = deps.token ?? envValue('TELEGRAM_BOT_TOKEN')
-    if (token) {
-      const { data } = await admin
-        .from('users')
-        .select('telegram_chat_id')
-        .eq('is_admin', true)
-        .not('telegram_chat_id', 'is', null)
-      const message = adminNewBookingTelegram(alert)
-      for (const row of (data as { telegram_chat_id?: number | string | null }[] | null) ?? []) {
-        const result = await sendTelegram({ token, chatId: row.telegram_chat_id, message, fetchImpl: deps.fetchImpl })
-        if (result === 'sent') telegram += 1
-      }
-    }
-  } catch (err) {
-    console.error('admin booking telegram failed', err instanceof Error ? err.message : err)
-  }
+  const telegram = await sendTelegramToAdmins(admin, adminNewBookingTelegram(alert), {
+    token: deps.token,
+    fetchImpl: deps.fetchImpl,
+  })
   try {
     if (deps.opsEmail) {
       await deps.sendEmail({ to: deps.opsEmail, ...adminNewBookingEmail(alert) })

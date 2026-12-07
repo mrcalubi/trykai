@@ -15,6 +15,8 @@ import {
   shouldEmailHost,
   summarizeInterest,
 } from '../_shared/interest.ts'
+import { isNewNudge, nudgeAlertMessage } from '../_shared/adminNudges.ts'
+import { sendTelegramToAdmins } from '../_shared/adminTelegram.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return textResponse('ok')
@@ -58,6 +60,16 @@ Deno.serve(async (req) => {
       hostSuspended: Boolean(host?.is_suspended),
     })
     if (!decision.ok) return jsonResponse({ error: decision.error }, decision.httpStatus)
+
+    // Before the upsert, so the admin alert fires for a new nudge only, not
+    // for a guest changing their chips on one that is still open.
+    const { data: existing } = await admin
+      .from('listing_interests')
+      .select('notified_at, updated_at')
+      .eq('listing_id', request.listingId)
+      .eq('guest_id', user!.id)
+      .maybeSingle()
+    const newNudge = isNewNudge(existing, Date.now())
 
     const { error: upsertError } = await admin.from('listing_interests').upsert(
       {
@@ -114,6 +126,31 @@ Deno.serve(async (req) => {
       }
     } catch (err) {
       console.error('listing-interest: host email failed', err)
+    }
+
+    if (newNudge) {
+      try {
+        const since = new Date(Date.now() - INTEREST_OPEN_DAYS * 24 * 60 * 60 * 1000).toISOString()
+        const [{ data: guest }, { count }] = await Promise.all([
+          admin.from('users').select('display_name, full_name').eq('id', user!.id).maybeSingle(),
+          admin
+            .from('listing_interests')
+            .select('id', { count: 'exact', head: true })
+            .eq('listing_id', request.listingId)
+            .is('notified_at', null)
+            .gt('updated_at', since),
+        ])
+        await sendTelegramToAdmins(admin, nudgeAlertMessage({
+          guestName: publicDisplayName(guest) || 'A guest',
+          listingId: request.listingId,
+          listingTitle: listing!.title,
+          hostName: publicDisplayName(host) || 'the host',
+          keenCount: count ?? 1,
+          siteUrl: Deno.env.get('SITE_URL'),
+        }))
+      } catch (err) {
+        console.error('listing-interest: admin alert failed', err)
+      }
     }
 
     return jsonResponse({ keen: true, emailed_host: emailedHost })
