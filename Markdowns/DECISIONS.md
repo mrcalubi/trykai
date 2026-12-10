@@ -13,6 +13,9 @@ Two parts. **Part A** is the current state of every decided thing, organised by 
 ### Dual supply model
 Two host types on the same browse page. **Peer hosts**, everyday people monetising a hobby, give the platform authenticity and low prices. **Small businesses**, operators too small for Klook, give credibility and volume.
 
+### Log in keeps the chosen time (10 December 2026)
+PostHog showed the log-in wall losing 9 of 14 signed-out guests who picked a time, and those who made it through landed back on the listing with nothing selected. Now a signed-out guest who picks a time goes to `/login` from `/listing/:id?book=<session id>`. Log in keeps the whole return path (path, query and hash, same-site only, via `src/lib/returnTo.js`), including the sign-up code and the emailed confirm link. Back on the listing, once the viewer is signed in and dates have loaded, checkout reopens for that time once and `book` is removed from the address. The usual checks still apply (own listing, payouts not set up, booking closed).
+
 ### Unified accounts
 One account type, both host and guest. Guest by default, becomes a host on first listing. `is_host` flag handles the distinction. Hosts get a visible badge.
 

@@ -15,11 +15,13 @@ import {
   resendLabel,
   verifySignupCode,
 } from '../lib/emailConfirm'
+import { returnPathFrom } from '../lib/returnTo'
 
 export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTo = location.state?.from?.pathname || '/'
+  // Keeps ?book=<session> so a guest who picked a time lands back in checkout.
+  const redirectTo = returnPathFrom(location.state?.from)
 
   const [isSignup, setIsSignup] = useState(false)
   const [fullName, setFullName] = useState('')
