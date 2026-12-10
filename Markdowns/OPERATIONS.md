@@ -447,7 +447,7 @@ Admins with Telegram connected (Settings → Connect Telegram) get a message eac
 
 **Uses and cost so far:** shown on each code (paid bookings, in checkout, S$ given away). In SQL: `select * from promo_redemptions where status = 'confirmed'`.
 
-**Setup:** run `00063_promo_codes.sql` (staging, then production). `check-promo-code` and `admin-promo-codes` deploy with the others on merge.
+**Setup:** none by hand. Merging applies `00063_promo_codes.sql` and deploys `check-promo-code` and `admin-promo-codes`, on staging and then on production.
 
 ## Production SQL
 
