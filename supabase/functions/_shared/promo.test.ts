@@ -5,6 +5,7 @@ import {
   parseNewPromo,
   promoDiscountCents,
   promoUnavailableReason,
+  publicPromoTerms,
   stripeFeeEstimateCents,
   withPromo,
   type PromoRow,
@@ -76,5 +77,89 @@ describe('promo availability', () => {
     expect(
       parseNewPromo({ code: 'XMAS5', kind: 'fixed', amount_off_cents: 300, starts_at: '2026-12-20', ends_at: '2026-12-19' }).ok,
     ).toBe(false)
+  })
+})
+
+describe('promo edge cases', () => {
+  it('charges no Stripe fee on nothing, and 1.3% on PayNow', () => {
+    expect(stripeFeeEstimateCents(0, 'card')).toBe(0)
+    expect(stripeFeeEstimateCents(1000, 'paynow')).toBe(13)
+  })
+
+  it('handles percent codes with no cap, missing numbers and min spend met', () => {
+    const percent = { ...fixed(0), kind: 'percent' as const, amount_off_cents: null, percent_off: 10 }
+    expect(promoDiscountCents({ promo: percent, totalAmount: 10000, platformFee: 1200, rail: 'paynow' })).toBe(1000)
+    expect(promoDiscountCents({ promo: { ...percent, percent_off: null }, totalAmount: 10000, platformFee: 1200, rail: 'card' })).toBe(0)
+    expect(promoDiscountCents({ promo: { ...fixed(0), amount_off_cents: null }, totalAmount: 10000, platformFee: 1200, rail: 'card' })).toBe(0)
+    expect(promoDiscountCents({ promo: { ...fixed(100), min_spend_cents: 2000 }, totalAmount: 2300, platformFee: 300, rail: 'card' })).toBe(100)
+  })
+
+  it('takes nothing off when the fee does not cover Stripe', () => {
+    expect(promoDiscountCents({ promo: fixed(100), totalAmount: 2000, platformFee: 40, rail: 'card' })).toBe(0)
+  })
+
+  it('knows when a code has not started yet, and lets reusable codes repeat', () => {
+    const row: PromoRow = {
+      ...fixed(100),
+      id: 'p',
+      active: true,
+      starts_at: '2026-12-24T00:00:00Z',
+      ends_at: null,
+      max_uses: null,
+      once_per_account: false,
+    }
+    expect(promoUnavailableReason({ promo: row, now: Date.parse('2026-12-20T00:00:00Z'), usesSoFar: 0, usesByThisUser: 0 })).toBe('not_started')
+    expect(promoUnavailableReason({ promo: row, now: Date.parse('2026-12-25T00:00:00Z'), usesSoFar: 50, usesByThisUser: 3 })).toBeNull()
+    expect(publicPromoTerms(row)).toEqual(fixed(100))
+  })
+
+  it('rejects bad admin input with a reason', () => {
+    expect(normalisePromoCode(42)).toBeNull()
+    const err = (body: Record<string, unknown>) => {
+      const result = parseNewPromo(body)
+      return result.ok ? null : result.error
+    }
+    expect(err({ code: 'x' })).toMatch(/3 to 20/)
+    expect(err({ code: 'XMAS', kind: 'free' })).toMatch(/percent or fixed/)
+    expect(err({ code: 'XMAS', kind: 'fixed', amount_off_cents: '' })).toMatch(/above S\$0/)
+    expect(err({ code: 'XMAS', kind: 'percent', percent_off: 101 })).toMatch(/1 to 100/)
+    expect(err({ code: 'XMAS', kind: 'percent', percent_off: 10, max_off_cents: 0 })).toMatch(/Max off/)
+    expect(err({ code: 'XMAS', kind: 'fixed', amount_off_cents: 100, max_uses: 'lots' })).toMatch(/Total uses/)
+    expect(err({ code: 'XMAS', kind: 'fixed', amount_off_cents: 100, ends_at: 'someday' })).toMatch(/valid/)
+  })
+
+  it('builds the row for a good code', () => {
+    const result = parseNewPromo({
+      code: 'xmas10',
+      kind: 'percent',
+      percent_off: '10',
+      max_off_cents: 300,
+      min_spend_cents: null,
+      starts_at: '2026-12-20T00:00:00Z',
+      ends_at: '2026-12-26T16:00:00Z',
+      max_uses: 50,
+      once_per_account: false,
+      note: '  Christmas  ',
+    })
+    expect(result).toEqual({
+      ok: true,
+      row: {
+        code: 'XMAS10',
+        kind: 'percent',
+        percent_off: 10,
+        amount_off_cents: null,
+        max_off_cents: 300,
+        min_spend_cents: null,
+        starts_at: '2026-12-20T00:00:00.000Z',
+        ends_at: '2026-12-26T16:00:00.000Z',
+        max_uses: 50,
+        once_per_account: false,
+        active: true,
+        note: 'Christmas',
+      },
+    })
+    const plain = parseNewPromo({ code: 'XMAS', kind: 'fixed', amount_off_cents: 150, note: 7 })
+    expect(plain.ok && plain.row.note).toBeNull()
+    expect(plain.ok && plain.row.once_per_account).toBe(true)
   })
 })

@@ -1237,6 +1237,128 @@ describe('ListingDetail booking', () => {
     })
   })
 
+  describe('promo codes', () => {
+    const XMAS = {
+      code: 'XMAS',
+      kind: 'fixed',
+      percent_off: null,
+      amount_off_cents: 200,
+      max_off_cents: null,
+      min_spend_cents: null,
+    }
+
+    function givenPromoResponses({ check, pay }) {
+      supabase.functions.invoke.mockImplementation(async (name) => {
+        if (name === 'check-promo-code') return check
+        if (name === 'create-payment-intent') return pay
+        return { data: null, error: null }
+      })
+    }
+
+    async function applyCode(user, code) {
+      await user.click(screen.getByRole('button', { name: 'Add a promo code' }))
+      await user.type(screen.getByLabelText('Promo code'), code)
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+    }
+
+    it('takes the code off the total and sends it with the payment', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: XMAS }, error: null },
+        pay: { data: { clientSecret: 'cs_test_1', booking_id: 'booking-1', total_amount: 4900 }, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(cardRail())
+      await applyCode(user, 'xmas')
+
+      expect(await screen.findByText(/applied/)).toHaveTextContent('XMAS applied, −$2')
+      expect(continueToPayment()).toHaveTextContent('Pay $49 by card')
+      await user.click(screen.getByRole('button', { name: 'Show price breakdown' }))
+      expect(screen.getByText('Promo XMAS')).toBeInTheDocument()
+
+      await user.click(continueToPayment())
+      await waitFor(() =>
+        expect(supabase.functions.invoke).toHaveBeenCalledWith(
+          'create-payment-intent',
+          expect.objectContaining({ body: expect.objectContaining({ promo_code: 'XMAS' }) }),
+        ),
+      )
+    })
+
+    it('shows why a code was refused, and checks the format first', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: {
+          data: { error: 'That code has expired.', code: 'promo_unavailable' },
+          error: { message: 'Edge Function returned a non-2xx status code' },
+        },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await applyCode(user, 'x')
+      expect(screen.getByText('Codes are 3 to 20 letters or numbers.')).toBeInTheDocument()
+
+      await user.clear(screen.getByLabelText('Promo code'))
+      await user.type(screen.getByLabelText('Promo code'), 'OLD1')
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      expect(await screen.findByText('That code has expired.')).toBeInTheDocument()
+    })
+
+    it('drops the code if the server refuses it at pay', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: XMAS }, error: null },
+        pay: {
+          data: { error: 'That code has been fully claimed.', code: 'promo_unavailable' },
+          error: { message: 'Edge Function returned a non-2xx status code' },
+        },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(cardRail())
+      await applyCode(user, 'XMAS')
+      await screen.findByText(/applied/)
+      await user.click(continueToPayment())
+
+      expect(await screen.findByText('That code has been fully claimed.')).toBeInTheDocument()
+      expect(continueToPayment()).toHaveTextContent('Pay $51 by card')
+    })
+
+    it('says when a code takes nothing off this booking, and can be removed', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: { ...XMAS, min_spend_cents: 10000 } }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await applyCode(user, 'XMAS')
+      expect(await screen.findByText(/Works on bookings from/)).toHaveTextContent('$100')
+
+      await user.click(screen.getByRole('button', { name: 'Remove' }))
+      expect(screen.queryByText(/applied/)).not.toBeInTheDocument()
+    })
+
+    it('says plainly when a code has no room to take anything off', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: { ...XMAS, amount_off_cents: null } }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await applyCode(user, 'XMAS')
+      expect(await screen.findByText("This code doesn't take anything off this booking.")).toBeInTheDocument()
+    })
+  })
+
   it('tracks the funnel and sends the first-touch source with the payment intent', async () => {
     currentAttribution.mockReturnValue({ source: 'instagram', medium: 'story', campaign: null })
     givenSignedIn()
