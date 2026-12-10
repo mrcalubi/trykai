@@ -86,6 +86,7 @@ import { usePageTitle } from '../lib/pageTitle'
 import { MOSAIC_VISIBLE_PHOTOS } from '../lib/listingPhotos'
 import { hostRatingFromRpc } from '../lib/twoWayReviews'
 import { loadRepliesInto, replaceReply } from '../lib/reviewReplies'
+import { bookParam, searchWithBook, searchWithoutBook } from '../lib/returnTo'
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY)
 
@@ -487,6 +488,21 @@ export default function ListingDetail() {
     }
   }, [id, hasClasses, severalPlaces])
 
+  // Back from log in with ?book=<session>: reopen checkout for that time once.
+  const pendingBook = bookParam(location.search)
+  const resumedBookRef = useRef(false)
+  useEffect(() => {
+    if (!pendingBook || resumedBookRef.current || !listing || !viewerId || !allSessions) return
+    resumedBookRef.current = true
+    navigate(
+      { pathname: location.pathname, search: searchWithoutBook(location.search), hash: location.hash },
+      { replace: true },
+    )
+    void Promise.resolve().then(() => handleBook(pendingBook))
+    // handleBook reads the latest listing itself; this runs once per arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingBook, listing, viewerId, allSessions])
+
   // On phones checkout covers the screen, so the page behind it must not scroll.
   useEffect(() => {
     if (!checkoutSessionId) return undefined
@@ -599,7 +615,10 @@ export default function ListingDetail() {
     } = await supabase.auth.getSession()
 
     if (!session) {
-      navigate('/login', { state: { from: location } })
+      // Remember the chosen time, so checkout reopens for it after log in.
+      navigate('/login', {
+        state: { from: { pathname: location.pathname, search: searchWithBook(location.search, sessionId), hash: '' } },
+      })
       return
     }
 
