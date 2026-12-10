@@ -13,6 +13,14 @@ import {
 } from '../_shared/booking.ts'
 import { asRecord, jsonResponse, textResponse } from '../_shared/http.ts'
 import { bookingAttribution, isMissingAttributionColumn } from '../_shared/attribution.ts'
+import {
+  normalisePromoCode,
+  PROMO_UNAVAILABLE_MESSAGES,
+  promoUnavailableReason,
+  withPromo,
+  type PromoRow,
+  type PromoUnavailable,
+} from '../_shared/promo.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
   apiVersion: '2023-10-16',
@@ -39,7 +47,7 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json()
-    const { session_id, guests_count, payment_rail, addons, addon_note, attribution } = body ?? {}
+    const { session_id, guests_count, payment_rail, addons, addon_note, attribution, promo_code } = body ?? {}
 
     const authHeader = req.headers.get('Authorization')
     const supabaseAuth = createClient(
@@ -163,13 +171,43 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: prepared.message }, prepared.status)
     }
 
-    const charge = calculateBookingCharge({
-      lessonCents: lessonAmount,
-      addons: prepared.lines,
-      rail: paymentRail,
-      seats: guestsCount,
-    })
-    const { totalAmount, platformFee, addonsAmount } = charge
+    // A promo code is checked here too: the browser's preview is never trusted.
+    let promo: PromoRow | null = null
+    if (promo_code != null && promo_code !== '') {
+      const code = normalisePromoCode(promo_code)
+      const found = code
+        ? (await admin.from('promo_codes').select('*').eq('code', code).maybeSingle()).data
+        : null
+      let usesSoFar = 0
+      let usesByThisUser = 0
+      if (found) {
+        const { data: uses } = await admin
+          .from('promo_redemptions')
+          .select('user_id')
+          .eq('promo_code_id', found.id)
+          .neq('status', 'cancelled')
+        usesSoFar = uses?.length ?? 0
+        usesByThisUser = (uses ?? []).filter((row) => row.user_id === user.id).length
+      }
+      const reason = promoUnavailableReason({ promo: found, now: Date.now(), usesSoFar, usesByThisUser })
+      if (reason) {
+        return jsonResponse({ error: PROMO_UNAVAILABLE_MESSAGES[reason], code: 'promo_unavailable' }, 400)
+      }
+      promo = found as PromoRow
+    }
+
+    const charge = withPromo(
+      calculateBookingCharge({
+        lessonCents: lessonAmount,
+        addons: prepared.lines,
+        rail: paymentRail,
+        seats: guestsCount,
+      }),
+      promo,
+      paymentRail,
+    )
+    const { totalAmount, platformFee, addonsAmount, promoDiscount } = charge
+    const appliedPromo = promoDiscount > 0 ? promo : null
     const addonNote = parseAddonNote(addon_note)
 
     const source = bookingAttribution(attribution)
@@ -184,6 +222,7 @@ Deno.serve(async (req) => {
       addons_amount: addonsAmount,
       addon_note: addonNote,
       ...source,
+      ...(appliedPromo ? { promo_code_id: appliedPromo.id, promo_discount_cents: promoDiscount } : {}),
     }
 
     let { data: booking, error: bookingError } = await admin
@@ -241,6 +280,26 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (appliedPromo) {
+      const { data: claimResult, error: claimError } = await admin.rpc('claim_promo_redemption', {
+        p_promo_id: appliedPromo.id,
+        p_booking_id: booking.id,
+        p_user_id: user.id,
+        p_discount_cents: promoDiscount,
+      })
+      if (claimError || claimResult) {
+        await cancelBooking(admin, booking.id)
+        const reason = (claimResult as PromoUnavailable | null) ?? null
+        return jsonResponse(
+          {
+            error: reason ? PROMO_UNAVAILABLE_MESSAGES[reason] : 'Could not apply that code. Try again.',
+            code: 'promo_unavailable',
+          },
+          400,
+        )
+      }
+    }
+
     // The insert trigger locked the session row. Re-read starts_at so an
     // edit that committed first is what we charge and what PayNow checks.
     const { data: freshSession, error: freshError } = await admin
@@ -288,6 +347,8 @@ Deno.serve(async (req) => {
           paymentRail,
           platformFee,
           addonsAmount,
+          promoCode: appliedPromo?.code ?? null,
+          promoDiscount,
         }),
       )
     } catch (stripeErr) {
@@ -310,6 +371,7 @@ Deno.serve(async (req) => {
       total_amount: totalAmount,
       platform_fee: platformFee,
       payment_rail: paymentRail,
+      promo_discount: promoDiscount,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error'

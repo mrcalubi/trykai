@@ -34,6 +34,7 @@ import Logout from './pages/Logout'
 import AdminVerifications from './pages/AdminVerifications'
 import AdminListings from './pages/AdminListings'
 import AdminBookings from './pages/AdminBookings'
+import AdminPromoCodes from './pages/AdminPromoCodes'
 import AdminSingpassKeys from './pages/AdminSingpassKeys'
 import SingpassReturn from './pages/SingpassReturn'
 import RefundPolicy from './pages/RefundPolicy'
@@ -177,6 +178,16 @@ function appRoutes() {
             <RequireAuth>
               <RequireAdmin>
                 <AdminBookings />
+              </RequireAdmin>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/promo-codes" handle={{ title: 'Promo codes' }}
+          element={
+            <RequireAuth>
+              <RequireAdmin>
+                <AdminPromoCodes />
               </RequireAdmin>
             </RequireAuth>
           }
