@@ -488,20 +488,45 @@ export default function ListingDetail() {
     }
   }, [id, hasClasses, severalPlaces])
 
-  // Back from log in with ?book=<session>: reopen checkout for that time once.
+  // Back from log in with ?book=<session>: go to that date and open checkout
+  // for that time once, so the guest lands straight on Confirm and pay.
   const pendingBook = bookParam(location.search)
   const resumedBookRef = useRef(false)
+  const [resumeBookId, setResumeBookId] = useState(null)
   useEffect(() => {
-    if (!pendingBook || resumedBookRef.current || !listing || !viewerId || !allSessions) return
+    if (!pendingBook || resumedBookRef.current || !listing || !viewerId) return
     resumedBookRef.current = true
     navigate(
       { pathname: location.pathname, search: searchWithoutBook(location.search), hash: location.hash },
       { replace: true },
     )
-    void Promise.resolve().then(() => handleBook(pendingBook))
-    // handleBook reads the latest listing itself; this runs once per arrival.
+    void supabase
+      .from('sessions')
+      .select('id, starts_at, listing_id')
+      .eq('id', pendingBook)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data?.starts_at || data.listing_id !== listing.id) return
+        setVisibleMonth(singaporeMonthKey(data.starts_at))
+        setSelectedDateKey(singaporeDateKey(data.starts_at))
+        setResumeBookId(data.id)
+      })
+    // Runs once per arrival from log in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingBook, listing, viewerId, allSessions])
+  }, [pendingBook, listing, viewerId])
+
+  const resumeMonthRows = visibleMonth ? sessionsByMonth[`${id}:${visibleMonth}`] : undefined
+  useEffect(() => {
+    if (!resumeBookId || resumeMonthRows === undefined) return
+    if ((hasClasses || places.several) && !allSessions) return
+    const bookId = resumeBookId
+    void Promise.resolve().then(() => {
+      setResumeBookId(null)
+      if (resumeMonthRows.some((row) => row.id === bookId)) void handleBook(bookId)
+    })
+    // handleBook reads the latest state itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeBookId, resumeMonthRows, allSessions])
 
   // On phones checkout covers the screen, so the page behind it must not scroll.
   useEffect(() => {

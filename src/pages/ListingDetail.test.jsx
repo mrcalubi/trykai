@@ -66,7 +66,7 @@ function givenSessions(sessions) {
 
     const limit = call.chain.findLast((step) => step.method === 'limit')
     if (limit) rows = rows.slice(0, limit.args[0])
-    return { data: rows, error: null }
+    return { data: call.single ? (rows[0] ?? null) : rows, error: null }
   })
 }
 
@@ -122,14 +122,14 @@ function continueToPayment() {
   return screen.getByRole('button', { name: /^Pay \$[\d,.]+ (with PayNow|by card)$/ })
 }
 
-function renderPage() {
+function renderPage(route = '/listings/listing-1') {
   return renderWithRouter(
     <BackSlotProvider>
       <BackButton />
       <ListingDetail />
     </BackSlotProvider>,
     {
-      route: '/listings/listing-1',
+      route,
       path: '/listings/:id',
     }
   )
@@ -1235,6 +1235,22 @@ describe('ListingDetail booking', () => {
       },
       headers: { Authorization: 'Bearer test-access-token' },
     })
+  })
+
+  it('opens Confirm and pay for the chosen time when a guest comes back from log in', async () => {
+    givenSignedIn()
+    renderPage('/listings/listing-1?book=session-7')
+
+    expect(await screen.findByRole('button', { name: /^Pay \$[\d,.]+ (with PayNow|by card)$/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Confirm and pay/i })).toBeInTheDocument()
+  })
+
+  it('ignores a ?book= time that is not on this listing', async () => {
+    givenSignedIn()
+    renderPage('/listings/listing-1?book=someone-elses')
+
+    expect(await screen.findByRole('button', { name: 'Book' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Confirm and pay/i })).not.toBeInTheDocument()
   })
 
   describe('promo codes', () => {
