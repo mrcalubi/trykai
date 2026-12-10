@@ -45,7 +45,7 @@ function givenListing(listing = makeListing()) {
 }
 
 function givenSessions(sessions) {
-  supabase.__on('sessions', 'select', (call) => {
+  const handler = (call) => {
     let rows = sessions.filter((session) =>
       call.filters.every((filter) => {
         const value = session[filter.column]
@@ -67,7 +67,9 @@ function givenSessions(sessions) {
     const limit = call.chain.findLast((step) => step.method === 'limit')
     if (limit) rows = rows.slice(0, limit.args[0])
     return { data: call.single ? (rows[0] ?? null) : rows, error: null }
-  })
+  }
+  supabase.__on('sessions', 'select', handler)
+  return handler
 }
 
 let listingReviewRows = []
@@ -1243,6 +1245,22 @@ describe('ListingDetail booking', () => {
 
     expect(await screen.findByRole('button', { name: /^Pay \$[\d,.]+ (with PayNow|by card)$/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Confirm and pay/i })).toBeInTheDocument()
+  })
+
+  it('still opens Confirm and pay when the first read after log in hits the token clock skew', async () => {
+    givenSignedIn()
+    const rows = givenSessions([makeSession({ id: 'session-7', starts_at: hoursFromNow(72) })])
+    let failed = 0
+    supabase.__on('sessions', 'select', (call) => {
+      if (call.single && failed < 2) {
+        failed += 1
+        return { data: null, error: { message: 'JWT issued at future' } }
+      }
+      return rows(call)
+    })
+    renderPage('/listings/listing-1?book=session-7')
+
+    expect(await screen.findByRole('heading', { name: /Confirm and pay/i }, { timeout: 4000 })).toBeInTheDocument()
   })
 
   it('ignores a ?book= time that is not on this listing', async () => {
@@ -2440,6 +2458,12 @@ describe('ListingDetail with several places and classes (00059)', () => {
   const placeLines = () => [...document.querySelectorAll('.session-card__place')].map((node) => node.textContent)
   const whereField = () => screen.getByRole('button', { name: /^Where:/ })
   const classField = () => screen.getByRole('button', { name: /^What you'll make:/ })
+
+  it('opens Confirm and pay for the chosen time after log in, on a listing with classes and places', async () => {
+    givenSignedIn()
+    renderPage('/listings/listing-1?book=s3')
+    expect(await screen.findByRole('heading', { name: /Confirm and pay/i }, { timeout: 3000 })).toBeInTheDocument()
+  })
 
   it('starts on every place and class, each time naming both', async () => {
     renderPage()
