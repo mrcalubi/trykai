@@ -63,6 +63,8 @@ import { EVENTS, currentAttribution, track } from '../lib/analytics'
 import { BackRowActions } from '../components/BackButton'
 import ViewableAvatar from '../components/ViewableAvatar'
 import Button from '../components/ui/Button'
+import Input from '../components/ui/Input'
+import { normalisePromoCode, withPromo } from '../lib/promo'
 import Icon from '../components/ui/Icon'
 import { formatCents } from '../lib/cancellationPolicy'
 import VerifiedBadge from '../components/VerifiedBadge'
@@ -258,6 +260,13 @@ export default function ListingDetail() {
   const [addonsAvailable, setAddonsAvailable] = useState(false)
   const [addonQuantities, setAddonQuantities] = useState({})
   const [addonNote, setAddonNote] = useState('')
+  // Promo code at checkout (DECISIONS.md, 10 December 2026). `promo` holds the
+  // public terms check-promo-code returned; the server checks again on pay.
+  const [promo, setPromo] = useState(null)
+  const [promoOpen, setPromoOpen] = useState(false)
+  const [promoInput, setPromoInput] = useState('')
+  const [promoError, setPromoError] = useState('')
+  const [promoChecking, setPromoChecking] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [breakdownOpen, setBreakdownOpen] = useState(false)
   const [addonRemaining, setAddonRemaining] = useState({})
@@ -657,6 +666,37 @@ export default function ListingDetail() {
     return null
   }
 
+  async function applyPromo(event) {
+    event?.preventDefault?.()
+    const code = normalisePromoCode(promoInput)
+    if (!code) {
+      setPromoError('Codes are 3 to 20 letters or numbers.')
+      return
+    }
+    setPromoChecking(true)
+    setPromoError('')
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    const { data, error: fnError } = await supabase.functions.invoke('check-promo-code', {
+      body: { code },
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+    })
+    setPromoChecking(false)
+    if (fnError || data?.error || !data?.promo) {
+      setPromoError(await edgeFunctionErrorMessage(fnError, data))
+      return
+    }
+    setPromo(data.promo)
+    setPromoInput('')
+    track(EVENTS.promoApplied, { listing_id: listing?.id, code })
+  }
+
+  function removePromo() {
+    setPromo(null)
+    setPromoError('')
+  }
+
   async function startPayment(paymentRail) {
     const {
       data: { session },
@@ -670,16 +710,21 @@ export default function ListingDetail() {
       return
     }
 
-    const shownAmount = calculateBookingCharge({
-      lessonCents: discountedLessonCents(
-        listing.price_per_person,
-        guestsCount,
-        groupPricing,
-      ),
-      addons: pickedAddonLines(listingAddons, addonQuantities),
-      rail: paymentRail,
-      seats: guestsCount,
-    }).totalAmount
+    const shownCharge = withPromo(
+      calculateBookingCharge({
+        lessonCents: discountedLessonCents(
+          listing.price_per_person,
+          guestsCount,
+          groupPricing,
+        ),
+        addons: pickedAddonLines(listingAddons, addonQuantities),
+        rail: paymentRail,
+        seats: guestsCount,
+      }),
+      promo,
+      paymentRail,
+    )
+    const shownAmount = shownCharge.totalAmount
 
     setCheckoutRail(paymentRail)
     setBookingLoading(true)
@@ -700,6 +745,7 @@ export default function ListingDetail() {
         addons: checkoutAddonPayload(picked),
         addon_note: addonNote.trim() || null,
         ...(currentAttribution() ? { attribution: currentAttribution() } : {}),
+        ...(shownCharge.promoDiscount > 0 ? { promo_code: promo.code } : {}),
       },
       headers: {
         Authorization: `Bearer ${session.access_token}`,
@@ -710,6 +756,13 @@ export default function ListingDetail() {
 
     if (fnError || data?.error) {
       const message = await edgeFunctionErrorMessage(fnError, data)
+      if (data?.code === 'promo_unavailable') {
+        setPromo(null)
+        setPromoOpen(true)
+        setPromoError(message)
+        setPaymentError('')
+        return
+      }
       if (isPayNowTooFarAheadError(data, message)) {
         setPayNowBlockedByServer(true)
         setCheckoutRail('card')
@@ -763,18 +816,26 @@ export default function ListingDetail() {
   const groupPricing = listing.group_pricing !== false
   const pickedAddons = pickedAddonLines(listingAddons, addonQuantities)
   const lessonCents = discountedLessonCents(listing.price_per_person, guestsCount, groupPricing)
-  const cardCharge = calculateBookingCharge({
-    lessonCents,
-    addons: pickedAddons,
-    rail: 'card',
-    seats: guestsCount,
-  })
-  const paynowCharge = calculateBookingCharge({
-    lessonCents,
-    addons: pickedAddons,
-    rail: 'paynow',
-    seats: guestsCount,
-  })
+  const cardCharge = withPromo(
+    calculateBookingCharge({
+      lessonCents,
+      addons: pickedAddons,
+      rail: 'card',
+      seats: guestsCount,
+    }),
+    promo,
+    'card',
+  )
+  const paynowCharge = withPromo(
+    calculateBookingCharge({
+      lessonCents,
+      addons: pickedAddons,
+      rail: 'paynow',
+      seats: guestsCount,
+    }),
+    promo,
+    'paynow',
+  )
   const cardPrice = checkoutSessionId
     ? cardCharge.totalAmount
     : guestFacingPriceCents(listing.price_per_person, 1, groupPricing)
@@ -989,6 +1050,72 @@ export default function ListingDetail() {
   const checkoutPaynowTotal = paynowCharge.totalAmount
   const paynowSaving = checkoutCardTotal - checkoutPaynowTotal
   const showPaynowSaving = displayRail === 'paynow' && paynowSaving > 0
+  const promoDiscount = displayRail === 'paynow' ? paynowCharge.promoDiscount : cardCharge.promoDiscount
+  // PayNow saving is shown before the promo, so the two rows add up.
+  const paynowSavingBeforePromo = paynowSaving + cardCharge.promoDiscount - paynowCharge.promoDiscount
+
+  function renderPromo() {
+    if (promo) {
+      return (
+        <div className="checkout-promo">
+          <p className="checkout-promo__applied">
+            <span>
+              <strong>{promo.code}</strong>
+              {promoDiscount > 0 ? (
+                <>
+                  {' '}
+                  applied, −<FormattedPrice cents={promoDiscount} />
+                </>
+              ) : (
+                ' applied'
+              )}
+            </span>
+            <button type="button" className="checkout-note-link" onClick={removePromo}>
+              Remove
+            </button>
+          </p>
+          {promoDiscount > 0 ? null : (
+            <p className="checkout-promo__hint">
+              {promo.min_spend_cents && checkoutPrice < promo.min_spend_cents ? (
+                <>
+                  Works on bookings from <FormattedPrice cents={promo.min_spend_cents} />.
+                </>
+              ) : (
+                "This code doesn't take anything off this booking."
+              )}
+            </p>
+          )}
+        </div>
+      )
+    }
+    if (!promoOpen) {
+      return (
+        <button type="button" className="checkout-note-link" onClick={() => setPromoOpen(true)}>
+          <Icon name="plus" size={16} />
+          Add a promo code
+        </button>
+      )
+    }
+    return (
+      <form className="checkout-promo" onSubmit={applyPromo}>
+        <div className="checkout-promo__row">
+          <Input
+            id="checkout-promo"
+            label="Promo code"
+            value={promoInput}
+            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoFocus
+          />
+          <Button type="submit" variant="secondary" loading={promoChecking} loadingLabel="Checking code">
+            Apply
+          </Button>
+        </div>
+        {promoError ? <p className="error-message">{promoError}</p> : null}
+      </form>
+    )
+  }
 
   function renderCheckout() {
     return (
@@ -1124,6 +1251,8 @@ export default function ListingDetail() {
                 </button>
               )}
 
+              {renderPromo()}
+
               <div className="payment-rails" role="radiogroup" aria-labelledby="pay-with-label">
                 <p className="checkout__label" id="pay-with-label">
                   Pay with
@@ -1199,11 +1328,19 @@ export default function ListingDetail() {
                         </span>
                       </p>
                     ))}
-                    {showPaynowSaving ? (
+                    {showPaynowSaving && paynowSavingBeforePromo > 0 ? (
                       <p className="price-breakdown__row price-breakdown__row--saving">
                         <span>PayNow saving</span>
                         <span className="price-breakdown__amount">
-                          −<FormattedPrice cents={paynowSaving} />
+                          −<FormattedPrice cents={paynowSavingBeforePromo} />
+                        </span>
+                      </p>
+                    ) : null}
+                    {promoDiscount > 0 ? (
+                      <p className="price-breakdown__row price-breakdown__row--saving">
+                        <span>Promo {promo?.code}</span>
+                        <span className="price-breakdown__amount">
+                          −<FormattedPrice cents={promoDiscount} />
                         </span>
                       </p>
                     ) : null}

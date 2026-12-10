@@ -250,6 +250,13 @@ Worked example at the target $25 host price: guest sees $28 everywhere. Choosing
 
 ---
 
+### Promo codes come out of TryKai's fee only (10 December 2026)
+For campaigns such as the Christmas promotion. Codes are S$ off or % off (optional S$ cap), with an optional start, end, minimum spend, total uses and once per account (default on), made and paused at `/admin/promo-codes`.
+
+The discount is taken off `total_amount` and `platform_fee` together, so lesson, add-ons, host fee and payout are untouched and refund maths (`total − platform_fee`) still holds. It is capped so the booking fee left over covers our Stripe estimate on what the guest pays (card 3.4% + S$0.50, PayNow 1.3%): TryKai breaks even at worst, never loses. In practice that is about S$1.77 at most on a S$20 class by card, so marketing states the real saving.
+
+The browser shows the discount from `check-promo-code`; `create-payment-intent` checks the code again, works out the discount itself (`_shared/promo.ts`), and claims a use with `claim_promo_redemption`, which locks the code row so the last use can't be taken twice. A redemption follows its booking's status, so abandoned or cancelled checkouts free the use. The code and discount go on the booking (`promo_code_id`, `promo_discount_cents`) and in the PaymentIntent metadata.
+
 ## Cancellation, refunds, disputes
 
 Published at /cancellation-policy, /refund-policy, /dispute-policy. Finalised 29 July 2026, superseding an earlier two tier structure.

@@ -26,6 +26,7 @@ function loggedInItems({ isAdmin, verificationStatus, userId }) {
     ...(isAdmin
       ? [
           { label: 'Bookings', to: '/admin/bookings', icon: 'calendar', divided: true },
+          { label: 'Promo codes', to: '/admin/promo-codes', icon: 'gift' },
           { label: 'Listing review', to: '/admin/listings', icon: 'document' },
           { label: 'Verification review', to: '/admin/verifications', icon: 'shield' },
         ]

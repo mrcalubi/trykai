@@ -26,6 +26,7 @@ export const EVENTS = Object.freeze({
   listingViewed: 'listing_viewed',
   checkoutStarted: 'checkout_started',
   paymentMethodChosen: 'payment_method_chosen',
+  promoApplied: 'promo_applied',
   bookingPaid: 'booking_paid',
   signupCompleted: 'signup_completed',
   imKeen: 'im_keen',

@@ -437,6 +437,18 @@ Admins with Telegram connected (Settings → Connect Telegram) get a message eac
 
 **New-booking alerts:** every confirmed booking emails `ADMIN_NOTIFY_EMAIL`. For an instant phone alert as well, each admin connects Telegram once in **Settings** (the same TryKai bot hosts use). Admins who never connect get email only. Deploy after merging: `supabase functions deploy admin-bookings` and `supabase functions deploy stripe-webhook` on staging, then production.
 
+## Promo codes
+
+**Make one:** `/admin/promo-codes` ("Promo codes" in the admin menu). Pick S$ off or % off (with an optional S$ cap), set an end date, and optionally a start, minimum spend and total uses. Once per account is on by default. The page shows what a guest really saves on a S$20, S$40 and S$80 class before you create it.
+
+**What it costs us:** a code only comes out of TryKai's booking fee, and the server stops it where the fee left over would no longer cover Stripe (card 3.4% + S$0.50, PayNow 1.3%). Hosts are paid the same. So the real saving is small: at most about S$1.77 on a S$20 class by card. Advertise the real number ("S$1.50 off your first class"), never "20% off" when the cap would cut it.
+
+**Pause:** the Pause button on the code. A paused, expired or used-up code is refused at checkout with a plain reason. Abandoned or cancelled checkouts give the use back.
+
+**Uses and cost so far:** shown on each code (paid bookings, in checkout, S$ given away). In SQL: `select * from promo_redemptions where status = 'confirmed'`.
+
+**Setup:** run `00063_promo_codes.sql` (staging, then production). `check-promo-code` and `admin-promo-codes` deploy with the others on merge.
+
 ## Production SQL
 
 Every migration, and any other SQL that writes on production.

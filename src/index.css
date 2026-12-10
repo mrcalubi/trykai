@@ -15580,3 +15580,47 @@ body.add-dates-open {
 .admin-booking--cancelled {
   opacity: 0.6;
 }
+
+.admin-promo-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.admin-promo-examples ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.admin-promo .chip {
+  margin-top: 8px;
+}
+
+.checkout-promo {
+  display: grid;
+  gap: 8px;
+}
+
+.checkout-promo__row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.checkout-promo__row > :first-child {
+  flex: 1;
+}
+
+.checkout-promo__applied {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.checkout-promo__hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
