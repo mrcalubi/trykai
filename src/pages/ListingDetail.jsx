@@ -494,7 +494,7 @@ export default function ListingDetail() {
   const resumedBookRef = useRef(false)
   const [resumeBookId, setResumeBookId] = useState(null)
   useEffect(() => {
-    if (!pendingBook || resumedBookRef.current || !listing || !viewerId) return
+    if (!pendingBook || resumedBookRef.current || loading || !listing || !viewerId) return
     resumedBookRef.current = true
     navigate(
       { pathname: location.pathname, search: searchWithoutBook(location.search), hash: location.hash },
@@ -516,11 +516,11 @@ export default function ListingDetail() {
     })
     // Runs once per arrival from log in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingBook, listing, viewerId])
+  }, [pendingBook, loading, listing, viewerId])
 
   const resumeMonthRows = visibleMonth ? sessionsByMonth[`${id}:${visibleMonth}`] : undefined
   useEffect(() => {
-    if (!resumeBookId || resumeMonthRows === undefined) return
+    if (!resumeBookId || loading || resumeMonthRows === undefined) return
     if ((hasClasses || places.several) && !allSessions) return
     const bookId = resumeBookId
     void Promise.resolve().then(() => {
@@ -531,7 +531,7 @@ export default function ListingDetail() {
     })
     // handleBook reads the latest state itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resumeBookId, resumeMonthRows, allSessions])
+  }, [resumeBookId, loading, resumeMonthRows, allSessions])
 
   // On phones checkout covers the screen, so the page behind it must not scroll.
   useEffect(() => {
@@ -662,9 +662,9 @@ export default function ListingDetail() {
       return
     }
 
-    const chosen =
-      (monthSessions ?? []).find((row) => row.id === sessionId) ??
-      (allSessions ?? []).find((row) => row.id === sessionId)
+    // From state, not render values: handleBook can run from an effect while
+    // the page is still loading, before those are defined.
+    const chosen = findCachedSession(sessionId)
     if (chosen && isBookingClosed(chosen.starts_at, listing?.booking_cutoff_hours)) {
       setPaymentError(bookingClosedMessage(listing?.booking_cutoff_hours))
       return

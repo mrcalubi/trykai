@@ -1263,6 +1263,26 @@ describe('ListingDetail booking', () => {
     expect(await screen.findByRole('heading', { name: /Confirm and pay/i }, { timeout: 4000 })).toBeInTheDocument()
   })
 
+  it('waits for the page to finish loading before opening Confirm and pay', async () => {
+    givenSignedIn()
+    let releaseAddress
+    const defaultRpc = supabase.rpc.getMockImplementation()
+    supabase.rpc.mockImplementation((name, args) =>
+      name === 'listing_address'
+        ? new Promise((resolve) => {
+            releaseAddress = () => resolve({ data: null, error: null })
+          })
+        : defaultRpc(name, args),
+    )
+    renderPage('/listings/listing-1?book=session-7')
+
+    await waitFor(() => expect(releaseAddress).toBeTypeOf('function'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    releaseAddress()
+
+    expect(await screen.findByRole('heading', { name: /Confirm and pay/i })).toBeInTheDocument()
+  })
+
   it('ignores a ?book= time that is not on this listing', async () => {
     givenSignedIn()
     renderPage('/listings/listing-1?book=someone-elses')
