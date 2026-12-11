@@ -1,6 +1,6 @@
 # Terms of Service
 
-Last updated: 23 November 2026
+Last updated: 12 December 2026
 
 These terms apply to everyone who uses TryKai. Part 1 applies to all users. Part 2 applies when you host. Part 3 applies when you book.
 
@@ -41,6 +41,7 @@ You agree not to:
 - harass, threaten, defraud or discriminate against anyone
 - impersonate anyone or try to get around identity verification
 - arrange payment outside TryKai for a session you found on TryKai
+- use booking messages for anything other than that booking, such as advertising, spam, or moving future bookings or payments off TryKai. TryKai may read messages to look into a report, a dispute or a safety concern
 - scrape, copy, reverse engineer or interfere with the platform
 - post content that is unlawful, defamatory, obscene or infringes someone else's rights
 
