@@ -68,7 +68,17 @@ Up to 8 photos per listing. Stored in the public `listing-photos` bucket under `
 2. In app notification badge, post MVP
 3. WhatsApp or SMS via Twilio, at traction
 
-**Chat is deferred (31 October 2026).** No in-app chat, and no guest↔host messaging thread. A day-of phone is opt-in contact for session logistics only. Chat waits until guests can be notified in-app or on WhatsApp; the higher-value use is pre-booking questions.
+~~**Chat is deferred (31 October 2026).**~~ Superseded 12 December 2026 by booking messages, below. The day-of phone stays as opt-in contact for the day itself.
+
+**Booking messages (12 December 2026).** Hosts had no way to reach a guest (no guest phone is collected; guest email is private), and guests were asking hosts for numbers to say they were running late. One conversation per booking, between the host and the guests on that booking (the booker and friends who took a seat).
+- **Opens** when the booking is confirmed; abandoned or unpaid checkouts never get one. **Read-only** once the booking is cancelled, or 3 days after the session ends (the dispute window). Survives a reschedule.
+- **Where:** `/messages` (inbox), `/messages/:bookingId` (the conversation), "Message {host}" on the guest's booking page, "Message {guest}" on each booking on the host's session view, a messages icon with an unread count in the top bar, and Messages in the menu.
+- **Host to everyone:** "Message everyone on this session" sends one message into each booking's own conversation (shared `broadcast_id`).
+- **Day of the session:** one-tap lines ("Running about 10 minutes late, sorry!", "I'm here!") until the session ends.
+- **Notifications:** email to everyone else on the booking, plus Telegram for anyone who connected it. At most one per conversation per person every 15 minutes while they haven't opened it; opening it resets that. Email says replies go to the TryKai team, so reply on TryKai.
+- **Limits and safety:** 1,000 characters; 30 sends an hour per person (a message to a whole session counts once). A gentle, non-blocking note when a draft shares a number, link, email or another app or payment channel. Anyone can report a message from someone else; admins get a Telegram alert with a link, and admins can read any conversation read-only. Privacy policy (section 2 and 6) and Terms (acceptable use) say TryKai may read messages for reports, disputes and safety.
+- **Not in v1:** questions before booking (still the higher-value use, a bigger build), photos, replying by email, typing indicators, push notifications. No live connection: an open conversation checks every 6 seconds while the tab is visible; the top bar checks unread every minute.
+- Code of record: `00064_booking_messages.sql` (`booking_thread`, `my_message_threads`, `my_unread_messages`, `send_booking_message`, `claim_message_recipients`, `report_booking_message`), `booking-messages` edge function, `_shared/bookingMessages.ts`, `src/lib/messages.js`, `MessageThreadPage.jsx`, `Messages.jsx`, `SessionMessage.jsx`.
 
 ### Date Mode
 *Decided, to build post MVP, before Lane 2. **Pricing revised 16 August 2026, see "Date Mode, revised" below.***

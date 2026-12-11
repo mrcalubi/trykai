@@ -135,6 +135,7 @@ describe('BookingDetail', () => {
     expect(screen.getByText('Your host, Mei Ling')).toBeInTheDocument()
     expect(screen.getByText('ID verified')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', '/u/host-1')
+    expect(screen.getByRole('link', { name: 'Message Mei Ling' })).toHaveAttribute('href', `/messages/${BOOKING_ID}`)
     expect(screen.getByText('Total paid')).toBeInTheDocument()
     expect(screen.getByText(/Paid with PayNow/)).toBeInTheDocument()
     expect(screen.getByText(/Ref A1B2C3D4/)).toBeInTheDocument()

@@ -85,3 +85,11 @@ describe('HostSessionPage with listing locations (00059)', () => {
     expect(await screen.findByRole('link', { name: 'Add parking and directions to your listing' })).toBeInTheDocument()
   })
 })
+
+describe('HostSessionPage messages (00064)', () => {
+  it('links each booking to its conversation and offers a message to everyone', async () => {
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Message Sam' })).toHaveAttribute('href', '/messages/b1')
+    expect(screen.getByRole('button', { name: 'Message everyone on this session' })).toBeInTheDocument()
+  })
+})

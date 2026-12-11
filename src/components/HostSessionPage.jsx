@@ -1,3 +1,4 @@
+import SessionMessage from './SessionMessage'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -152,6 +153,10 @@ export default function HostSessionPage({
                     ) : null}
                   </div>
                 </div>
+                <Link to={`/messages/${encodeURIComponent(card.id)}`} className="host-guest__message">
+                  <Icon name="chat" size={16} />
+                  Message {card.name}
+                </Link>
                 {card.note ? (
                   <>
                     <div className="host-guest__note">
@@ -171,9 +176,10 @@ export default function HostSessionPage({
             ))}
           </ul>
         )}
+        <SessionMessage sessionId={session.id} bookingCount={cards.length} />
         {anyNote ? (
           <p className="host-session__hint host-session__hint--below">
-            Notes are one-way. Answers in your listing reach every guest.
+            Reply to a note with Message. Answers in your listing reach every guest.
           </p>
         ) : null}
       </section>

@@ -480,6 +480,12 @@ verify_jwt = false
 import_map = "./functions/create-account-link/deno.json"
 entrypoint = "./functions/create-account-link/index.ts"
 
+[functions.booking-messages]
+enabled = true
+verify_jwt = false
+import_map = "./functions/booking-messages/deno.json"
+entrypoint = "./functions/booking-messages/index.ts"
+
 [functions.cancel-booking]
 enabled = true
 verify_jwt = false

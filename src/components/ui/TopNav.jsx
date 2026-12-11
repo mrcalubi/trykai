@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import HamburgerMenu from './HamburgerMenu'
 import Avatar from './Avatar'
+import Icon from './Icon'
 
 const SCROLL_THRESHOLD = 48
 
@@ -62,6 +63,7 @@ export default function TopNav({
   userId,
   avatarUrl,
   name,
+  unreadMessages = 0,
   onMenuClick,
   className = '',
 }) {
@@ -137,6 +139,21 @@ export default function TopNav({
           </Link>
 
           <div className="ui-topnav__end">
+            {isLoggedIn ? (
+              <Link
+                to="/messages"
+                className="ui-topnav__messages"
+                aria-label={unreadMessages > 0 ? `Messages, ${unreadMessages} unread` : 'Messages'}
+                onClick={handleMenuClose}
+              >
+                <Icon name="chat" size={22} />
+                {unreadMessages > 0 ? (
+                  <span className="ui-topnav__badge" aria-hidden="true">
+                    {unreadMessages > 9 ? '9+' : unreadMessages}
+                  </span>
+                ) : null}
+              </Link>
+            ) : null}
             {isLoggedIn && userId ? (
               <Link
                 to={`/u/${userId}`}
