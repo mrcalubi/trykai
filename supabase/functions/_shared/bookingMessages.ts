@@ -6,6 +6,7 @@ import { bookingMessageHtml, bookingMessageSubject, sendResendEmail } from './em
 import { notifyUserTelegram, telegramNewMessage } from './telegram.ts'
 import { sendTelegramToAdmins } from './adminTelegram.ts'
 import { CONTACT_BEFORE_BOOKING, sharesContact } from './messageRules.ts'
+import { type PushSender, sendPushToUser } from './webPush.ts'
 
 export const MESSAGE_MAX_LENGTH = 1000
 export const REPORT_REASON_MAX_LENGTH = 300
@@ -115,6 +116,7 @@ export async function notifyThread(options: {
   resendKey: string | undefined
   telegramToken?: string
   fetchImpl?: FetchLike
+  pushSender?: PushSender
 }): Promise<number> {
   try {
     const { data, error } =
@@ -160,6 +162,18 @@ export async function notifyThread(options: {
         }),
         { token: options.telegramToken, fetchImpl: options.fetchImpl },
       )
+      if (options.pushSender) {
+        await sendPushToUser({
+          admin: options.admin,
+          userId: person.user_id,
+          message: {
+            title: `${senderName} · ${options.context.listingTitle}`,
+            body: preview,
+            url: path,
+          },
+          sender: options.pushSender,
+        })
+      }
     }
     return data.length
   } catch (err) {
@@ -203,6 +217,7 @@ export type ActionEnv = {
   telegramToken?: string
   fetchImpl?: FetchLike
   newId?: () => string
+  pushSender?: PushSender
 }
 
 function fail(status: number, error: string, code?: string): ActionResult {
@@ -235,6 +250,7 @@ export async function handleMessageAction(options: {
     resendKey: env.resendKey,
     telegramToken: env.telegramToken,
     fetchImpl: env.fetchImpl,
+    pushSender: env.pushSender,
   }
 
   if (request.action === 'send') {

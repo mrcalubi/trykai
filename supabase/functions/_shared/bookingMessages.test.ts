@@ -163,6 +163,18 @@ describe('notifyThread', () => {
     expect(email.subject).toBe('Someone sent you a message about Pottery')
   })
 
+  it('also pushes to browsers when push is on', async () => {
+    const pushSender = vi.fn(async () => 201)
+    const admin = fakeAdmin({
+      tables: { push_subscriptions: [{ endpoint: 'https://push', p256dh: 'p', auth: 'a' }] },
+      rpc: () => ({ data: [{ user_id: HOST, role: 'host', email: null, display_name: 'Hana' }], error: null }),
+    })
+    await notifyThread({ admin, context, senderId: 'ben', senderName: 'Ben', body: 'Late', ...env, pushSender })
+    expect(pushSender).toHaveBeenCalledTimes(1)
+    const payload = JSON.parse(String(pushSender.mock.calls[0][1]))
+    expect(payload).toMatchObject({ title: 'Ben · Pottery', body: 'Late', url: `/messages/${BOOKING}` })
+  })
+
   it('does nothing when the claim fails, and never throws', async () => {
     expect(
       await notifyThread({ admin: fakeAdmin({ rpc: () => ({ data: null, error: { message: 'x' } }) }), context, senderId: 'a', senderName: 'A', body: 'b', ...env }),
