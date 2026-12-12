@@ -5,6 +5,7 @@
 import { bookingMessageHtml, bookingMessageSubject, sendResendEmail } from './email.ts'
 import { notifyUserTelegram, telegramNewMessage } from './telegram.ts'
 import { sendTelegramToAdmins } from './adminTelegram.ts'
+import { CONTACT_BEFORE_BOOKING, sharesContact } from './messageRules.ts'
 
 export const MESSAGE_MAX_LENGTH = 1000
 export const REPORT_REASON_MAX_LENGTH = 300
@@ -16,6 +17,12 @@ export const SEND_ERROR_MESSAGES: Record<string, string> = {
   empty: 'Write a message first.',
   too_long: `Messages can be up to ${MESSAGE_MAX_LENGTH} characters.`,
   rate_limited: "You've sent a lot of messages in the last hour. Try again a little later.",
+  bad_photo: "That photo didn't upload. Try adding it again.",
+  not_found: "This listing isn't available any more.",
+  own_listing: "You can't ask yourself a question.",
+  not_bookable: "This listing isn't taking questions right now.",
+  too_many_new: "You've asked a lot of hosts today. Try again tomorrow, or reply in a conversation you've started.",
+  contact_before_booking: CONTACT_BEFORE_BOOKING,
 }
 
 export function sendErrorMessage(code: string | null | undefined): string {
@@ -34,10 +41,20 @@ type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 // deno-lint-ignore no-explicit-any
 type AdminLike = { from: (table: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any }
 
+export type ThreadKind = 'booking' | 'inquiry'
+
 export type ThreadContext = {
-  bookingId: string
+  kind: ThreadKind
+  threadId: string
   listingTitle: string
-  startsAt: string
+  startsAt: string | null
+}
+
+/** Where a conversation lives on the site. */
+export function threadPath(kind: ThreadKind, threadId: string): string {
+  return kind === 'inquiry'
+    ? `/messages/ask/${encodeURIComponent(threadId)}`
+    : `/messages/${encodeURIComponent(threadId)}`
 }
 
 /** Listing title and session time for a booking's notifications. */
@@ -54,7 +71,25 @@ export async function loadThreadContext(admin: AdminLike, bookingId: string): Pr
   const session = row?.sessions ?? null
   const listing = Array.isArray(session?.listings) ? session?.listings[0] : session?.listings
   if (!row?.id || !session?.starts_at) return null
-  return { bookingId: row.id, listingTitle: listing?.title?.trim() || 'your session', startsAt: session.starts_at }
+  return {
+    kind: 'booking',
+    threadId: row.id,
+    listingTitle: listing?.title?.trim() || 'your session',
+    startsAt: session.starts_at,
+  }
+}
+
+/** Listing title for a question-before-booking conversation's notifications. */
+export async function loadInquiryContext(admin: AdminLike, inquiryId: string): Promise<ThreadContext | null> {
+  const { data } = await admin
+    .from('listing_inquiries')
+    .select('id, listings ( title )')
+    .eq('id', inquiryId)
+    .maybeSingle()
+  const row = data as { id?: string; listings?: { title?: string } | { title?: string }[] | null } | null
+  if (!row?.id) return null
+  const listing = Array.isArray(row.listings) ? row.listings[0] : row.listings
+  return { kind: 'inquiry', threadId: row.id, listingTitle: listing?.title?.trim() || 'a session', startsAt: null }
 }
 
 export async function loadDisplayName(admin: AdminLike, userId: string): Promise<string> {
@@ -82,13 +117,21 @@ export async function notifyThread(options: {
   fetchImpl?: FetchLike
 }): Promise<number> {
   try {
-    const { data, error } = await options.admin.rpc('claim_message_recipients', {
-      p_booking_id: options.context.bookingId,
-      p_sender_id: options.senderId,
-    })
+    const { data, error } =
+      options.context.kind === 'inquiry'
+        ? await options.admin.rpc('claim_inquiry_recipients', {
+            p_inquiry_id: options.context.threadId,
+            p_sender_id: options.senderId,
+          })
+        : await options.admin.rpc('claim_message_recipients', {
+            p_booking_id: options.context.threadId,
+            p_sender_id: options.senderId,
+          })
     if (error || !Array.isArray(data)) return 0
     const senderName = options.senderName || 'Someone'
-    const preview = messagePreview(options.body)
+    const text = options.body.trim() || 'Sent a photo'
+    const preview = messagePreview(text)
+    const path = threadPath(options.context.kind, options.context.threadId)
     for (const person of data as Recipient[]) {
       await sendResendEmail({
         apiKey: options.resendKey,
@@ -100,8 +143,9 @@ export async function notifyThread(options: {
           senderName,
           listingTitle: options.context.listingTitle,
           startsAt: options.context.startsAt,
-          bookingId: options.context.bookingId,
-          body: options.body,
+          threadPath: path,
+          body: text,
+          beforeBooking: options.context.kind === 'inquiry',
         }),
       })
       await notifyUserTelegram(
@@ -111,7 +155,7 @@ export async function notifyThread(options: {
           senderName,
           listingTitle: options.context.listingTitle,
           preview,
-          bookingId: options.context.bookingId,
+          threadPath: path,
           siteUrl: options.siteUrl,
         }),
         { token: options.telegramToken, fetchImpl: options.fetchImpl },
@@ -127,7 +171,7 @@ export async function notifyThread(options: {
 /** Admin alert for a reported message, with a link to read the thread. */
 export async function alertReportedMessage(options: {
   admin: AdminLike
-  bookingId: string
+  threadPath: string
   reporterName: string
   reason: string | null
   siteUrl: string
@@ -140,7 +184,7 @@ export async function alertReportedMessage(options: {
     options.admin,
     {
       text: `Message reported by ${who}.${why}`,
-      url: `${options.siteUrl.replace(/\/+$/, '')}/messages/${encodeURIComponent(options.bookingId)}`,
+      url: `${options.siteUrl.replace(/\/+$/, '')}${options.threadPath}`,
       label: 'Read the thread',
     },
     { token: options.telegramToken, fetchImpl: options.fetchImpl },
@@ -165,14 +209,19 @@ function fail(status: number, error: string, code?: string): ActionResult {
   return { status, body: code ? { error, code } : { error } }
 }
 
+function cleanPhotoPath(value: unknown): string | null {
+  return typeof value === 'string' && /^[0-9a-f-]{36}\/[\w-]+\.(?:jpg|jpeg|webp)$/i.test(value) ? value : null
+}
+
 function cleanId(value: unknown): string | null {
   return typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value) ? value : null
 }
 
 /**
- * send:      { booking_id, body }        -> { message }
- * broadcast: { session_id, body }        -> { sent, skipped }  (host only)
- * report:    { message_id, reason? }     -> { ok: true }
+ * send:      { booking_id, body, image_path? }            -> { message }
+ * broadcast: { session_id, body }                         -> { sent, skipped }  (host only)
+ * ask:       { inquiry_id | listing_id, body, image_path? } -> { inquiry_id, message }
+ * report:    { message_id, reason? }                      -> { ok: true }
  */
 export async function handleMessageAction(options: {
   admin: AdminLike
@@ -196,6 +245,7 @@ export async function handleMessageAction(options: {
       p_booking_id: bookingId,
       p_sender_id: userId,
       p_body: body,
+      p_image_path: cleanPhotoPath(request.image_path),
     })
     if (error) return fail(500, "Couldn't send that. Try again.")
     const result = (data ?? {}) as { ok?: boolean; error?: string; message?: Record<string, unknown> }
@@ -259,6 +309,37 @@ export async function handleMessageAction(options: {
     return { status: 200, body: { sent: sent.length, skipped: ids.length - sent.length }, background }
   }
 
+  if (request.action === 'ask') {
+    const inquiryId = cleanId(request.inquiry_id)
+    const listingId = cleanId(request.listing_id)
+    if (!inquiryId && !listingId) return fail(400, 'inquiry_id or listing_id is required')
+    const body = typeof request.body === 'string' ? request.body : ''
+    if (sharesContact(body)) return fail(400, CONTACT_BEFORE_BOOKING, 'contact_before_booking')
+    const { data, error } = await admin.rpc('send_inquiry_message', {
+      p_inquiry_id: inquiryId,
+      p_listing_id: inquiryId ? null : listingId,
+      p_sender_id: userId,
+      p_body: body,
+      p_image_path: cleanPhotoPath(request.image_path),
+    })
+    if (error) return fail(500, "Couldn't send that. Try again.")
+    const result = (data ?? {}) as {
+      ok?: boolean
+      error?: string
+      inquiry_id?: string
+      message?: Record<string, unknown>
+    }
+    if (!result.ok || !result.inquiry_id) return fail(400, sendErrorMessage(result.error), result.error ?? 'failed')
+    const threadId = result.inquiry_id
+    const background = (async () => {
+      const context = await loadInquiryContext(admin, threadId)
+      if (!context) return 0
+      const senderName = await loadDisplayName(admin, userId)
+      return await notifyThread({ admin, context, senderId: userId, senderName, body: String(result.message?.body ?? body), ...notifyEnv })
+    })()
+    return { status: 200, body: { inquiry_id: threadId, message: result.message }, background }
+  }
+
   if (request.action === 'report') {
     const messageId = cleanId(request.message_id)
     if (!messageId) return fail(400, 'message_id is required')
@@ -269,20 +350,28 @@ export async function handleMessageAction(options: {
       p_reason: reason,
     })
     if (error) return fail(500, "Couldn't send the report. Try again.")
-    const result = (data ?? {}) as { ok?: boolean; error?: string; booking_id?: string; already?: boolean }
+    const result = (data ?? {}) as {
+      ok?: boolean
+      error?: string
+      kind?: ThreadKind
+      thread_id?: string
+      booking_id?: string
+      already?: boolean
+    }
     if (!result.ok) {
       return result.error === 'own_message'
         ? fail(400, "You can't report your own message.", 'own_message')
         : fail(404, 'That message is no longer available.', 'not_found')
     }
+    const reportedThread = result.thread_id ?? result.booking_id
     const background =
-      result.already || !result.booking_id
+      result.already || !reportedThread
         ? undefined
         : (async () => {
             const reporterName = await loadDisplayName(admin, userId)
             return await alertReportedMessage({
               admin,
-              bookingId: result.booking_id as string,
+              threadPath: threadPath(result.kind === 'inquiry' ? 'inquiry' : 'booking', reportedThread),
               reporterName,
               reason: reason?.trim() || null,
               siteUrl: env.siteUrl,

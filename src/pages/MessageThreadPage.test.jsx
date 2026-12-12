@@ -7,6 +7,13 @@ import { MESSAGES_READ_EVENT } from '../lib/messages'
 import { renderWithRouter } from '../test/render'
 
 vi.mock('../lib/supabase')
+vi.mock('../lib/reviewPhotos', () => ({
+  IMAGE_ACCEPT: 'image/*',
+  compressReviewPhoto: vi.fn(async (file) => {
+    if (file.name === 'bad.jpg') throw new Error('Could not read that photo.')
+    return new Blob(['x'], { type: 'image/jpeg' })
+  }),
+}))
 
 const NOW = new Date('2026-12-19T02:00:00Z') // Sat 10 am in Singapore
 
@@ -41,13 +48,14 @@ function givenThread(thread) {
   )
 }
 
-function renderPage() {
+function renderPage(route = '/messages/b1') {
   return renderWithRouter(
     <Routes>
+      <Route path="/messages/ask/:inquiryId" element={<MessageThreadPage kind="inquiry" />} />
       <Route path="/messages/:bookingId" element={<MessageThreadPage />} />
       <Route path="*" element={<p>elsewhere</p>} />
     </Routes>,
-    { route: '/messages/b1', outlivesNavigation: true },
+    { route, outlivesNavigation: true },
   )
 }
 
@@ -96,7 +104,7 @@ describe('MessageThreadPage', () => {
     expect(await screen.findByText('On my way')).toBeInTheDocument()
     expect(box).toHaveValue('')
     expect(supabase.functions.invoke).toHaveBeenCalledWith('booking-messages', {
-      body: { action: 'send', booking_id: 'b1', body: 'On my way' },
+      body: { action: 'send', booking_id: 'b1', body: 'On my way', image_path: null },
       headers: { Authorization: 'Bearer tok' },
     })
   })
@@ -238,5 +246,93 @@ describe('MessageThreadPage', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     await waitFor(() => expect(supabase.rpc.mock.calls.length).toBeGreaterThan(1))
     expect(screen.getByText('See you at 2!')).toBeInTheDocument()
+  })
+
+  describe('questions before booking and photos', () => {
+    function inquiryThread(overrides = {}) {
+      return {
+        kind: 'inquiry',
+        me: 'ash',
+        role: 'asker',
+        status: 'open',
+        inquiry: { id: 'q1', listing_id: 'l1', listing_title: 'Pottery', host_id: 'hana' },
+        people: [
+          { id: 'hana', role: 'host', name: 'Hana' },
+          { id: 'ash', role: 'asker', name: 'Ash' },
+        ],
+        messages: [
+          { id: 'm1', sender_id: 'hana', body: '', image_path: 'hana/kiln.jpg', created_at: '2026-12-18T10:00:00Z' },
+        ],
+        ...overrides,
+      }
+    }
+
+    function givenInquiry(thread) {
+      supabase.rpc.mockImplementation(async (name) =>
+        name === 'inquiry_thread' ? { data: thread, error: null } : { data: null, error: null },
+      )
+    }
+
+    it('shows a question thread with its photo and blocks contact details', async () => {
+      givenInquiry(inquiryThread())
+      const { user } = renderPage('/messages/ask/q1')
+
+      expect(await screen.findByRole('heading', { name: 'Hana' })).toBeInTheDocument()
+      expect(screen.getByText('Pottery · Question before booking')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'View listing' })).toHaveAttribute('href', '/listings/l1')
+      expect(await screen.findByRole('img', { name: 'Photo sent in this conversation' })).toHaveAttribute(
+        'src',
+        'https://cdn.test/message-photos/hana/kiln.jpg?token=test',
+      )
+      expect(supabase.rpc).toHaveBeenCalledWith('inquiry_thread', { p_inquiry_id: 'q1' })
+      expect(screen.queryByRole('button', { name: "I'm here!" })).not.toBeInTheDocument()
+
+      await user.type(screen.getByLabelText('Message'), 'whatsapp me 9123 4567')
+      expect(screen.getByRole('alert')).toHaveTextContent(/once there's a booking/)
+      expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+      await user.keyboard('{Control>}{Enter}{/Control}')
+      expect(supabase.functions.invoke).not.toHaveBeenCalled()
+    })
+
+    it('sends a photo on its own in a question thread', async () => {
+      givenInquiry(inquiryThread({ messages: [] }))
+      supabase.auth.getSession.mockResolvedValue({
+        data: { session: { access_token: 'tok', user: { id: 'ash' } } },
+        error: null,
+      })
+      supabase.functions.invoke.mockResolvedValue({
+        data: { message: { id: 'm2', sender_id: 'ash', body: '', image_path: 'ash/x.jpg', created_at: NOW.toISOString() } },
+        error: null,
+      })
+      const { user } = renderPage('/messages/ask/q1')
+
+      await screen.findByText(/No messages yet/)
+      await user.upload(screen.getByLabelText('Choose a photo'), new File(['x'], 'cup.jpg', { type: 'image/jpeg' }))
+      expect(await screen.findByRole('button', { name: 'Remove photo' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+
+      await waitFor(() =>
+        expect(supabase.functions.invoke).toHaveBeenCalledWith('booking-messages', {
+          body: { action: 'ask', inquiry_id: 'q1', body: '', image_path: expect.stringMatching(/^ash\/.+\.jpg$/) },
+          headers: { Authorization: 'Bearer tok' },
+        }),
+      )
+      expect(await screen.findByRole('button', { name: 'Add a photo' })).toBeInTheDocument()
+    })
+
+    it('explains a photo that will not work, and can remove a picked one', async () => {
+      givenThread(makeThread())
+      supabase.auth.getSession.mockResolvedValue({
+        data: { session: { access_token: 'tok', user: { id: 'ben' } } },
+        error: null,
+      })
+      const { user } = renderPage()
+      const input = await screen.findByLabelText('Choose a photo')
+      await user.upload(input, new File(['x'], 'bad.jpg', { type: 'image/jpeg' }))
+      expect(await screen.findByText('Could not read that photo.')).toBeInTheDocument()
+      await user.upload(input, new File(['x'], 'ok.jpg', { type: 'image/jpeg' }))
+      await user.click(await screen.findByRole('button', { name: 'Remove photo' }))
+      expect(screen.getByRole('button', { name: 'Add a photo' })).toBeInTheDocument()
+    })
   })
 })

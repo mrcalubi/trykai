@@ -7,6 +7,15 @@
 import { supabase } from './supabase'
 import { withIssuedAtRetry } from './pageLoad'
 import { edgeFunctionErrorMessage } from './edgeFunctionError'
+import { compressReviewPhoto } from './reviewPhotos'
+
+export {
+  CONTACT_BEFORE_BOOKING,
+  CONTACT_NOTE,
+  sharesContact,
+} from '../../supabase/functions/_shared/messageRules.ts'
+
+export const MESSAGE_PHOTOS_BUCKET = 'message-photos'
 
 export const MESSAGE_MAX_LENGTH = 1000
 /** Show a countdown once a draft gets this long. */
@@ -62,26 +71,16 @@ export function quickReplies(role, booking, now = new Date()) {
     : ['Running about 10 minutes late, sorry!', "I'm here!"]
 }
 
-const CONTACT_PATTERNS = [
-  /(?:\+?65[\s-]?)?[689]\d{3}[\s-]?\d{4}\b/, // Singapore numbers
-  /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|sg|net|org|io|me|co)\b/i, // links
-  /[\w.+-]+@[\w-]+\.[\w.]+/, // email addresses
-  /\b(?:whatsapp|wa\.me|telegram|t\.me|insta(?:gram)?|ig|paynow|bank transfer)\b/i,
-]
-
-/** True when a draft shares a number, link or another way to pay or talk. */
-export function sharesContact(text) {
-  const value = String(text ?? '')
-  return CONTACT_PATTERNS.some((pattern) => pattern.test(value))
+/** Where a conversation lives: bookings at /messages/:id, questions at /messages/ask/:id. */
+export function threadHref(kind, id) {
+  return kind === 'inquiry' ? `/messages/ask/${encodeURIComponent(id)}` : `/messages/${encodeURIComponent(id)}`
 }
-
-export const CONTACT_NOTE =
-  'Sharing a number to find each other on the day is fine. Please keep bookings and payments on TryKai, so you stay covered.'
 
 /** Why a thread can't take new messages, or null if it can. */
 export function closedLine(thread) {
   if (!thread) return null
   if (thread.role === 'admin') return 'You are reading this as an admin. Only the host and guests can reply.'
+  if (thread.kind === 'inquiry') return null
   if (thread.status === 'open') return null
   if (thread.status === 'none') return 'Messages open once the booking is confirmed.'
   if (thread.booking?.status === 'cancelled') return 'This booking was cancelled, so the conversation has closed.'
@@ -112,8 +111,12 @@ export function notifyMessagesRead() {
   window.dispatchEvent(new Event(MESSAGES_READ_EVENT))
 }
 
-export async function loadThread(bookingId) {
-  const { data, error } = await withIssuedAtRetry(() => supabase.rpc('booking_thread', { p_booking_id: bookingId }))
+export async function loadThread(kind, id) {
+  const { data, error } = await withIssuedAtRetry(() =>
+    kind === 'inquiry'
+      ? supabase.rpc('inquiry_thread', { p_inquiry_id: id })
+      : supabase.rpc('booking_thread', { p_booking_id: id }),
+  )
   if (error) return { error: "Couldn't load messages. Check your connection and try again." }
   if (!data || data.error) {
     return { error: data?.error === 'not_signed_in' ? 'Log in to see messages.' : "This conversation isn't available.", missing: true }
@@ -145,10 +148,71 @@ async function callMessages(body) {
   return { data }
 }
 
-export async function sendMessage(bookingId, text) {
-  const { data, error, code } = await callMessages({ action: 'send', booking_id: bookingId, body: text })
+/** The "Ask a question" page: listing, host name, whether you can ask, any existing conversation. */
+export async function loadAskInfo(listingId) {
+  const { data, error } = await withIssuedAtRetry(() =>
+    supabase.rpc('inquiry_start_info', { p_listing_id: listingId }),
+  )
+  if (error) return { error: "Couldn't load this listing. Try again." }
+  if (!data || data.error) return { error: "This listing isn't available.", missing: true }
+  return { info: data }
+}
+
+/** Reply in a conversation of either kind. */
+export async function sendMessage({ kind, threadId, body, imagePath = null }) {
+  const request =
+    kind === 'inquiry'
+      ? { action: 'ask', inquiry_id: threadId, body, image_path: imagePath }
+      : { action: 'send', booking_id: threadId, body, image_path: imagePath }
+  const { data, error, code } = await callMessages(request)
   if (error) return { error, code }
   return { message: data.message }
+}
+
+/** A first question to a host (reuses your conversation for that listing). */
+export async function askHost({ listingId, body, imagePath = null }) {
+  const { data, error, code } = await callMessages({
+    action: 'ask',
+    listing_id: listingId,
+    body,
+    image_path: imagePath,
+  })
+  if (error) return { error, code }
+  return { inquiryId: data.inquiry_id, message: data.message }
+}
+
+/** Compresses and uploads one photo to your folder; returns its path. */
+export async function uploadMessagePhoto(file) {
+  let compressed
+  try {
+    compressed = await compressReviewPhoto(file)
+  } catch (caught) {
+    return { error: caught?.message || "That photo didn't work. Try a different one." }
+  }
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  const userId = session?.user?.id
+  if (!userId) return { error: 'Log in again to send a photo.' }
+  const path = `${userId}/${crypto.randomUUID()}.jpg`
+  const { error } = await supabase.storage.from(MESSAGE_PHOTOS_BUCKET).upload(path, compressed, {
+    upsert: false,
+    contentType: compressed.type || 'image/jpeg',
+  })
+  if (error) return { error: "That photo didn't upload. Try again." }
+  return { path }
+}
+
+const photoUrls = new Map()
+
+/** A short-lived link to a message photo (only people in the conversation can get one). */
+export async function messagePhotoUrl(path) {
+  const cached = photoUrls.get(path)
+  if (cached && cached.expires > Date.now()) return cached.url
+  const { data, error } = await supabase.storage.from(MESSAGE_PHOTOS_BUCKET).createSignedUrl(path, 3600)
+  if (error || !data?.signedUrl) return ''
+  photoUrls.set(path, { url: data.signedUrl, expires: Date.now() + 50 * 60_000 })
+  return data.signedUrl
 }
 
 export async function messageSession(sessionId, text) {

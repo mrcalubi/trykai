@@ -260,6 +260,7 @@ describe('ListingDetail content', () => {
     await screen.findByRole('heading', { name: 'Learn latte art with me', level: 1 })
     expect(screen.queryByRole('link', { name: '⚑ Report' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Report this listing' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /a question$/ })).not.toBeInTheDocument()
   })
 
   it('tells the host only they can see their listing while it is in review', async () => {
@@ -375,6 +376,10 @@ describe('ListingDetail content', () => {
     expect(screen.getByRole('link', { name: "View Mei's profile" })).toHaveAttribute(
       'href',
       '/u/host-1',
+    )
+    expect(screen.getByRole('link', { name: 'Ask Mei a question' })).toHaveAttribute(
+      'href',
+      '/messages/ask?listing=listing-1',
     )
     expect(screen.queryByRole('button', { name: "View Mei's photo" })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /More about/ })).not.toBeInTheDocument()

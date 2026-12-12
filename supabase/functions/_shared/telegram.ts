@@ -159,13 +159,13 @@ export function telegramNewMessage(o: {
   senderName: string
   listingTitle: string
   preview: string
-  bookingId: string
+  threadPath: string
   siteUrl?: string
 }): TelegramMessage {
   const who = o.senderName.trim() || 'Someone'
   return {
     text: `New message from ${who} about ${o.listingTitle}: "${o.preview}"`,
-    url: `${siteBase(o.siteUrl)}/messages/${encodeURIComponent(o.bookingId)}`,
+    url: `${siteBase(o.siteUrl)}${o.threadPath}`,
     label: 'Reply',
   }
 }

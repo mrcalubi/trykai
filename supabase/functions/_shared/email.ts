@@ -1003,19 +1003,23 @@ export function bookingMessageHtml(options: {
   recipientName?: string | null
   senderName: string
   listingTitle: string
-  startsAt: string
-  bookingId: string
+  startsAt?: string | null
+  threadPath: string
   body: string
+  beforeBooking?: boolean
 }): string {
   const base = emailSiteUrl(options.siteUrl)
   const who = options.senderName.trim() || 'Someone'
-  const when = `${formatSessionDay(options.startsAt)}, ${formatSessionTime(options.startsAt)}`
+  const when = options.startsAt
+    ? ` on ${escapeHtml(`${formatSessionDay(options.startsAt)}, ${formatSessionTime(options.startsAt)}`)}`
+    : ''
+  const about = options.beforeBooking ? 'a question about' : 'a message about'
   return wrapEmail(
     `${emailHeading(`New message from ${who}`)}
     <p style="margin:0 0 16px;">${emailGreeting(options.recipientName)}</p>
-    <p style="margin:0 0 16px;">${escapeHtml(who)} sent you a message about <strong>${escapeHtml(options.listingTitle)}</strong> on ${escapeHtml(when)}:</p>
+    <p style="margin:0 0 16px;">${escapeHtml(who)} sent you ${about} <strong>${escapeHtml(options.listingTitle)}</strong>${when}:</p>
     <p style="margin:0 0 16px;padding:12px 16px;background:${EMAIL_COLORS.cream};border-radius:12px;white-space:pre-wrap;">${escapeHtml(options.body)}</p>
-    ${primaryButton(`${base}/messages/${encodeURIComponent(options.bookingId)}`, 'Reply on TryKai')}
+    ${primaryButton(`${base}${options.threadPath}`, 'Reply on TryKai')}
     <p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${EMAIL_COLORS.muted};">Replying to this email reaches the TryKai team, not ${escapeHtml(who)}. Reply on TryKai so they see it.</p>
     ${emailSignOff('see-you')}`,
     base,

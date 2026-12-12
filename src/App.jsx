@@ -37,6 +37,7 @@ import AdminBookings from './pages/AdminBookings'
 import AdminPromoCodes from './pages/AdminPromoCodes'
 import Messages from './pages/Messages'
 import MessageThreadPage from './pages/MessageThreadPage'
+import AskHostPage from './pages/AskHostPage'
 import AdminSingpassKeys from './pages/AdminSingpassKeys'
 import SingpassReturn from './pages/SingpassReturn'
 import RefundPolicy from './pages/RefundPolicy'
@@ -189,6 +190,22 @@ function appRoutes() {
           element={
             <RequireAuth>
               <Messages />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/messages/ask" handle={{ title: 'Ask a question' }}
+          element={
+            <RequireAuth>
+              <AskHostPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/messages/ask/:inquiryId" handle={{ title: 'Messages' }}
+          element={
+            <RequireAuth>
+              <MessageThreadPage kind="inquiry" />
             </RequireAuth>
           }
         />
