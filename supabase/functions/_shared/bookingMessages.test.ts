@@ -3,8 +3,10 @@ import {
   alertReportedMessage,
   handleMessageAction,
   loadDisplayName,
+  loadInquiryContext,
   loadThreadContext,
   messagePreview,
+  threadPath,
   notifyThread,
   sendErrorMessage,
 } from './bookingMessages.ts'
@@ -52,7 +54,7 @@ function fakeAdmin(options: {
   }
 }
 
-const context = { bookingId: BOOKING, listingTitle: 'Pottery', startsAt: '2026-12-19T06:00:00Z' }
+const context = { kind: 'booking' as const, threadId: BOOKING, listingTitle: 'Pottery', startsAt: '2026-12-19T06:00:00Z' }
 const env = { siteUrl: 'https://trykai.sg', resendKey: undefined, telegramToken: undefined }
 
 afterEach(() => {
@@ -83,22 +85,25 @@ describe('copy helpers', () => {
       senderName: 'Hana',
       listingTitle: 'Pottery <3',
       startsAt: context.startsAt,
-      bookingId: BOOKING,
+      threadPath: `/messages/${BOOKING}`,
       body: 'See you <b>soon</b>',
     })
     expect(html).toContain(`https://trykai.sg/messages/${BOOKING}`)
     expect(html).toContain('See you &lt;b&gt;soon&lt;/b&gt;')
     expect(html).toContain('Pottery &lt;3')
     expect(html).toContain('reaches the TryKai team, not Hana')
-    expect(bookingMessageHtml({ ...{ siteUrl: '', senderName: '', listingTitle: 'X', startsAt: context.startsAt, bookingId: BOOKING, body: 'hi' } })).toContain('New message from Someone')
+    const question = bookingMessageHtml({ siteUrl: '', senderName: '', listingTitle: 'X', threadPath: '/messages/ask/q1', body: 'hi', beforeBooking: true })
+    expect(question).toContain('New message from Someone')
+    expect(question).toContain('sent you a question about <strong>X</strong>:')
+    expect(question).toContain('/messages/ask/q1')
     expect(
-      telegramNewMessage({ senderName: 'Ben', listingTitle: 'Pottery', preview: 'late', bookingId: BOOKING }),
+      telegramNewMessage({ senderName: 'Ben', listingTitle: 'Pottery', preview: 'late', threadPath: `/messages/${BOOKING}` }),
     ).toEqual({
       text: 'New message from Ben about Pottery: "late"',
       url: `https://trykai.sg/messages/${BOOKING}`,
       label: 'Reply',
     })
-    expect(telegramNewMessage({ senderName: '', listingTitle: 'P', preview: 'x', bookingId: BOOKING }).text).toMatch(
+    expect(telegramNewMessage({ senderName: '', listingTitle: 'P', preview: 'x', threadPath: '/messages/x' }).text).toMatch(
       /^New message from Someone/,
     )
   })
@@ -158,6 +163,18 @@ describe('notifyThread', () => {
     expect(email.subject).toBe('Someone sent you a message about Pottery')
   })
 
+  it('also pushes to browsers when push is on', async () => {
+    const pushSender = vi.fn(async () => 201)
+    const admin = fakeAdmin({
+      tables: { push_subscriptions: [{ endpoint: 'https://push', p256dh: 'p', auth: 'a' }] },
+      rpc: () => ({ data: [{ user_id: HOST, role: 'host', email: null, display_name: 'Hana' }], error: null }),
+    })
+    await notifyThread({ admin, context, senderId: 'ben', senderName: 'Ben', body: 'Late', ...env, pushSender })
+    expect(pushSender).toHaveBeenCalledTimes(1)
+    const payload = JSON.parse(String(pushSender.mock.calls[0][1]))
+    expect(payload).toMatchObject({ title: 'Ben · Pottery', body: 'Late', url: `/messages/${BOOKING}` })
+  })
+
   it('does nothing when the claim fails, and never throws', async () => {
     expect(
       await notifyThread({ admin: fakeAdmin({ rpc: () => ({ data: null, error: { message: 'x' } }) }), context, senderId: 'a', senderName: 'A', body: 'b', ...env }),
@@ -177,7 +194,7 @@ describe('alertReportedMessage', () => {
     const admin = fakeAdmin({ tables: { users: [{ telegram_chat_id: 7 }] } })
     const sent = await alertReportedMessage({
       admin,
-      bookingId: BOOKING,
+      threadPath: `/messages/${BOOKING}`,
       reporterName: '',
       reason: 'rude',
       siteUrl: 'https://trykai.sg/',
@@ -188,8 +205,111 @@ describe('alertReportedMessage', () => {
     const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))
     expect(body.text).toBe('Message reported by Someone. Reason: "rude"')
     expect(body.reply_markup.inline_keyboard[0][0].url).toBe(`https://trykai.sg/messages/${BOOKING}`)
-    await alertReportedMessage({ admin, bookingId: BOOKING, reporterName: 'Ben', reason: null, siteUrl: 'https://trykai.sg', telegramToken: 'tg', fetchImpl })
+    await alertReportedMessage({ admin, threadPath: `/messages/${BOOKING}`, reporterName: 'Ben', reason: null, siteUrl: 'https://trykai.sg', telegramToken: 'tg', fetchImpl })
     expect(JSON.parse(String(fetchImpl.mock.calls[1][1]?.body)).text).toBe('Message reported by Ben.')
+  })
+})
+
+describe('questions before booking', () => {
+  const INQUIRY = '50000000-0000-0000-0000-000000000001'
+  const LISTING = '10000000-0000-0000-0000-000000000001'
+
+  it('needs a listing or a conversation, and blocks contact details', async () => {
+    const admin = fakeAdmin()
+    expect((await handleMessageAction({ admin, userId: 'ash', request: { action: 'ask', body: 'hi' }, env })).status).toBe(400)
+    const contact = await handleMessageAction({
+      admin,
+      userId: 'ash',
+      request: { action: 'ask', listing_id: LISTING, body: 'whatsapp me at 9123 4567' },
+      env,
+    })
+    expect(contact.body).toMatchObject({ code: 'contact_before_booking' })
+    expect(admin.rpc).not.toHaveBeenCalled()
+  })
+
+  it('asks a first question, with a photo, and notifies the host', async () => {
+    const admin = fakeAdmin({
+      tables: { listing_inquiries: { id: INQUIRY, listings: [{ title: 'Pottery' }] }, users: { display_name: 'Ash' } },
+      rpc: (fn) =>
+        fn === 'send_inquiry_message'
+          ? { data: { ok: true, inquiry_id: INQUIRY, message: { id: 'm1', body: '' } }, error: null }
+          : { data: [], error: null },
+    })
+    const path = 'aaaaaaaa-0000-0000-0000-000000000001/photo-1.jpg'
+    const result = await handleMessageAction({
+      admin,
+      userId: 'ash',
+      request: { action: 'ask', listing_id: LISTING, inquiry_id: 'junk', body: '', image_path: path },
+      env,
+    })
+    expect(result).toMatchObject({ status: 200, body: { inquiry_id: INQUIRY } })
+    expect(admin.rpcCalls[0].args).toEqual({
+      p_inquiry_id: null,
+      p_listing_id: LISTING,
+      p_sender_id: 'ash',
+      p_body: '',
+      p_image_path: path,
+    })
+    expect(await result.background).toBe(0)
+    expect(admin.rpcCalls[1]).toEqual({ fn: 'claim_inquiry_recipients', args: { p_inquiry_id: INQUIRY, p_sender_id: 'ash' } })
+  })
+
+  it('replies in a conversation and drops odd photo paths', async () => {
+    const admin = fakeAdmin({ rpc: () => ({ data: { ok: true, inquiry_id: INQUIRY, message: {} }, error: null }) })
+    const result = await handleMessageAction({
+      admin,
+      userId: 'hana',
+      request: { action: 'ask', inquiry_id: INQUIRY, listing_id: LISTING, body: 'Yes!', image_path: '../etc/passwd' },
+      env,
+    })
+    expect(admin.rpcCalls[0].args).toMatchObject({ p_inquiry_id: INQUIRY, p_listing_id: null, p_image_path: null })
+    expect(await result.background).toBe(0)
+  })
+
+  it('explains refusals and failures', async () => {
+    const refused = await handleMessageAction({
+      admin: fakeAdmin({ rpc: () => ({ data: { error: 'too_many_new' }, error: null }) }),
+      userId: 'ash',
+      request: { action: 'ask', listing_id: LISTING, body: 'hi' },
+      env,
+    })
+    expect(refused.body).toMatchObject({ code: 'too_many_new' })
+    const noId = await handleMessageAction({
+      admin: fakeAdmin({ rpc: () => ({ data: { ok: true }, error: null }) }),
+      userId: 'ash',
+      request: { action: 'ask', listing_id: LISTING },
+      env,
+    })
+    expect(noId.body).toMatchObject({ code: 'failed' })
+    const failed = await handleMessageAction({
+      admin: fakeAdmin({ rpc: () => ({ data: null, error: { message: 'db' } }) }),
+      userId: 'ash',
+      request: { action: 'ask', listing_id: LISTING, body: 'hi' },
+      env,
+    })
+    expect(failed.status).toBe(500)
+  })
+
+  it('reads the listing title for notifications', async () => {
+    expect(await loadInquiryContext(fakeAdmin({ tables: { listing_inquiries: { id: INQUIRY, listings: { title: '' } } } }), INQUIRY)).toEqual({
+      kind: 'inquiry',
+      threadId: INQUIRY,
+      listingTitle: 'a session',
+      startsAt: null,
+    })
+    expect(await loadInquiryContext(fakeAdmin(), INQUIRY)).toBeNull()
+    expect(threadPath('inquiry', INQUIRY)).toBe(`/messages/ask/${INQUIRY}`)
+  })
+
+  it('says "Sent a photo" when a message has no words', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchImpl)
+    const admin = fakeAdmin({
+      rpc: () => ({ data: [{ user_id: HOST, role: 'host', email: 'host@x', display_name: 'Hana' }], error: null }),
+    })
+    await notifyThread({ admin, context, senderId: 'ben', senderName: 'Ben', body: '  ', siteUrl: 'https://trykai.sg', resendKey: 'k', fetchImpl })
+    const email = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))
+    expect(email.html).toContain('Sent a photo')
   })
 })
 
@@ -225,7 +345,7 @@ describe('handleMessageAction', () => {
     expect(result).toMatchObject({ status: 200, body: { message } })
     expect(admin.rpcCalls[0]).toEqual({
       fn: 'send_booking_message',
-      args: { p_booking_id: BOOKING, p_sender_id: 'ben', p_body: 'hi' },
+      args: { p_booking_id: BOOKING, p_sender_id: 'ben', p_body: 'hi', p_image_path: null },
     })
     expect(await result.background).toBe(0)
     expect(admin.rpcCalls[1].fn).toBe('claim_message_recipients')
@@ -370,6 +490,24 @@ describe('handleMessageAction', () => {
   })
 
   describe('report', () => {
+    it('links an inquiry report to its conversation', async () => {
+      const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }))
+      const admin = fakeAdmin({
+        tables: { users: [{ telegram_chat_id: 7, display_name: 'Ben' }] },
+        rpc: () => ({ data: { ok: true, kind: 'inquiry', thread_id: 'q1' }, error: null }),
+      })
+      const result = await handleMessageAction({
+        admin,
+        userId: 'ben',
+        request: { action: 'report', message_id: MESSAGE },
+        env: { ...env, telegramToken: 'tg', fetchImpl },
+      })
+      expect(await result.background).toBe(1)
+      expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).reply_markup.inline_keyboard[0][0].url).toBe(
+        'https://trykai.sg/messages/ask/q1',
+      )
+    })
+
     function reportWith(data: unknown, error: unknown = null) {
       return handleMessageAction({
         admin: fakeAdmin({ tables: { users: [{ telegram_chat_id: null, display_name: 'Ben' }] }, rpc: () => ({ data, error }) }),

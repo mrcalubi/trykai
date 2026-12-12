@@ -447,6 +447,22 @@ Hosts and the guests on a booking can message each other at `/messages` (DECISIO
 
 **Someone says they didn't get an email:** at most one email per conversation every 15 minutes while they haven't opened it, so a burst of messages sends one email. Check Resend logs for the address.
 
+**Questions before booking and photos** need nothing switched on (`00065`).
+
+## Turning on notifications on phones and browsers (optional)
+
+1. Generate a key pair once, on your own computer: `npx web-push generate-vapid-keys`. Keep the private key secret; never paste it in chat.
+2. Supabase (staging, then production) → Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` = `mailto:hello@trykai.sg`.
+3. Vercel → Environment Variables: `VITE_VAPID_PUBLIC_KEY` = the same public key. Redeploy. The switch appears in Settings.
+4. Test: Settings → Notifications on this device → Turn on, then have someone message you. On iPhone, add TryKai to the Home Screen first and open it from there.
+
+## Turning on reply by email (optional)
+
+1. Resend → Domains: add a receiving domain, for example `reply.trykai.sg`, and add the MX record Resend shows at your DNS provider. Use a subdomain so `trykai.sg` email is untouched.
+2. Resend → Webhooks → Add: URL `https://<project ref>.supabase.co/functions/v1/message-email-reply`, event `email.received`. Copy the signing secret (`whsec_…`).
+3. Supabase → Edge Functions → Secrets: `RESEND_WEBHOOK_SECRET` = that secret, `MESSAGE_REPLY_DOMAIN` = `reply.trykai.sg`.
+4. Test: reply to a message email. It appears in the conversation within seconds. Function logs show one line per email: `posted`, or why not (`wrong_sender`, `empty`, `contact_blocked`, `refused:closed`, …).
+
 Reported messages (production SQL rules apply):
 
 ```sql

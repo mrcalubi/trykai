@@ -17,9 +17,22 @@ import {
   senderName,
   senderRole,
   sharesContact,
+  askHost,
+  loadAskInfo,
+  messagePhotoUrl,
+  threadHref,
+  uploadMessagePhoto,
 } from './messages'
 
 vi.mock('./supabase')
+vi.mock('./reviewPhotos', () => ({
+  IMAGE_ACCEPT: 'image/*',
+  compressReviewPhoto: vi.fn(async (file) => {
+    if (file.name === 'bad.heic') throw new Error('Could not read that photo.')
+    if (file.name === 'odd') throw new Error('')
+    return new Blob(['x'], { type: 'image/jpeg' })
+  }),
+}))
 
 const thread = {
   me: 'me',
@@ -108,14 +121,17 @@ describe('thread labels', () => {
 describe('loading', () => {
   it('loads a thread, or explains why not', async () => {
     supabase.rpc.mockResolvedValueOnce({ data: thread, error: null })
-    expect(await loadThread('b1')).toEqual({ thread })
+    expect(await loadThread('booking', 'b1')).toEqual({ thread })
     expect(supabase.rpc).toHaveBeenCalledWith('booking_thread', { p_booking_id: 'b1' })
+    supabase.rpc.mockResolvedValueOnce({ data: thread, error: null })
+    expect(await loadThread('inquiry', 'q1')).toEqual({ thread })
+    expect(supabase.rpc).toHaveBeenCalledWith('inquiry_thread', { p_inquiry_id: 'q1' })
     supabase.rpc.mockResolvedValueOnce({ data: { error: 'not_found' }, error: null })
-    expect(await loadThread('b1')).toEqual({ error: "This conversation isn't available.", missing: true })
+    expect(await loadThread('booking', 'b1')).toEqual({ error: "This conversation isn't available.", missing: true })
     supabase.rpc.mockResolvedValueOnce({ data: { error: 'not_signed_in' }, error: null })
-    expect((await loadThread('b1')).error).toBe('Log in to see messages.')
+    expect((await loadThread('booking', 'b1')).error).toBe('Log in to see messages.')
     supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: 'offline' } })
-    expect((await loadThread('b1')).error).toMatch(/connection/)
+    expect((await loadThread('booking', 'b1')).error).toMatch(/connection/)
   })
 
   it('loads threads and the unread count', async () => {
@@ -137,11 +153,19 @@ describe('loading', () => {
 describe('actions', () => {
   it('sends, messages a session and reports through the edge function', async () => {
     supabase.functions.invoke.mockResolvedValueOnce({ data: { message: { id: 'm1' } }, error: null })
-    expect(await sendMessage('b1', 'hi')).toEqual({ message: { id: 'm1' } })
+    expect(await sendMessage({ kind: 'booking', threadId: 'b1', body: 'hi' })).toEqual({ message: { id: 'm1' } })
     expect(supabase.functions.invoke).toHaveBeenLastCalledWith('booking-messages', {
-      body: { action: 'send', booking_id: 'b1', body: 'hi' },
+      body: { action: 'send', booking_id: 'b1', body: 'hi', image_path: null },
       headers: { Authorization: 'Bearer tok' },
     })
+    supabase.functions.invoke.mockResolvedValueOnce({ data: { message: { id: 'm2' } }, error: null })
+    await sendMessage({ kind: 'inquiry', threadId: 'q1', body: 'hi', imagePath: 'u/p.jpg' })
+    expect(supabase.functions.invoke).toHaveBeenLastCalledWith('booking-messages', {
+      body: { action: 'ask', inquiry_id: 'q1', body: 'hi', image_path: 'u/p.jpg' },
+      headers: { Authorization: 'Bearer tok' },
+    })
+    supabase.functions.invoke.mockResolvedValueOnce({ data: { inquiry_id: 'q2', message: { id: 'm3' } }, error: null })
+    expect(await askHost({ listingId: 'l1', body: 'Beginners?' })).toEqual({ inquiryId: 'q2', message: { id: 'm3' } })
     supabase.functions.invoke.mockResolvedValueOnce({ data: { sent: 2, skipped: '1' }, error: null })
     expect(await messageSession('s1', 'late')).toEqual({ sent: 2, skipped: 1 })
     supabase.functions.invoke.mockResolvedValueOnce({ data: {}, error: null })
@@ -155,10 +179,51 @@ describe('actions', () => {
       data: { error: 'This conversation has closed.', code: 'closed' },
       error: { message: 'non-2xx' },
     })
-    expect(await sendMessage('b1', 'hi')).toEqual({ error: 'This conversation has closed.', code: 'closed' })
+    expect(await sendMessage({ kind: 'booking', threadId: 'b1', body: 'hi' })).toEqual({ error: 'This conversation has closed.', code: 'closed' })
+    expect(await askHost({ listingId: 'l1', body: 'hi' })).toEqual({ error: 'This conversation has closed.', code: 'closed' })
     expect(await messageSession('s1', 'hi')).toEqual({ error: 'This conversation has closed.', code: 'closed' })
     expect(await reportMessage('m1')).toEqual({ error: 'This conversation has closed.' })
     supabase.functions.invoke.mockResolvedValue({ data: { error: 'Bad' }, error: null })
-    expect(await sendMessage('b1', 'hi')).toEqual({ error: 'Bad', code: null })
+    expect(await sendMessage({ kind: 'booking', threadId: 'b1', body: 'hi' })).toEqual({ error: 'Bad', code: null })
+  })
+})
+
+describe('questions and photos', () => {
+  it('links each kind of conversation', () => {
+    expect(threadHref('booking', 'b 1')).toBe('/messages/b%201')
+    expect(threadHref('inquiry', 'q1')).toBe('/messages/ask/q1')
+    expect(closedLine({ kind: 'inquiry', role: 'asker', status: 'open' })).toBeNull()
+  })
+
+  it('loads what the ask page needs', async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: { listing_title: 'Pottery', can_ask: true }, error: null })
+    expect(await loadAskInfo('l1')).toEqual({ info: { listing_title: 'Pottery', can_ask: true } })
+    expect(supabase.rpc).toHaveBeenCalledWith('inquiry_start_info', { p_listing_id: 'l1' })
+    supabase.rpc.mockResolvedValueOnce({ data: { error: 'not_found' }, error: null })
+    expect(await loadAskInfo('l1')).toEqual({ error: "This listing isn't available.", missing: true })
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    expect((await loadAskInfo('l1')).error).toMatch(/Try again/)
+  })
+
+  it('compresses and uploads a photo into your own folder', async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: { access_token: 'tok', user: { id: 'u1' } } }, error: null })
+    const result = await uploadMessagePhoto(new File(['x'], 'cup.jpg'))
+    expect(result.path).toMatch(/^u1\/[\w-]+\.jpg$/)
+    expect(supabase.storage.from).toHaveBeenCalledWith('message-photos')
+    expect((await uploadMessagePhoto(new File(['x'], 'bad.heic'))).error).toBe('Could not read that photo.')
+    expect((await uploadMessagePhoto(new File(['x'], 'odd'))).error).toMatch(/didn't work/)
+    supabase.storage.from('message-photos').upload.mockResolvedValueOnce({ data: null, error: { message: 'x' } })
+    expect((await uploadMessagePhoto(new File(['x'], 'cup.jpg'))).error).toMatch(/didn't upload/)
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null }, error: null })
+    expect((await uploadMessagePhoto(new File(['x'], 'cup.jpg'))).error).toMatch(/Log in again/)
+  })
+
+  it('gets a short-lived photo link, and reuses it', async () => {
+    const bucket = supabase.storage.from('message-photos')
+    expect(await messagePhotoUrl('u1/a.jpg')).toBe('https://cdn.test/message-photos/u1/a.jpg?token=test')
+    expect(await messagePhotoUrl('u1/a.jpg')).toBe('https://cdn.test/message-photos/u1/a.jpg?token=test')
+    expect(bucket.createSignedUrl).toHaveBeenCalledTimes(1)
+    bucket.createSignedUrl.mockResolvedValueOnce({ data: null, error: { message: 'no' } })
+    expect(await messagePhotoUrl('u1/b.jpg')).toBe('')
   })
 })

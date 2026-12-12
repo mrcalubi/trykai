@@ -15977,3 +15977,61 @@ body.add-dates-open {
   font-size: 14px;
   color: var(--success);
 }
+
+.thread-msg__photo-link {
+  display: block;
+}
+
+.thread-msg__photo {
+  display: block;
+  width: min(240px, 100%);
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.thread-msg__photo--loading {
+  height: 160px;
+  background: var(--sand);
+}
+
+.thread-msg__photo + .thread-msg__body,
+.thread-msg__photo-link + .thread-msg__body {
+  margin-top: 8px;
+}
+
+.thread-composer__photo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.thread-composer__photo img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.thread-composer__attach {
+  margin-right: auto;
+}
+
+.thread-composer__note--block {
+  color: var(--coral-ink);
+}
+
+.ask-host {
+  display: grid;
+  gap: 12px;
+}
+
+.detail-host__ask {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: underline;
+}

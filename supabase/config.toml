@@ -636,3 +636,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/telegram-webhook/deno.json"
 entrypoint = "./functions/telegram-webhook/index.ts"
+
+[functions.message-email-reply]
+enabled = true
+verify_jwt = false
+import_map = "./functions/message-email-reply/deno.json"
+entrypoint = "./functions/message-email-reply/index.ts"

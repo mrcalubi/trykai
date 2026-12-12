@@ -1585,6 +1585,12 @@ export default function ListingDetail() {
                 View {hostName}&apos;s profile
               </Link>
             ) : null}
+            {viewerId && viewerId === listing.host_id ? null : (
+              <Link to={`/messages/ask?listing=${encodeURIComponent(listing.id)}`} className="detail-host__ask">
+                <Icon name="chat" size={16} />
+                Ask {hostName} a question
+              </Link>
+            )}
           </div>
 
           <section className="detail-section">

@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageLoader from '../components/PageLoader'
-import { formatMessageTime, formatSessionWhen, loadThreads } from '../lib/messages'
+import { formatMessageTime, formatSessionWhen, loadThreads, threadHref } from '../lib/messages'
 
 function previewLine(thread) {
-  const body = String(thread.last_body ?? '').replace(/\s+/g, ' ').trim()
+  const body = String(thread.last_body ?? '').replace(/\s+/g, ' ').trim() || (thread.last_has_photo ? 'Sent a photo' : '')
   return thread.last_from_me ? `You: ${body}` : body
+}
+
+function contextLine(thread) {
+  const parts = [thread.listing_title]
+  if (thread.thread_kind === 'inquiry') parts.push(thread.role === 'host' ? 'Question from a guest' : 'Your question')
+  else {
+    parts.push(formatSessionWhen(thread.starts_at))
+    if (thread.role === 'host') parts.push('Your guest')
+  }
+  if (thread.status !== 'open') parts.push('Closed')
+  return parts.join(' · ')
 }
 
 /** Every conversation the signed-in person is in: /messages. */
@@ -35,16 +46,17 @@ export default function Messages() {
         <div className="empty-state empty-state--boxed">
           <p>No messages yet.</p>
           <p>
-            Message your host from a booking in <Link to="/bookings">Bookings</Link>. Hosts can message guests from
-            a session on <Link to="/hosting">Hosting</Link>.
+            Ask a host a question from any listing, or message your host from a booking in{' '}
+            <Link to="/bookings">Bookings</Link>. Hosts can message guests from a session on{' '}
+            <Link to="/hosting">Hosting</Link>.
           </p>
         </div>
       ) : (
         <ul className="inbox">
           {threads.map((thread) => (
-            <li key={thread.booking_id}>
+            <li key={`${thread.thread_kind}-${thread.thread_id}`}>
               <Link
-                to={`/messages/${encodeURIComponent(thread.booking_id)}`}
+                to={threadHref(thread.thread_kind, thread.thread_id)}
                 className={`inbox-item${thread.unread > 0 ? ' inbox-item--unread' : ''}`}
               >
                 <span className="inbox-item__avatar" aria-hidden="true">
@@ -57,11 +69,7 @@ export default function Messages() {
                       {formatMessageTime(thread.last_at)}
                     </time>
                   </span>
-                  <span className="inbox-item__listing">
-                    {thread.listing_title} · {formatSessionWhen(thread.starts_at)}
-                    {thread.role === 'host' ? ' · Your guest' : ''}
-                    {thread.status !== 'open' ? ' · Closed' : ''}
-                  </span>
+                  <span className="inbox-item__listing">{contextLine(thread)}</span>
                   <span className="inbox-item__preview">{previewLine(thread)}</span>
                 </span>
                 {thread.unread > 0 ? (

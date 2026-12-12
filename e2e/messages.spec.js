@@ -36,7 +36,8 @@ async function signIn(page, extraTables = {}, functions = {}) {
       'rpc/booking_thread': thread(),
       'rpc/my_message_threads': [
         {
-          booking_id: 'booking-1',
+          thread_kind: 'booking',
+          thread_id: 'booking-1',
           role: 'booker',
           status: 'open',
           listing_title: 'Latte art basics',
@@ -99,4 +100,44 @@ test('a guest sends a message, and long links never widen the page', async ({ pa
   const theirs = await page.locator('.thread-msg:not(.thread-msg--mine) .thread-msg__bubble').boundingBox()
   const own = await mine.locator('.thread-msg__bubble').boundingBox()
   expect(own.x).toBeGreaterThan(theirs.x)
+})
+
+test('a guest asks a host a question from the listing page', async ({ page }) => {
+  await signIn(
+    page,
+    {
+      'rpc/inquiry_start_info': {
+        listing_id: 'listing-1',
+        listing_title: 'Latte art basics',
+        host_name: 'Mei Ling',
+        can_ask: true,
+        own_listing: false,
+        inquiry_id: null,
+      },
+      'rpc/inquiry_thread': {
+        kind: 'inquiry',
+        me: SIGNED_IN_USER.id,
+        role: 'asker',
+        status: 'open',
+        inquiry: { id: 'q1', listing_id: 'listing-1', listing_title: 'Latte art basics', host_id: 'host-1' },
+        people: [
+          { id: 'host-1', role: 'host', name: 'Mei Ling' },
+          { id: SIGNED_IN_USER.id, role: 'asker', name: 'Alex' },
+        ],
+        messages: [
+          { id: 'm1', sender_id: SIGNED_IN_USER.id, body: 'Is this OK for complete beginners?', created_at: new Date().toISOString() },
+        ],
+      },
+    },
+    { 'booking-messages': () => ({ inquiry_id: 'q1', message: { id: 'm1' } }) },
+  )
+  await page.goto('/messages/ask?listing=listing-1')
+  await expect(page.getByRole('heading', { name: 'Ask Mei Ling a question' })).toBeVisible()
+  await page.getByLabel('Your question').fill('call me 91234567')
+  await expect(page.getByRole('alert')).toContainText("once there's a booking")
+  await expect(page.getByRole('button', { name: 'Send question' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Is this OK for complete beginners?' }).click()
+  await page.getByRole('button', { name: 'Send question' }).click()
+  await expect(page).toHaveURL(/\/messages\/ask\/q1$/)
+  await expect(page.getByText('Latte art basics · Question before booking')).toBeVisible()
 })

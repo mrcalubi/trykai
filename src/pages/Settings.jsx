@@ -10,6 +10,7 @@ import Avatar from '../components/ui/Avatar'
 import PhotoCropDialog from '../components/PhotoCropDialog'
 import ProfilePhotoFlow from '../components/ProfilePhotoFlow'
 import TelegramConnect from '../components/TelegramConnect'
+import PushToggle from '../components/PushToggle'
 import MarketingToggle from '../components/MarketingToggle'
 import { ProfileBanner, SocialGlyph } from '../components/profile/ProfileBits'
 import { firstAccountRow, notifyAccountUpdated } from '../lib/myAccount'
@@ -794,7 +795,8 @@ export default function Settings() {
               </div>
             </section>
 
-            {isHost ? <TelegramConnect /> : null}
+            <TelegramConnect isHost={isHost} />
+            <PushToggle />
           </aside>
         </div>
 

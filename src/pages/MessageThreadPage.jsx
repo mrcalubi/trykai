@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { IMAGE_ACCEPT } from '../lib/reviewPhotos'
 import Button from '../components/ui/Button'
 import Icon from '../components/ui/Icon'
 import PageLoader from '../components/PageLoader'
 import {
+  CONTACT_BEFORE_BOOKING,
   CONTACT_NOTE,
   MESSAGE_COUNTDOWN_FROM,
   MESSAGE_MAX_LENGTH,
@@ -12,6 +14,7 @@ import {
   formatMessageTime,
   formatSessionWhen,
   loadThread,
+  messagePhotoUrl,
   notifyMessagesRead,
   otherPartyLabel,
   quickReplies,
@@ -20,7 +23,27 @@ import {
   senderName,
   senderRole,
   sharesContact,
+  uploadMessagePhoto,
 } from '../lib/messages'
+
+function MessagePhoto({ path }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    let cancelled = false
+    void messagePhotoUrl(path).then((value) => {
+      if (!cancelled) setUrl(value)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [path])
+  if (!url) return <span className="thread-msg__photo thread-msg__photo--loading" aria-label="Loading photo" />
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="thread-msg__photo-link">
+      <img src={url} alt="Photo sent in this conversation" className="thread-msg__photo" />
+    </a>
+  )
+}
 
 function ReportControl({ message, onReported }) {
   const [open, setOpen] = useState(false)
@@ -101,7 +124,8 @@ function MessageList({ thread, onReported }) {
               </p>
             ) : null}
             <div className="thread-msg__bubble">
-              <p className="thread-msg__body">{message.body}</p>
+              {message.image_path ? <MessagePhoto path={message.image_path} /> : null}
+              {message.body ? <p className="thread-msg__body">{message.body}</p> : null}
             </div>
             <p className="thread-msg__meta">
               <time dateTime={message.created_at}>{formatMessageTime(message.created_at)}</time>
@@ -120,25 +144,52 @@ function MessageList({ thread, onReported }) {
 
 function Composer({ thread, onSent }) {
   const [draft, setDraft] = useState('')
+  const [photo, setPhoto] = useState(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
-  const text = draft.trim()
+  const fileRef = useRef(null)
+  const beforeBooking = thread.kind === 'inquiry'
+  const threadId = beforeBooking ? thread.inquiry?.id : thread.booking?.id
   const tooLong = draft.length > MESSAGE_MAX_LENGTH
-  const quick = quickReplies(thread.role, thread.booking)
+  const blockedContact = beforeBooking && sharesContact(draft)
+  const quick = beforeBooking ? [] : quickReplies(thread.role, thread.booking)
 
   async function send(value) {
     const body = value.trim()
-    if (!body || body.length > MESSAGE_MAX_LENGTH || sending) return
+    if ((!body && !photo) || body.length > MESSAGE_MAX_LENGTH || sending || photoBusy) return
+    if (beforeBooking && sharesContact(body)) return
     setSending(true)
     setError('')
-    const result = await sendMessage(thread.booking.id, body)
+    const result = await sendMessage({
+      kind: beforeBooking ? 'inquiry' : 'booking',
+      threadId,
+      body,
+      imagePath: photo?.path ?? null,
+    })
     setSending(false)
     if (result.error) {
       setError(result.error)
       return
     }
     setDraft('')
+    setPhoto(null)
     onSent(result.message)
+  }
+
+  async function pickPhoto(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setPhotoBusy(true)
+    setError('')
+    const result = await uploadMessagePhoto(file)
+    setPhotoBusy(false)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    setPhoto({ path: result.path, preview: URL.createObjectURL?.(file) ?? '' })
   }
 
   function handleKeyDown(event) {
@@ -172,12 +223,26 @@ function Composer({ thread, onSent }) {
         id="thread-message"
         className="thread-composer__input"
         rows={3}
-        placeholder="Write a message"
+        placeholder={beforeBooking ? 'Ask about the session' : 'Write a message'}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={handleKeyDown}
       />
-      {sharesContact(draft) ? <p className="thread-composer__note">{CONTACT_NOTE}</p> : null}
+      {photo ? (
+        <div className="thread-composer__photo">
+          {photo.preview ? <img src={photo.preview} alt="Photo to send" /> : <span>Photo added</span>}
+          <button type="button" className="btn btn--ghost" onClick={() => setPhoto(null)}>
+            Remove photo
+          </button>
+        </div>
+      ) : null}
+      {blockedContact ? (
+        <p className="thread-composer__note thread-composer__note--block" role="alert">
+          {CONTACT_BEFORE_BOOKING}
+        </p>
+      ) : !beforeBooking && sharesContact(draft) ? (
+        <p className="thread-composer__note">{CONTACT_NOTE}</p>
+      ) : null}
       {draft.length >= MESSAGE_COUNTDOWN_FROM ? (
         <p className={`thread-composer__count${tooLong ? ' thread-composer__count--over' : ''}`} aria-live="polite">
           {MESSAGE_MAX_LENGTH - draft.length} characters left
@@ -185,7 +250,31 @@ function Composer({ thread, onSent }) {
       ) : null}
       {error ? <p className="error-message">{error}</p> : null}
       <div className="thread-composer__actions">
-        <Button type="submit" loading={sending} loadingLabel="Sending" disabled={!text || tooLong}>
+        <input
+          ref={fileRef}
+          type="file"
+          accept={IMAGE_ACCEPT}
+          className="visually-hidden"
+          tabIndex={-1}
+          aria-label="Choose a photo"
+          onChange={pickPhoto}
+        />
+        {photo ? null : (
+          <button
+            type="button"
+            className="btn btn--ghost thread-composer__attach"
+            disabled={photoBusy || sending}
+            onClick={() => fileRef.current?.click()}
+          >
+            {photoBusy ? 'Adding photo…' : 'Add a photo'}
+          </button>
+        )}
+        <Button
+          type="submit"
+          loading={sending}
+          loadingLabel="Sending"
+          disabled={(!draft.trim() && !photo) || tooLong || blockedContact || photoBusy}
+        >
           Send
         </Button>
       </div>
@@ -193,9 +282,13 @@ function Composer({ thread, onSent }) {
   )
 }
 
-/** One booking's conversation: /messages/:bookingId. */
-export default function MessageThreadPage() {
-  const { bookingId } = useParams()
+/**
+ * One conversation: a booking's at /messages/:bookingId, or a question before
+ * booking at /messages/ask/:inquiryId (kind="inquiry").
+ */
+export default function MessageThreadPage({ kind = 'booking' }) {
+  const { bookingId, inquiryId } = useParams()
+  const threadKey = kind === 'inquiry' ? inquiryId : bookingId
   const [thread, setThread] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -203,7 +296,7 @@ export default function MessageThreadPage() {
   const endRef = useRef(null)
 
   const refresh = useCallback(async () => {
-    const result = await loadThread(bookingId)
+    const result = await loadThread(kind, threadKey)
     if (result.error) {
       // Keep showing what we have if a background refresh fails.
       setThread((current) => {
@@ -221,7 +314,7 @@ export default function MessageThreadPage() {
       seenCount.current = count
       notifyMessagesRead()
     }
-  }, [bookingId])
+  }, [kind, threadKey])
 
   useEffect(() => {
     let timer = null
@@ -281,14 +374,26 @@ export default function MessageThreadPage() {
     )
   }
 
+  const inquiry = thread.kind === 'inquiry' ? (thread.inquiry ?? {}) : null
   const booking = thread.booking ?? {}
   const closed = closedLine(thread)
-  const bookingLink =
-    thread.role === 'host'
+  const bookingLink = inquiry
+    ? `/listings/${encodeURIComponent(inquiry.listing_id)}`
+    : thread.role === 'host'
       ? `/hosting?session=${encodeURIComponent(booking.session_id)}`
       : thread.role === 'admin'
         ? '/admin/bookings'
         : `/bookings/${encodeURIComponent(booking.id)}`
+  const bookingLinkLabel = inquiry
+    ? 'View listing'
+    : thread.role === 'host'
+      ? 'View session'
+      : thread.role === 'admin'
+        ? 'Admin bookings'
+        : 'View booking'
+  const subLine = inquiry
+    ? [inquiry.listing_title, 'Question before booking']
+    : [booking.listing_title, booking.starts_at ? formatSessionWhen(booking.starts_at) : null]
 
   return (
     <div className="page page--narrow thread-page">
@@ -297,14 +402,10 @@ export default function MessageThreadPage() {
         Messages
       </Link>
       <header className="thread-page__head">
-        <h1 className="thread-page__title">{otherPartyLabel(thread) || booking.listing_title}</h1>
-        <p className="thread-page__sub">
-          {[booking.listing_title, booking.starts_at ? formatSessionWhen(booking.starts_at) : null]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+        <h1 className="thread-page__title">{otherPartyLabel(thread) || subLine[0]}</h1>
+        <p className="thread-page__sub">{subLine.filter(Boolean).join(' · ')}</p>
         <Link to={bookingLink} className="thread-page__booking-link">
-          {thread.role === 'host' ? 'View session' : thread.role === 'admin' ? 'Admin bookings' : 'View booking'}
+          {bookingLinkLabel}
         </Link>
       </header>
 
@@ -314,7 +415,9 @@ export default function MessageThreadPage() {
       {closed ? <p className="thread-page__closed">{closed}</p> : <Composer thread={thread} onSent={handleSent} />}
       <div ref={endRef} />
       <p className="thread-page__hint">
-        Messages are for this booking. TryKai may read them to help with a problem or a report.
+        {inquiry
+          ? 'Book and pay on TryKai so you are covered. TryKai may read messages to help with a problem or a report.'
+          : 'Messages are for this booking. TryKai may read them to help with a problem or a report.'}
       </p>
     </div>
   )

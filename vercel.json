@@ -24,6 +24,7 @@
       "destination": "/index.html"
     },
     { "source": "/(listings|u|edit-listing|bookings|join|messages)/:id", "destination": "/index.html" },
+    { "source": "/messages/ask/:id", "destination": "/index.html" },
     { "source": "/verify-identity/singpass", "destination": "/index.html" },
     { "source": "/admin/(singpass-keys|listings|verifications|bookings|promo-codes)", "destination": "/index.html" }
   ],

@@ -15,7 +15,8 @@ describe('Messages inbox', () => {
     supabase.rpc.mockResolvedValue({
       data: [
         {
-          booking_id: 'b1',
+          thread_kind: 'booking',
+          thread_id: 'b1',
           role: 'host',
           status: 'open',
           listing_title: 'Pottery',
@@ -27,7 +28,8 @@ describe('Messages inbox', () => {
           unread: 12,
         },
         {
-          booking_id: 'b2',
+          thread_kind: 'booking',
+          thread_id: 'b2',
           role: 'booker',
           status: 'closed',
           listing_title: 'Latte art',
@@ -35,6 +37,34 @@ describe('Messages inbox', () => {
           other_name: '',
           last_body: 'Thanks!',
           last_at: '2026-12-02T10:00:00Z',
+          last_from_me: true,
+          unread: 0,
+        },
+        {
+          thread_kind: 'inquiry',
+          thread_id: 'q1',
+          role: 'host',
+          status: 'open',
+          listing_title: 'Clay',
+          starts_at: null,
+          other_name: 'Ash',
+          last_body: '',
+          last_has_photo: true,
+          last_at: '2026-12-02T09:00:00Z',
+          last_from_me: false,
+          unread: 1,
+        },
+        {
+          thread_kind: 'inquiry',
+          thread_id: 'q2',
+          role: 'asker',
+          status: 'open',
+          listing_title: 'Candles',
+          starts_at: null,
+          other_name: 'Kim',
+          last_body: '',
+          last_has_photo: false,
+          last_at: '2026-12-01T09:00:00Z',
           last_from_me: true,
           unread: 0,
         },
@@ -51,6 +81,11 @@ describe('Messages inbox', () => {
     const second = screen.getByRole('link', { name: /Latte art/ })
     expect(second).toHaveTextContent('You: Thanks!')
     expect(second).toHaveTextContent('Closed')
+    const question = screen.getByRole('link', { name: /Ash/ })
+    expect(question).toHaveAttribute('href', '/messages/ask/q1')
+    expect(question).toHaveTextContent('Clay · Question from a guest')
+    expect(question).toHaveTextContent('Sent a photo')
+    expect(screen.getByRole('link', { name: /Kim/ })).toHaveTextContent('Candles · Your question')
   })
 
   it('explains where conversations start when there are none', async () => {

@@ -7,6 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { jsonResponse, textResponse } from '../_shared/http.ts'
 import { handleMessageAction } from '../_shared/bookingMessages.ts'
 import { emailSiteUrl } from '../_shared/email.ts'
+import { pushSenderFromEnv } from './push.ts'
 
 // Notifications finish after the reply where the runtime allows it.
 function finishLater(work: Promise<unknown> | undefined) {
@@ -48,6 +49,8 @@ Deno.serve(async (req) => {
         siteUrl: emailSiteUrl(Deno.env.get('SITE_URL')),
         resendKey: Deno.env.get('RESEND_API_KEY'),
         telegramToken: Deno.env.get('TELEGRAM_BOT_TOKEN'),
+        pushSender: await pushSenderFromEnv(),
+        replyDomain: Deno.env.get('MESSAGE_REPLY_DOMAIN') || undefined,
       },
     })
     await finishLater(result.background)
