@@ -7,30 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { jsonResponse, textResponse } from '../_shared/http.ts'
 import { handleMessageAction } from '../_shared/bookingMessages.ts'
 import { emailSiteUrl } from '../_shared/email.ts'
-import type { PushSender } from '../_shared/webPush.ts'
-
-// Web push is on only when all three VAPID settings exist (OPERATIONS.md).
-async function pushSenderFromEnv(): Promise<PushSender | undefined> {
-  const publicKey = Deno.env.get('VAPID_PUBLIC_KEY')
-  const privateKey = Deno.env.get('VAPID_PRIVATE_KEY')
-  const subject = Deno.env.get('VAPID_SUBJECT')
-  if (!publicKey || !privateKey || !subject) return undefined
-  try {
-    const webpush = (await import('npm:web-push@3.6.7')).default
-    webpush.setVapidDetails(subject, publicKey, privateKey)
-    return async (row, payload) => {
-      const result = await webpush.sendNotification(
-        { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
-        payload,
-        { TTL: 60 * 60 * 24 },
-      )
-      return result.statusCode
-    }
-  } catch (err) {
-    console.error('web push unavailable', err instanceof Error ? err.message : err)
-    return undefined
-  }
-}
+import { pushSenderFromEnv } from './push.ts'
 
 // Notifications finish after the reply where the runtime allows it.
 function finishLater(work: Promise<unknown> | undefined) {
@@ -73,6 +50,7 @@ Deno.serve(async (req) => {
         resendKey: Deno.env.get('RESEND_API_KEY'),
         telegramToken: Deno.env.get('TELEGRAM_BOT_TOKEN'),
         pushSender: await pushSenderFromEnv(),
+        replyDomain: Deno.env.get('MESSAGE_REPLY_DOMAIN') || undefined,
       },
     })
     await finishLater(result.background)

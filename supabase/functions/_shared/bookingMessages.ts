@@ -117,6 +117,8 @@ export async function notifyThread(options: {
   telegramToken?: string
   fetchImpl?: FetchLike
   pushSender?: PushSender
+  /** Set (MESSAGE_REPLY_DOMAIN) to let people reply to the email itself. */
+  replyDomain?: string
 }): Promise<number> {
   try {
     const { data, error } =
@@ -135,9 +137,19 @@ export async function notifyThread(options: {
     const preview = messagePreview(text)
     const path = threadPath(options.context.kind, options.context.threadId)
     for (const person of data as Recipient[]) {
+      let replyTo: string | undefined
+      if (options.replyDomain) {
+        const { data: token } = await options.admin.rpc('message_reply_token', {
+          p_kind: options.context.kind,
+          p_thread_id: options.context.threadId,
+          p_user_id: person.user_id,
+        })
+        if (typeof token === 'string' && token) replyTo = `r-${token}@${options.replyDomain}`
+      }
       await sendResendEmail({
         apiKey: options.resendKey,
         to: person.email,
+        replyTo,
         subject: bookingMessageSubject(senderName, options.context.listingTitle),
         html: bookingMessageHtml({
           siteUrl: options.siteUrl,
@@ -148,6 +160,7 @@ export async function notifyThread(options: {
           threadPath: path,
           body: text,
           beforeBooking: options.context.kind === 'inquiry',
+          canReplyByEmail: Boolean(replyTo),
         }),
       })
       await notifyUserTelegram(
@@ -218,6 +231,7 @@ export type ActionEnv = {
   fetchImpl?: FetchLike
   newId?: () => string
   pushSender?: PushSender
+  replyDomain?: string
 }
 
 function fail(status: number, error: string, code?: string): ActionResult {
@@ -251,6 +265,7 @@ export async function handleMessageAction(options: {
     telegramToken: env.telegramToken,
     fetchImpl: env.fetchImpl,
     pushSender: env.pushSender,
+    replyDomain: env.replyDomain,
   }
 
   if (request.action === 'send') {

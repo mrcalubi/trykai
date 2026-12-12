@@ -20,7 +20,8 @@ Contact our Data Protection Officer for any question about your data or to exerc
 | Profile photo | If you add one | Shown on your profile, listings and reviews |
 | Listing details, photos, general area, full address | When you create a listing | To show your listing. Your full address is only shared with guests who have a confirmed booking |
 | Booking and payment records | When you book or are booked | To process bookings, refunds and payouts |
-| Booking messages | When you message a Host or Guest about a booking | To let the Host and the guests on that booking talk to each other, and to notify them by email or Telegram. Messages are seen only by the people on that booking. TryKai may read them to look into a report, a dispute or a safety concern |
+| Messages and photos in them | When you ask a Host a question, or message a Host or Guest about a booking | To let the Host and the guests on that booking (or the person asking) talk to each other, and to notify them by email, Telegram or a notification on their device. Messages and photos are seen only by the people in that conversation. TryKai may read them to look into a report, a dispute or a safety concern. If you reply to a message email, we receive that email to post your reply |
+| Device notification settings | If you turn on notifications in Settings | A browser address for sending you message notifications on that device. Turning them off deletes it |
 | Reviews and review photos | When you leave a review | A Guest's review of a Host (including photos) is shown publicly on the Host's listing and profile once it is live. A Host's written review of a Guest is shown publicly on the Guest's profile once it is live. The Host's star rating of a Guest is not shown publicly; it only counts toward that Guest's own milestones. An optional private note on a review is seen only by TryKai |
 | Identity verification result | Before you host | To confirm Hosts are real, identifiable people |
 | Your name, date of birth and mobile number as held by Singpass, and a Singpass identifier for your TryKai account | When you verify to host with Singpass | To confirm Hosts are real, identifiable adults, that one person has one host account, and to reach Hosts about their sessions |
@@ -64,7 +65,7 @@ We may also disclose personal data when required by law or a court order, or to 
 
 - **While your account is active:** we keep your data as long as we need it to run your account.
 - **After you close your account:** your profile data is deleted within 6 months.
-- **Booking and payment records** are kept for 5 years after the transaction, for tax, accounting and dispute purposes. Booking messages are kept with the booking they belong to.
+- **Booking and payment records** are kept for 5 years after the transaction, for tax, accounting and dispute purposes. Messages are kept with the booking or listing they belong to.
 - **Verification images:** see section 4.
 
 ## 7. Your rights

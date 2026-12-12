@@ -80,6 +80,14 @@ Up to 8 photos per listing. Stored in the public `listing-photos` bucket under `
 - **Not in v1:** questions before booking (still the higher-value use, a bigger build), photos, replying by email, typing indicators, push notifications. No live connection: an open conversation checks every 6 seconds while the tab is visible; the top bar checks unread every minute.
 - Code of record: `00064_booking_messages.sql` (`booking_thread`, `my_message_threads`, `my_unread_messages`, `send_booking_message`, `claim_message_recipients`, `report_booking_message`), `booking-messages` edge function, `_shared/bookingMessages.ts`, `src/lib/messages.js`, `MessageThreadPage.jsx`, `Messages.jsx`, `SessionMessage.jsx`.
 
+**Booking messages, part 2 (12 December 2026).** Added the same day after review; `00065`, `00066`, `00067`.
+- **Fix:** an open conversation refreshes every few seconds and each refresh counted as "read", resetting the 15-minute email limit, so two people chatting live got an email per message. Now nobody is notified while they have the conversation open (seen in the last 90 seconds), and sending doesn't count as viewing, so someone who sends and leaves still hears back. An open page writes its read mark at most every 30 seconds unless something new arrived.
+- **Questions before booking:** "Ask {host} a question" on every listing (not your own) opens `/messages/ask?listing=`, with three starter questions. One conversation per person per listing (`listing_inquiries`), at `/messages/ask/:id`, in the same inbox. Only approved, active listings take new questions; at most 5 new hosts asked per person a day, plus the shared 30 messages an hour. **Phone numbers, emails, links and other apps are blocked** in these (checked in the browser and again in the function, also for email replies) until there's a booking: pre-booking contact is the main way bookings leak off TryKai.
+- **Photos:** one per message (either kind), compressed like review photos, in the private `message-photos` bucket under the sender's folder. Only people in that conversation (and admins) can open them, through short-lived links.
+- **Notifications on phones and browsers:** a "Notifications on this device" switch in Settings (web push, `public/sw.js`, which caches nothing). Off until the VAPID keys are set. On iPhone it only works once TryKai is added to the Home Screen; the switch says so. Telegram updates are now offered to guests too (messages only).
+- **Reply by email:** message emails get a per-person reply address (`r-<token>@MESSAGE_REPLY_DOMAIN`); the reply is posted only if it comes from that person's own email address, with the quoted email stripped. Off until the receiving domain is set up (OPERATIONS.md).
+- Privacy policy (section 2 and 6) updated for questions, photos, device notifications and email replies.
+
 ### Date Mode
 *Decided, to build post MVP, before Lane 2. **Pricing revised 16 August 2026, see "Date Mode, revised" below.***
 

@@ -34,6 +34,7 @@ const FUNCTIONS = [
   'listing-interest',
   'listing-submitted',
   'lookup-postal-code',
+  'message-email-reply',
   'notify-interested',
   'notify-verification-pending',
   'purge-verification-docs',
