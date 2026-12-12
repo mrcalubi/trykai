@@ -437,6 +437,27 @@ Admins with Telegram connected (Settings → Connect Telegram) get a message eac
 
 **New-booking alerts:** every confirmed booking emails `ADMIN_NOTIFY_EMAIL`. For an instant phone alert as well, each admin connects Telegram once in **Settings** (the same TryKai bot hosts use). Admins who never connect get email only. Deploy after merging: `supabase functions deploy admin-bookings` and `supabase functions deploy stripe-webhook` on staging, then production.
 
+## Booking messages
+
+Hosts and the guests on a booking can message each other at `/messages` (DECISIONS.md, 12 December 2026). Nothing to switch on; it ships with `00064_booking_messages.sql` (applied on merge) and the `booking-messages` function.
+
+**A message gets reported:** admins who connected Telegram get "Message reported by …" with a **Read the thread** button. It opens the conversation read-only (admins can't post). Follow SAFETY_RESPONSE_PROTOCOL.md for anything about safety; for a dispute, use the guest dispute refund steps below.
+
+**Read a conversation without the alert:** open `/messages/<booking id>` signed in as an admin. Booking ids are on `/admin/bookings`.
+
+**Someone says they didn't get an email:** at most one email per conversation every 15 minutes while they haven't opened it, so a burst of messages sends one email. Check Resend logs for the address.
+
+Reported messages (production SQL rules apply):
+
+```sql
+select m.created_at, m.booking_id, s.display_name as sender, m.body, r.display_name as reported_by, m.report_reason
+from public.booking_messages m
+join public.users s on s.id = m.sender_id
+left join public.users r on r.id = m.reported_by
+where m.reported_at is not null
+order by m.reported_at desc;
+```
+
 ## Promo codes
 
 **Make one:** `/admin/promo-codes` ("Promo codes" in the admin menu). Pick S$ off or % off (with an optional S$ cap), set an end date, and optionally a start, minimum spend and total uses. Once per account is on by default. The page shows what a guest really saves on a S$20, S$40 and S$80 class before you create it.

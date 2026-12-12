@@ -24,6 +24,7 @@ const FUNCTIONS = [
   'admin-listings',
   'admin-promo-codes',
   'admin-verifications',
+  'booking-messages',
   'cancel-booking',
   'check-promo-code',
   'create-account-link',

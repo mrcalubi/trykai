@@ -21,6 +21,7 @@ function loggedInItems({ isAdmin, verificationStatus, userId }) {
   return [
     { label: 'Browse', to: '/', icon: 'search' },
     ...(userId ? [{ label: 'Profile', to: `/u/${userId}`, icon: 'user' }] : []),
+    { label: 'Messages', to: '/messages', icon: 'chat' },
     { label: 'Settings', to: '/settings', icon: 'settings' },
     { ...host, promo: HOST_BLURB[host.label], divided: true },
     ...(isAdmin

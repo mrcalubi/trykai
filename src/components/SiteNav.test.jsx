@@ -274,3 +274,33 @@ describe('SiteNav auth subscription', () => {
     expect(unsubscribe).toHaveBeenCalledOnce()
   })
 })
+
+describe('SiteNav unread messages', () => {
+  it('shows the unread count and refreshes after a thread is read', async () => {
+    signedIn()
+    let unread = 2
+    givenAccount()
+    const previous = supabase.rpc.getMockImplementation()
+    supabase.rpc.mockImplementation(async (name, args) =>
+      name === 'my_unread_messages' ? { data: unread, error: null } : previous(name, args),
+    )
+    renderNav()
+
+    expect(await screen.findByRole('link', { name: 'Messages, 2 unread' })).toBeInTheDocument()
+    unread = 0
+    await act(async () => {
+      window.dispatchEvent(new Event('trykai:messages-read'))
+    })
+    expect(await screen.findByRole('link', { name: 'Messages' })).toBeInTheDocument()
+  })
+
+  it('skips the check while the tab is hidden', async () => {
+    signedIn()
+    givenAccount()
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    renderNav()
+    await screen.findByRole('link', { name: 'Messages' })
+    expect(supabase.rpc).not.toHaveBeenCalledWith('my_unread_messages')
+    hidden.mockRestore()
+  })
+})

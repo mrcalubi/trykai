@@ -1730,7 +1730,7 @@ describe('Hosting session page', () => {
     expect(
       await screen.findByRole('link', { name: 'Add parking and directions to your listing' }),
     ).toHaveAttribute('href', '/edit-listing/listing-1?section=location')
-    expect(screen.getByText('Notes are one-way. Answers in your listing reach every guest.')).toBeInTheDocument()
+    expect(screen.getByText('Reply to a note with Message. Answers in your listing reach every guest.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'This time is fixed now' })).toBeInTheDocument()
     expect(
       screen.getByText(
@@ -1738,7 +1738,8 @@ describe('Hosting session page', () => {
       ),
     ).toBeInTheDocument()
     // Only what exists: no messaging, no time change, no pause.
-    expect(screen.queryByRole('button', { name: /Message|Change time|Stop new bookings/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Change time|Stop new bookings/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Message everyone on this session' })).toBeInTheDocument()
   })
 
   it("uses the listing's own booking cutoff", async () => {

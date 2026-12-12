@@ -167,3 +167,25 @@ describe('TopNav', () => {
     expect(bar).not.toHaveClass('ui-topnav--compact')
   })
 })
+
+describe('TopNav messages', () => {
+  it('links to messages with an unread count when signed in', () => {
+    renderTopNav({ isLoggedIn: true, userId: 'u1', unreadMessages: 3 })
+    const link = screen.getByRole('link', { name: 'Messages, 3 unread' })
+    expect(link).toHaveAttribute('href', '/messages')
+    expect(link).toHaveTextContent('3')
+  })
+
+  it('caps the badge and hides it at zero', () => {
+    const { unmount } = renderTopNav({ isLoggedIn: true, userId: 'u1', unreadMessages: 14 })
+    expect(screen.getByRole('link', { name: 'Messages, 14 unread' })).toHaveTextContent('9+')
+    unmount()
+    renderTopNav({ isLoggedIn: true, userId: 'u1' })
+    expect(screen.getByRole('link', { name: 'Messages' })).not.toHaveTextContent(/\d/)
+  })
+
+  it('has no messages link when signed out', () => {
+    renderTopNav()
+    expect(screen.queryByRole('link', { name: /^Messages/ })).not.toBeInTheDocument()
+  })
+})

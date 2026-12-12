@@ -35,6 +35,8 @@ import AdminVerifications from './pages/AdminVerifications'
 import AdminListings from './pages/AdminListings'
 import AdminBookings from './pages/AdminBookings'
 import AdminPromoCodes from './pages/AdminPromoCodes'
+import Messages from './pages/Messages'
+import MessageThreadPage from './pages/MessageThreadPage'
 import AdminSingpassKeys from './pages/AdminSingpassKeys'
 import SingpassReturn from './pages/SingpassReturn'
 import RefundPolicy from './pages/RefundPolicy'
@@ -179,6 +181,22 @@ function appRoutes() {
               <RequireAdmin>
                 <AdminBookings />
               </RequireAdmin>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/messages" handle={{ title: 'Messages' }}
+          element={
+            <RequireAuth>
+              <Messages />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/messages/:bookingId" handle={{ title: 'Messages' }}
+          element={
+            <RequireAuth>
+              <MessageThreadPage />
             </RequireAuth>
           }
         />

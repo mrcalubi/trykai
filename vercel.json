@@ -20,10 +20,10 @@
     { "source": "/ingest/array/:path(.*)", "destination": "https://eu-assets.i.posthog.com/array/:path" },
     { "source": "/ingest/:path(.*)", "destination": "https://eu.i.posthog.com/:path" },
     {
-      "source": "/(login|logout|forgot-password|reset-password|create-listing|verify-identity|bookings|hosting|dashboard|settings|refund-policy|cancellation-policy|dispute-policy|terms|privacy|style-guide|unsubscribe)",
+      "source": "/(login|logout|forgot-password|reset-password|create-listing|verify-identity|bookings|hosting|dashboard|settings|refund-policy|cancellation-policy|dispute-policy|terms|privacy|style-guide|unsubscribe|messages)",
       "destination": "/index.html"
     },
-    { "source": "/(listings|u|edit-listing|bookings|join)/:id", "destination": "/index.html" },
+    { "source": "/(listings|u|edit-listing|bookings|join|messages)/:id", "destination": "/index.html" },
     { "source": "/verify-identity/singpass", "destination": "/index.html" },
     { "source": "/admin/(singpass-keys|listings|verifications|bookings|promo-codes)", "destination": "/index.html" }
   ],

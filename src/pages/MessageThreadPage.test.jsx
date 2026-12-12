@@ -1,0 +1,242 @@
+import { screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route, Routes } from 'react-router-dom'
+import MessageThreadPage from './MessageThreadPage'
+import { supabase } from '../lib/supabase'
+import { MESSAGES_READ_EVENT } from '../lib/messages'
+import { renderWithRouter } from '../test/render'
+
+vi.mock('../lib/supabase')
+
+const NOW = new Date('2026-12-19T02:00:00Z') // Sat 10 am in Singapore
+
+function makeThread(overrides = {}) {
+  return {
+    me: 'ben',
+    role: 'booker',
+    status: 'open',
+    booking: {
+      id: 'b1',
+      status: 'confirmed',
+      session_id: 's1',
+      starts_at: '2026-12-19T06:00:00Z',
+      duration_mins: 90,
+      listing_title: 'Pottery',
+    },
+    people: [
+      { id: 'hana', role: 'host', name: 'Hana' },
+      { id: 'ben', role: 'booker', name: 'Ben' },
+    ],
+    messages: [
+      { id: 'm1', sender_id: 'hana', body: 'See you at 2!', created_at: '2026-12-18T10:00:00Z', broadcast: true, reported: false },
+      { id: 'm2', sender_id: 'ben', body: 'Great, thanks', created_at: '2026-12-18T10:05:00Z', broadcast: false, reported: false },
+    ],
+    ...overrides,
+  }
+}
+
+function givenThread(thread) {
+  supabase.rpc.mockImplementation(async (name) =>
+    name === 'booking_thread' ? { data: thread, error: null } : { data: null, error: null },
+  )
+}
+
+function renderPage() {
+  return renderWithRouter(
+    <Routes>
+      <Route path="/messages/:bookingId" element={<MessageThreadPage />} />
+      <Route path="*" element={<p>elsewhere</p>} />
+    </Routes>,
+    { route: '/messages/b1', outlivesNavigation: true },
+  )
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  supabase.__reset()
+  supabase.auth.getSession.mockResolvedValue({ data: { session: { access_token: 'tok' } }, error: null })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('MessageThreadPage', () => {
+  it('shows the conversation, who it is with, and marks it read', async () => {
+    const read = vi.fn()
+    window.addEventListener(MESSAGES_READ_EVENT, read)
+    givenThread(makeThread())
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'Hana' })).toBeInTheDocument()
+    expect(screen.getByText('Pottery · Sat, 19 Dec, 2:00 pm')).toBeInTheDocument()
+    expect(screen.getByText('See you at 2!')).toBeInTheDocument()
+    expect(screen.getByText('Host')).toBeInTheDocument()
+    expect(screen.getByText(/Sent to everyone on this session/)).toBeInTheDocument()
+    expect(screen.getByText('You')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View booking' })).toHaveAttribute('href', '/bookings/b1')
+    expect(supabase.rpc).toHaveBeenCalledWith('booking_thread', { p_booking_id: 'b1' })
+    expect(read).toHaveBeenCalled()
+    window.removeEventListener(MESSAGES_READ_EVENT, read)
+  })
+
+  it('sends a message and adds it to the list', async () => {
+    givenThread(makeThread())
+    supabase.functions.invoke.mockResolvedValue({
+      data: { message: { id: 'm3', sender_id: 'ben', body: 'On my way', created_at: NOW.toISOString() } },
+      error: null,
+    })
+    const { user } = renderPage()
+
+    const box = await screen.findByLabelText('Message')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    await user.type(box, 'On my way')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(await screen.findByText('On my way')).toBeInTheDocument()
+    expect(box).toHaveValue('')
+    expect(supabase.functions.invoke).toHaveBeenCalledWith('booking-messages', {
+      body: { action: 'send', booking_id: 'b1', body: 'On my way' },
+      headers: { Authorization: 'Bearer tok' },
+    })
+  })
+
+  it('sends with Ctrl+Enter, offers day-of quick lines, and notes shared numbers', async () => {
+    givenThread(makeThread())
+    supabase.functions.invoke.mockResolvedValue({
+      data: { message: { id: 'm4', sender_id: 'ben', body: "I'm here!", created_at: NOW.toISOString() } },
+      error: null,
+    })
+    const { user } = renderPage()
+
+    const box = await screen.findByLabelText('Message')
+    await user.type(box, 'call 9123 4567')
+    expect(screen.getByText(/keep bookings and payments on TryKai/)).toBeInTheDocument()
+    await user.clear(box)
+
+    await user.click(screen.getByRole('button', { name: "I'm here!" }))
+    expect(await screen.findByText("I'm here!", { selector: '.thread-msg__body' })).toBeInTheDocument()
+
+    supabase.functions.invoke.mockResolvedValue({
+      data: { message: { id: 'm5', sender_id: 'ben', body: 'quick', created_at: NOW.toISOString() } },
+      error: null,
+    })
+    await user.type(box, 'quick{Control>}{Enter}{/Control}')
+    expect(await screen.findByText('quick', { selector: '.thread-msg__body' })).toBeInTheDocument()
+  })
+
+  it('counts down near the limit and shows send errors', async () => {
+    givenThread(makeThread())
+    supabase.functions.invoke.mockResolvedValue({
+      data: { error: 'This conversation has closed.', code: 'closed' },
+      error: { message: 'non-2xx' },
+    })
+    const { user } = renderPage()
+
+    const box = await screen.findByLabelText('Message')
+    await user.click(box)
+    await user.paste('a'.repeat(1001))
+    expect(screen.getByText('-1 characters left')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    await user.clear(box)
+    await user.type(box, 'hello')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('This conversation has closed.')).toBeInTheDocument()
+  })
+
+  it('reports someone else’s message', async () => {
+    givenThread(makeThread())
+    supabase.functions.invoke.mockResolvedValueOnce({ data: { error: 'Try later' }, error: null })
+    const { user } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Report' }))
+    await user.type(screen.getByLabelText(/Report this message/), 'rude')
+    await user.click(screen.getByRole('button', { name: 'Send report' }))
+    expect(await screen.findByText('Try later')).toBeInTheDocument()
+
+    supabase.functions.invoke.mockResolvedValueOnce({ data: { ok: true }, error: null })
+    await user.click(screen.getByRole('button', { name: 'Send report' }))
+    expect(await screen.findByText(/team will take a look/)).toBeInTheDocument()
+    expect(supabase.functions.invoke).toHaveBeenLastCalledWith('booking-messages', {
+      body: { action: 'report', message_id: 'm1', reason: 'rude' },
+      headers: { Authorization: 'Bearer tok' },
+    })
+  })
+
+  it('can back out of a report', async () => {
+    givenThread(makeThread())
+    const { user } = renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Report' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Report' })).toBeInTheDocument()
+  })
+
+  it('is read-only once closed, and shows earlier reports', async () => {
+    givenThread(
+      makeThread({
+        status: 'closed',
+        booking: { ...makeThread().booking, status: 'cancelled' },
+        messages: [{ ...makeThread().messages[0], reported: true }],
+      }),
+    )
+    renderPage()
+    expect(await screen.findByText(/booking was cancelled/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Message')).not.toBeInTheDocument()
+    expect(screen.getByText(/team will take a look/)).toBeInTheDocument()
+  })
+
+  it('gives the host a link to the session and no quick lines on other days', async () => {
+    vi.setSystemTime(new Date('2026-12-17T02:00:00Z'))
+    givenThread(makeThread({ me: 'hana', role: 'host', messages: [] }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Ben' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View session' })).toHaveAttribute('href', '/hosting?session=s1')
+    expect(screen.getByText(/No messages yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /late/ })).not.toBeInTheDocument()
+  })
+
+  it('lets an admin read without replying', async () => {
+    givenThread(
+      makeThread({ me: 'admin', role: 'admin', messages: [{ ...makeThread().messages[1], reported: true }] }),
+    )
+    renderPage()
+    expect(await screen.findByText(/reading this as an admin/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Admin bookings' })).toBeInTheDocument()
+    expect(screen.getByText('Reported')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Report' })).not.toBeInTheDocument()
+  })
+
+  it('explains when a thread is unavailable', async () => {
+    supabase.rpc.mockResolvedValue({ data: { error: 'not_found' }, error: null })
+    renderPage()
+    expect(await screen.findByText("This conversation isn't available.")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/messages')
+  })
+
+  it('shows a load error', async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: { message: 'offline' } })
+    renderPage()
+    expect(await screen.findByText(/Check your connection/)).toBeInTheDocument()
+  })
+
+  it('refreshes when the tab comes back', async () => {
+    givenThread(makeThread())
+    renderPage()
+    await screen.findByText('See you at 2!')
+    const before = supabase.rpc.mock.calls.length
+    givenThread(makeThread({ messages: [...makeThread().messages, { id: 'm9', sender_id: 'hana', body: 'New one', created_at: NOW.toISOString() }] }))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByText('New one')).toBeInTheDocument()
+    expect(supabase.rpc.mock.calls.length).toBeGreaterThan(before)
+  })
+
+  it('keeps the conversation on screen if a refresh fails', async () => {
+    givenThread(makeThread())
+    renderPage()
+    await screen.findByText('See you at 2!')
+    supabase.rpc.mockResolvedValue({ data: null, error: { message: 'offline' } })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(supabase.rpc.mock.calls.length).toBeGreaterThan(1))
+    expect(screen.getByText('See you at 2!')).toBeInTheDocument()
+  })
+})

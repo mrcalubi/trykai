@@ -1,0 +1,321 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import Button from '../components/ui/Button'
+import Icon from '../components/ui/Icon'
+import PageLoader from '../components/PageLoader'
+import {
+  CONTACT_NOTE,
+  MESSAGE_COUNTDOWN_FROM,
+  MESSAGE_MAX_LENGTH,
+  THREAD_POLL_MS,
+  closedLine,
+  formatMessageTime,
+  formatSessionWhen,
+  loadThread,
+  notifyMessagesRead,
+  otherPartyLabel,
+  quickReplies,
+  reportMessage,
+  sendMessage,
+  senderName,
+  senderRole,
+  sharesContact,
+} from '../lib/messages'
+
+function ReportControl({ message, onReported }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+
+  if (message.reported) return <p className="thread-msg__reported">Reported. The TryKai team will take a look.</p>
+
+  if (!open) {
+    return (
+      <button type="button" className="thread-msg__report" onClick={() => setOpen(true)}>
+        Report
+      </button>
+    )
+  }
+
+  async function submit() {
+    setSending(true)
+    setError('')
+    const result = await reportMessage(message.id, reason.trim())
+    setSending(false)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    onReported(message.id)
+  }
+
+  return (
+    <div className="thread-report">
+      <label className="thread-report__label" htmlFor={`report-${message.id}`}>
+        Report this message to TryKai? Tell us what happened (optional).
+      </label>
+      <textarea
+        id={`report-${message.id}`}
+        className="thread-report__input"
+        rows={2}
+        maxLength={300}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+      {error ? <p className="error-message">{error}</p> : null}
+      <div className="thread-report__actions">
+        <Button variant="secondary" loading={sending} loadingLabel="Sending report" onClick={submit}>
+          Send report
+        </Button>
+        <button type="button" className="btn btn--ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function MessageList({ thread, onReported }) {
+  const messages = thread.messages ?? []
+  if (messages.length === 0) {
+    return (
+      <p className="thread__empty">
+        No messages yet. Say hi, ask a question, or let them know if you&apos;re running late.
+      </p>
+    )
+  }
+  return (
+    <ol className="thread__list">
+      {messages.map((message, index) => {
+        const mine = message.sender_id === thread.me
+        const previous = messages[index - 1]
+        const showName = !previous || previous.sender_id !== message.sender_id
+        const role = senderRole(thread, message.sender_id)
+        return (
+          <li key={message.id} className={`thread-msg${mine ? ' thread-msg--mine' : ''}`}>
+            {showName ? (
+              <p className="thread-msg__name">
+                {senderName(thread, message.sender_id)}
+                {role === 'host' && !mine ? <span className="thread-msg__role">Host</span> : null}
+              </p>
+            ) : null}
+            <div className="thread-msg__bubble">
+              <p className="thread-msg__body">{message.body}</p>
+            </div>
+            <p className="thread-msg__meta">
+              <time dateTime={message.created_at}>{formatMessageTime(message.created_at)}</time>
+              {message.broadcast ? ' · Sent to everyone on this session' : ''}
+            </p>
+            {!mine && thread.role !== 'admin' ? <ReportControl message={message} onReported={onReported} /> : null}
+            {mine || thread.role === 'admin' ? (
+              message.reported ? <p className="thread-msg__reported">Reported</p> : null
+            ) : null}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function Composer({ thread, onSent }) {
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const text = draft.trim()
+  const tooLong = draft.length > MESSAGE_MAX_LENGTH
+  const quick = quickReplies(thread.role, thread.booking)
+
+  async function send(value) {
+    const body = value.trim()
+    if (!body || body.length > MESSAGE_MAX_LENGTH || sending) return
+    setSending(true)
+    setError('')
+    const result = await sendMessage(thread.booking.id, body)
+    setSending(false)
+    if (result.error) {
+      setError(result.error)
+      return
+    }
+    setDraft('')
+    onSent(result.message)
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      void send(draft)
+    }
+  }
+
+  return (
+    <form
+      className="thread-composer"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void send(draft)
+      }}
+    >
+      {quick.length ? (
+        <div className="thread-composer__quick" aria-label="Quick messages">
+          {quick.map((line) => (
+            <button key={line} type="button" className="chip" disabled={sending} onClick={() => send(line)}>
+              {line}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <label className="visually-hidden" htmlFor="thread-message">
+        Message
+      </label>
+      <textarea
+        id="thread-message"
+        className="thread-composer__input"
+        rows={3}
+        placeholder="Write a message"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={handleKeyDown}
+      />
+      {sharesContact(draft) ? <p className="thread-composer__note">{CONTACT_NOTE}</p> : null}
+      {draft.length >= MESSAGE_COUNTDOWN_FROM ? (
+        <p className={`thread-composer__count${tooLong ? ' thread-composer__count--over' : ''}`} aria-live="polite">
+          {MESSAGE_MAX_LENGTH - draft.length} characters left
+        </p>
+      ) : null}
+      {error ? <p className="error-message">{error}</p> : null}
+      <div className="thread-composer__actions">
+        <Button type="submit" loading={sending} loadingLabel="Sending" disabled={!text || tooLong}>
+          Send
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/** One booking's conversation: /messages/:bookingId. */
+export default function MessageThreadPage() {
+  const { bookingId } = useParams()
+  const [thread, setThread] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const seenCount = useRef(-1)
+  const endRef = useRef(null)
+
+  const refresh = useCallback(async () => {
+    const result = await loadThread(bookingId)
+    if (result.error) {
+      // Keep showing what we have if a background refresh fails.
+      setThread((current) => {
+        if (!current || result.missing) setError(result.error)
+        return result.missing ? null : current
+      })
+      setLoading(false)
+      return
+    }
+    setError('')
+    setThread(result.thread)
+    setLoading(false)
+    const count = result.thread.messages?.length ?? 0
+    if (count !== seenCount.current) {
+      seenCount.current = count
+      notifyMessagesRead()
+    }
+  }, [bookingId])
+
+  useEffect(() => {
+    let timer = null
+    let cancelled = false
+    function tick() {
+      if (cancelled) return
+      if (document.visibilityState !== 'hidden') void refresh()
+      timer = setTimeout(tick, THREAD_POLL_MS)
+    }
+    void Promise.resolve().then(tick)
+    function onVisible() {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [refresh])
+
+  const messageCount = thread?.messages?.length ?? 0
+  useEffect(() => {
+    if (messageCount) endRef.current?.scrollIntoView?.({ block: 'end' })
+  }, [messageCount])
+
+  function handleSent(message) {
+    setThread((current) =>
+      current && !current.messages.some((item) => item.id === message.id)
+        ? { ...current, messages: [...current.messages, message] }
+        : current,
+    )
+  }
+
+  function handleReported(messageId) {
+    setThread((current) =>
+      current
+        ? {
+            ...current,
+            messages: current.messages.map((item) => (item.id === messageId ? { ...item, reported: true } : item)),
+          }
+        : current,
+    )
+  }
+
+  if (loading) return <PageLoader />
+
+  if (!thread) {
+    return (
+      <div className="page page--narrow thread-page">
+        <Link to="/messages" className="thread-page__back">
+          <Icon name="chevron-left" size={20} strokeWidth={2.2} />
+          Messages
+        </Link>
+        <p className="empty-state">{error || "This conversation isn't available."}</p>
+      </div>
+    )
+  }
+
+  const booking = thread.booking ?? {}
+  const closed = closedLine(thread)
+  const bookingLink =
+    thread.role === 'host'
+      ? `/hosting?session=${encodeURIComponent(booking.session_id)}`
+      : thread.role === 'admin'
+        ? '/admin/bookings'
+        : `/bookings/${encodeURIComponent(booking.id)}`
+
+  return (
+    <div className="page page--narrow thread-page">
+      <Link to="/messages" className="thread-page__back">
+        <Icon name="chevron-left" size={20} strokeWidth={2.2} />
+        Messages
+      </Link>
+      <header className="thread-page__head">
+        <h1 className="thread-page__title">{otherPartyLabel(thread) || booking.listing_title}</h1>
+        <p className="thread-page__sub">
+          {[booking.listing_title, booking.starts_at ? formatSessionWhen(booking.starts_at) : null]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+        <Link to={bookingLink} className="thread-page__booking-link">
+          {thread.role === 'host' ? 'View session' : thread.role === 'admin' ? 'Admin bookings' : 'View booking'}
+        </Link>
+      </header>
+
+      {error ? <p className="error-message">{error}</p> : null}
+      <MessageList thread={thread} onReported={handleReported} />
+
+      {closed ? <p className="thread-page__closed">{closed}</p> : <Composer thread={thread} onSent={handleSent} />}
+      <div ref={endRef} />
+      <p className="thread-page__hint">
+        Messages are for this booking. TryKai may read them to help with a problem or a report.
+      </p>
+    </div>
+  )
+}

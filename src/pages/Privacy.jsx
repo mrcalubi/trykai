@@ -2,7 +2,7 @@ export default function Privacy() {
   return (
     <div className="page page--narrow policy-page">
       <h1>Privacy Policy</h1>
-      <p className="policy-page__updated">Last updated: 9 November 2026</p>
+      <p className="policy-page__updated">Last updated: 12 December 2026</p>
 
       <p>
         This policy explains how TryKai collects, uses, shares and protects your
@@ -57,6 +57,16 @@ export default function Privacy() {
               <td>Booking and payment records</td>
               <td>When you book or are booked</td>
               <td>To process bookings, refunds and payouts</td>
+            </tr>
+            <tr>
+              <td>Booking messages</td>
+              <td>When you message a Host or Guest about a booking</td>
+              <td>
+                To let the Host and the guests on that booking talk to each
+                other, and to notify them by email or Telegram. Messages are
+                seen only by the people on that booking. TryKai may read them
+                to look into a report, a dispute or a safety concern
+              </td>
             </tr>
             <tr>
               <td>Reviews and review photos</td>
@@ -196,6 +206,7 @@ export default function Privacy() {
         <li>
           <strong>Booking and payment records</strong> are kept for 5 years
           after the transaction, for tax, accounting and dispute purposes.
+          Booking messages are kept with the booking they belong to.
         </li>
         <li>
           <strong>Verification images:</strong> see section 4.
