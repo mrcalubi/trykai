@@ -5900,6 +5900,8 @@ body.lightbox-open {
 
 .checkout-total {
   display: grid;
+  /* One column that never grows past the checkout, however wide a child wants to be. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
@@ -15749,6 +15751,8 @@ body.add-dates-open {
 
 .checkout-promo__input {
   flex: 1;
+  /* An input's default width (about 20 characters) would push the row past a 320px screen. */
+  width: 0;
   min-width: 0;
   padding: 10px 0;
   font: 700 15px var(--mono);
@@ -15758,6 +15762,25 @@ body.add-dates-open {
   background: transparent;
   border: 0;
   outline: none;
+}
+
+/* Apply keeps its own width. While checking, a spinner sits where Apply was
+   and "Checking code" is for screen readers only, so the button never grows
+   and the field never shrinks. */
+.checkout-promo__apply {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 88px;
+}
+
+.checkout-promo__apply .ui-button__busy > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .checkout-promo__error {
