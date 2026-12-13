@@ -10,6 +10,8 @@ import Avatar from '../components/ui/Avatar'
 import PhotoCropDialog from '../components/PhotoCropDialog'
 import ProfilePhotoFlow from '../components/ProfilePhotoFlow'
 import TelegramConnect from '../components/TelegramConnect'
+import PushToggle from '../components/PushToggle'
+import { messagesEnabled } from '../lib/features'
 import MarketingToggle from '../components/MarketingToggle'
 import { ProfileBanner, SocialGlyph } from '../components/profile/ProfileBits'
 import { firstAccountRow, notifyAccountUpdated } from '../lib/myAccount'
@@ -794,7 +796,9 @@ export default function Settings() {
               </div>
             </section>
 
-            {isHost ? <TelegramConnect /> : null}
+            {/* Guests only get messages on Telegram, so the card is hosts-only while messages are off. */}
+            {isHost || messagesEnabled() ? <TelegramConnect isHost={isHost} /> : null}
+            {messagesEnabled() ? <PushToggle /> : null}
           </aside>
         </div>
 

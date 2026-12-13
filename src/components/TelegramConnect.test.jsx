@@ -53,6 +53,29 @@ describe('TelegramConnect', () => {
     await act(async () => {
       window.dispatchEvent(new Event('focus'))
     })
+    expect(await screen.findByText('Connected. Host updates and messages also go to your Telegram.')).toBeInTheDocument()
+  })
+
+  it('speaks to guests about messages', async () => {
+    telegram.telegramStatus.mockResolvedValueOnce(false)
+    const { unmount } = render(<TelegramConnect isHost={false} />)
+    expect(await screen.findByText('Get new messages from hosts on Telegram. Emails still come as usual.')).toBeInTheDocument()
+    unmount()
+    telegram.telegramStatus.mockResolvedValueOnce(true)
+    render(<TelegramConnect isHost={false} />)
+    expect(await screen.findByText('Connected. New messages also go to your Telegram.')).toBeInTheDocument()
+  })
+
+  it('keeps to host updates while messages are switched off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    telegram.telegramStatus.mockResolvedValueOnce(false)
+    const { unmount } = render(<TelegramConnect />)
+    expect(
+      await screen.findByText('Get new bookings, cancellations and reminders on Telegram. Emails still come as usual.'),
+    ).toBeInTheDocument()
+    unmount()
+    telegram.telegramStatus.mockResolvedValueOnce(true)
+    render(<TelegramConnect />)
     expect(await screen.findByText('Connected. Host updates also go to your Telegram.')).toBeInTheDocument()
   })
 

@@ -18,6 +18,8 @@ export default defineConfig({
       VITE_SUPABASE_URL: 'https://test.supabase.co',
       VITE_SUPABASE_ANON_KEY: 'test-anon-key',
       VITE_STRIPE_PUBLISHABLE_KEY: 'pk_test_placeholder',
+      // Messages are tested on; tests that need them off use vi.stubEnv.
+      VITE_MESSAGES_ENABLED: 'true',
     },
     coverage: {
       provider: 'v8',
@@ -41,6 +43,18 @@ export default defineConfig({
         // Money and policy logic must stay fully covered — a regression here
         // means guests are refunded or charged the wrong amount.
         'src/lib/cancellationPolicy.js': {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        'supabase/functions/_shared/promo.ts': {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        'supabase/functions/_shared/promoCheckout.ts': {
           lines: 100,
           functions: 100,
           branches: 100,

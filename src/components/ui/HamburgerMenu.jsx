@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { hostEntry } from '../../lib/hostEntry'
 import Icon from './Icon'
+import { messagesEnabled } from '../../lib/features'
 
 // `divided` draws a rule above the row, so related rows read as groups.
 const LOGGED_OUT_ITEMS = [
@@ -21,11 +22,13 @@ function loggedInItems({ isAdmin, verificationStatus, userId }) {
   return [
     { label: 'Browse', to: '/', icon: 'search' },
     ...(userId ? [{ label: 'Profile', to: `/u/${userId}`, icon: 'user' }] : []),
+    ...(messagesEnabled() ? [{ label: 'Messages', to: '/messages', icon: 'chat' }] : []),
     { label: 'Settings', to: '/settings', icon: 'settings' },
     { ...host, promo: HOST_BLURB[host.label], divided: true },
     ...(isAdmin
       ? [
           { label: 'Bookings', to: '/admin/bookings', icon: 'calendar', divided: true },
+          { label: 'Promo codes', to: '/admin/promo-codes', icon: 'gift' },
           { label: 'Listing review', to: '/admin/listings', icon: 'document' },
           { label: 'Verification review', to: '/admin/verifications', icon: 'shield' },
         ]

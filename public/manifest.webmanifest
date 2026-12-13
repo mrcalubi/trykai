@@ -1,0 +1,12 @@
+{
+  "name": "TryKai",
+  "short_name": "TryKai",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#f4f1ea",
+  "icons": [
+    { "src": "/trykai.png", "sizes": "400x400", "type": "image/png", "purpose": "any" }
+  ]
+}

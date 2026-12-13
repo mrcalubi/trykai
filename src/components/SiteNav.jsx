@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ACCOUNT_UPDATED_EVENT, firstAccountRow } from '../lib/myAccount'
+import { MESSAGES_READ_EVENT, UNREAD_POLL_MS, loadUnreadCount } from '../lib/messages'
+import { messagesEnabled } from '../lib/features'
 import TopNav from './ui/TopNav'
 
 /**
@@ -15,6 +17,7 @@ export default function SiteNav() {
   const [avatarUrl, setAvatarUrl] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
   const [verificationStatus, setVerificationStatus] = useState(null)
+  const [unreadMessages, setUnreadMessages] = useState(0)
 
   useEffect(() => {
     function applySession(session) {
@@ -68,6 +71,30 @@ export default function SiteNav() {
     return () => window.removeEventListener(ACCOUNT_UPDATED_EVENT, loadAccount)
   }, [user])
 
+  // Unread booking messages (00064): on sign-in, every minute while the tab is
+  // visible, when the tab comes back, and right after a thread is opened.
+  // Nothing to poll while messages are switched off (src/lib/features.js).
+  useEffect(() => {
+    if (!user || !messagesEnabled()) return undefined
+    let cancelled = false
+    function refresh() {
+      if (document.visibilityState === 'hidden') return
+      void loadUnreadCount().then((count) => {
+        if (!cancelled) setUnreadMessages(count)
+      })
+    }
+    refresh()
+    const timer = setInterval(refresh, UNREAD_POLL_MS)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener(MESSAGES_READ_EVENT, refresh)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener(MESSAGES_READ_EVENT, refresh)
+    }
+  }, [user])
+
   return (
     <TopNav
       isLoggedIn={Boolean(user)}
@@ -76,6 +103,7 @@ export default function SiteNav() {
       userId={user?.id}
       avatarUrl={avatarUrl || undefined}
       name={displayName}
+      unreadMessages={user ? unreadMessages : 0}
     />
   )
 }

@@ -2,7 +2,7 @@ export default function Privacy() {
   return (
     <div className="page page--narrow policy-page">
       <h1>Privacy Policy</h1>
-      <p className="policy-page__updated">Last updated: 9 November 2026</p>
+      <p className="policy-page__updated">Last updated: 12 December 2026</p>
 
       <p>
         This policy explains how TryKai collects, uses, shares and protects your
@@ -57,6 +57,30 @@ export default function Privacy() {
               <td>Booking and payment records</td>
               <td>When you book or are booked</td>
               <td>To process bookings, refunds and payouts</td>
+            </tr>
+            <tr>
+              <td>Messages and photos in them</td>
+              <td>
+                When you ask a Host a question, or message a Host or Guest
+                about a booking
+              </td>
+              <td>
+                To let the Host and the guests on that booking (or the person
+                asking) talk to each other, and to notify them by email,
+                Telegram or a notification on their device. Messages and photos
+                are seen only by the people in that conversation. TryKai may read
+                them to look into a report, a dispute or a safety concern. If you
+                reply to a message email, we receive that email to post your
+                reply
+              </td>
+            </tr>
+            <tr>
+              <td>Device notification settings</td>
+              <td>If you turn on notifications in Settings</td>
+              <td>
+                A browser address for sending you message notifications on that
+                device. Turning them off deletes it
+              </td>
             </tr>
             <tr>
               <td>Reviews and review photos</td>
@@ -196,6 +220,7 @@ export default function Privacy() {
         <li>
           <strong>Booking and payment records</strong> are kept for 5 years
           after the transaction, for tax, accounting and dispute purposes.
+          Messages are kept with the booking or listing they belong to.
         </li>
         <li>
           <strong>Verification images:</strong> see section 4.

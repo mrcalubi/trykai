@@ -246,7 +246,14 @@ test.describe('listing spots', () => {
     const session = {
       id: 'session-future',
       listing_id: listing.id,
-      starts_at: hoursFromNow(48),
+      // 8 pm Singapore time, two days out: never overlaps the Saturday 10 am
+      // dates added below (now + 48h on a Thursday morning did, and the clash
+      // skip made the count 12, not 16).
+      starts_at: (() => {
+        const day = new Date(hoursFromNow(48))
+        day.setUTCHours(12, 0, 0, 0)
+        return day.toISOString()
+      })(),
       duration_mins: 90,
       spots_total: 6,
       spots_remaining: 6,

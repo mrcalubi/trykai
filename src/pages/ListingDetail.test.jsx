@@ -45,7 +45,7 @@ function givenListing(listing = makeListing()) {
 }
 
 function givenSessions(sessions) {
-  supabase.__on('sessions', 'select', (call) => {
+  const handler = (call) => {
     let rows = sessions.filter((session) =>
       call.filters.every((filter) => {
         const value = session[filter.column]
@@ -66,8 +66,10 @@ function givenSessions(sessions) {
 
     const limit = call.chain.findLast((step) => step.method === 'limit')
     if (limit) rows = rows.slice(0, limit.args[0])
-    return { data: rows, error: null }
-  })
+    return { data: call.single ? (rows[0] ?? null) : rows, error: null }
+  }
+  supabase.__on('sessions', 'select', handler)
+  return handler
 }
 
 let listingReviewRows = []
@@ -122,14 +124,14 @@ function continueToPayment() {
   return screen.getByRole('button', { name: /^Pay \$[\d,.]+ (with PayNow|by card)$/ })
 }
 
-function renderPage() {
+function renderPage(route = '/listings/listing-1') {
   return renderWithRouter(
     <BackSlotProvider>
       <BackButton />
       <ListingDetail />
     </BackSlotProvider>,
     {
-      route: '/listings/listing-1',
+      route,
       path: '/listings/:id',
     }
   )
@@ -258,6 +260,7 @@ describe('ListingDetail content', () => {
     await screen.findByRole('heading', { name: 'Learn latte art with me', level: 1 })
     expect(screen.queryByRole('link', { name: '⚑ Report' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Report this listing' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /a question$/ })).not.toBeInTheDocument()
   })
 
   it('tells the host only they can see their listing while it is in review', async () => {
@@ -374,9 +377,22 @@ describe('ListingDetail content', () => {
       'href',
       '/u/host-1',
     )
+    expect(screen.getByRole('link', { name: 'Ask Mei a question' })).toHaveAttribute(
+      'href',
+      '/messages/ask?listing=listing-1',
+    )
     expect(screen.queryByRole('button', { name: "View Mei's photo" })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /More about/ })).not.toBeInTheDocument()
     expect(supabase.auth.getSession).toHaveBeenCalled()
+  })
+
+  it('has no Ask a question link while messages are switched off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    givenListing(makeListing({ users: { display_name: 'Mei', full_name: 'Mei Ling', avatar_url: null } }))
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: "View Mei's profile" })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ask Mei a question' })).not.toBeInTheDocument()
   })
 
   it('expands the host bio in place and collapses with Less', async () => {
@@ -1237,6 +1253,261 @@ describe('ListingDetail booking', () => {
     })
   })
 
+  it('opens Confirm and pay for the chosen time when a guest comes back from log in', async () => {
+    givenSignedIn()
+    renderPage('/listings/listing-1?book=session-7')
+
+    expect(await screen.findByRole('button', { name: /^Pay \$[\d,.]+ (with PayNow|by card)$/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Confirm and pay/i })).toBeInTheDocument()
+  })
+
+  it('still opens Confirm and pay when the first read after log in hits the token clock skew', async () => {
+    givenSignedIn()
+    const rows = givenSessions([makeSession({ id: 'session-7', starts_at: hoursFromNow(72) })])
+    let failed = 0
+    supabase.__on('sessions', 'select', (call) => {
+      if (call.single && failed < 2) {
+        failed += 1
+        return { data: null, error: { message: 'JWT issued at future' } }
+      }
+      return rows(call)
+    })
+    renderPage('/listings/listing-1?book=session-7')
+
+    expect(await screen.findByRole('heading', { name: /Confirm and pay/i }, { timeout: 4000 })).toBeInTheDocument()
+  })
+
+  it('waits for the page to finish loading before opening Confirm and pay', async () => {
+    givenSignedIn()
+    let releaseAddress
+    const defaultRpc = supabase.rpc.getMockImplementation()
+    supabase.rpc.mockImplementation((name, args) =>
+      name === 'listing_address'
+        ? new Promise((resolve) => {
+            releaseAddress = () => resolve({ data: null, error: null })
+          })
+        : defaultRpc(name, args),
+    )
+    renderPage('/listings/listing-1?book=session-7')
+
+    await waitFor(() => expect(releaseAddress).toBeTypeOf('function'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    releaseAddress()
+
+    expect(await screen.findByRole('heading', { name: /Confirm and pay/i })).toBeInTheDocument()
+  })
+
+  it('ignores a ?book= time that is not on this listing', async () => {
+    givenSignedIn()
+    renderPage('/listings/listing-1?book=someone-elses')
+
+    expect(await screen.findByRole('button', { name: 'Book' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Confirm and pay/i })).not.toBeInTheDocument()
+  })
+
+  it('keeps the Pay button price in one piece, comma and all', async () => {
+    givenListing(makeListing({ price_per_person: 12000000 }))
+    givenSignedIn()
+    const { user } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Book' }))
+    await user.click(cardRail())
+    const label = continueToPayment().querySelector('.checkout-pay__label')
+    expect(label).toHaveTextContent(/^Pay \$134,400 by card$/)
+  })
+
+  describe('promo codes', () => {
+    const XMAS = {
+      code: 'XMAS',
+      kind: 'fixed',
+      percent_off: null,
+      amount_off_cents: 200,
+      max_off_cents: null,
+      min_spend_cents: null,
+    }
+
+    function givenPromoResponses({ check, pay }) {
+      supabase.functions.invoke.mockImplementation(async (name) => {
+        if (name === 'check-promo-code') return check
+        if (name === 'create-payment-intent') return pay
+        return { data: null, error: null }
+      })
+    }
+
+    async function applyCode(user, code) {
+      await user.click(screen.getByRole('button', { name: 'Add a promo code' }))
+      await user.type(screen.getByLabelText('Promo code'), code)
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+    }
+
+    it('takes the code off the total and sends it with the payment', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: XMAS }, error: null },
+        pay: { data: { clientSecret: 'cs_test_1', booking_id: 'booking-1', total_amount: 4900 }, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(cardRail())
+      await applyCode(user, 'xmas')
+
+      await screen.findByRole('button', { name: 'Remove' })
+      expect(document.querySelector('.checkout-promo--applied')).toHaveTextContent('XMAS · $2 off')
+      // The full $2 applies, so no line explaining a smaller saving.
+      expect(screen.queryByText(/Codes come off the booking fee/)).not.toBeInTheDocument()
+      expect(document.querySelector('.checkout-total__was')).toHaveTextContent('Was $51')
+      expect(document.querySelector('.checkout-total__amount')).toHaveTextContent('$49')
+      expect(continueToPayment()).toHaveTextContent('Pay $49 by card')
+      expect(screen.queryByRole('button', { name: 'Add a promo code' })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Show price breakdown' }))
+      expect(screen.getByText('Promo XMAS')).toBeInTheDocument()
+
+      await user.click(continueToPayment())
+      await waitFor(() =>
+        expect(supabase.functions.invoke).toHaveBeenCalledWith(
+          'create-payment-intent',
+          expect.objectContaining({ body: expect.objectContaining({ promo_code: 'XMAS' }) }),
+        ),
+      )
+    })
+
+    it('shows why a code was refused, and checks the format first', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: {
+          data: { error: "That code doesn't exist. Check the spelling?", code: 'promo_unavailable' },
+          error: { message: 'Edge Function returned a non-2xx status code' },
+        },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await applyCode(user, 'x')
+      expect(screen.getByText('Codes are 3 to 20 letters or numbers.')).toBeInTheDocument()
+
+      await user.clear(screen.getByLabelText('Promo code'))
+      await user.type(screen.getByLabelText('Promo code'), 'OLD1')
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      expect(await screen.findByText("That code doesn't exist. Check the spelling?")).toBeInTheDocument()
+    })
+
+    it('drops the code if the server refuses it at pay', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: XMAS }, error: null },
+        pay: {
+          data: { error: 'That code has been fully claimed.', code: 'promo_unavailable' },
+          error: { message: 'Edge Function returned a non-2xx status code' },
+        },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(cardRail())
+      await applyCode(user, 'XMAS')
+      await screen.findByRole('button', { name: 'Remove' })
+      await user.click(continueToPayment())
+
+      expect(await screen.findByText('That code has been fully claimed.')).toBeInTheDocument()
+      expect(continueToPayment()).toHaveTextContent('Pay $51 by card')
+    })
+
+    it('says when a code takes nothing off this booking, and can be removed', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: { ...XMAS, min_spend_cents: 10000 } }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await applyCode(user, 'XMAS')
+      expect(await screen.findByText(/Works on bookings from/)).toHaveTextContent('$100')
+
+      await user.click(screen.getByRole('button', { name: 'Remove' }))
+      expect(screen.queryByText(/Works on bookings from/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Add a promo code' })).toBeInTheDocument()
+    })
+
+    it('says what a code really takes off when the booking fee caps it', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: { ...XMAS, code: 'WELCOME10', amount_off_cents: 1000 } }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(cardRail())
+      await applyCode(user, 'WELCOME10')
+
+      await screen.findByRole('button', { name: 'Remove' })
+      expect(document.querySelector('.checkout-promo--applied')).toHaveTextContent('WELCOME10 · $3.89 off')
+      expect(
+        screen.getByText(/Codes come off the booking fee/),
+      ).toHaveTextContent('Codes come off the booking fee, so $3.89 of the $10 applies here.')
+      expect(continueToPayment()).toHaveTextContent('Pay $47.11 by card')
+    })
+
+    it('keeps the PayNow saving the same with a code, and takes the code off after it', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: XMAS }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(paynowRail())
+      expect(paynowRail()).toHaveTextContent('Save $1.53')
+      await applyCode(user, 'XMAS')
+      await screen.findByRole('button', { name: 'Remove' })
+
+      expect(paynowRail()).toHaveTextContent('Save $1.53')
+      expect(continueToPayment()).toHaveTextContent('Pay $47.47 with PayNow')
+      await user.click(screen.getByRole('button', { name: 'Show price breakdown' }))
+      const rows = [...document.querySelectorAll('#price-breakdown .price-breakdown__row')].map((row) => row.textContent)
+      expect(rows).toEqual(['$51 × 1 guest$51', 'PayNow saving (3%)−$1.53', 'Promo XMAS−$2'])
+    })
+
+    it('keeps Apply grey until there is a code, and Cancel closes the field', async () => {
+      givenSignedIn()
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(screen.getByRole('button', { name: 'Add a promo code' }))
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+      await user.type(screen.getByLabelText('Promo code'), 'xm')
+      expect(screen.getByLabelText('Promo code')).toHaveValue('XM')
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled()
+
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Codes are 3 to 20 letters or numbers.')
+      expect(screen.getByLabelText('Promo code')).toHaveAttribute('aria-invalid', 'true')
+
+      await user.click(screen.getByRole('button', { name: 'Cancel promo code' }))
+      expect(screen.queryByLabelText('Promo code')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Add a promo code' }))
+      expect(screen.getByLabelText('Promo code')).toHaveValue('')
+    })
+
+    it('says plainly when a code has no room to take anything off', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: { ...XMAS, amount_off_cents: null } }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await applyCode(user, 'XMAS')
+      expect(await screen.findByText("This code doesn't take anything off this booking.")).toBeInTheDocument()
+    })
+  })
+
   it('tracks the funnel and sends the first-touch source with the payment intent', async () => {
     currentAttribution.mockReturnValue({ source: 'instagram', medium: 'story', campaign: null })
     givenSignedIn()
@@ -1373,8 +1644,9 @@ describe('ListingDetail booking', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle).toHaveTextContent('Hide price breakdown')
     const breakdown = document.getElementById('price-breakdown')
-    expect(within(breakdown).getByText('1 guest, all in')).toBeInTheDocument()
-    expect(within(breakdown).getByText('PayNow saving')).toBeInTheDocument()
+    expect(breakdown).toHaveTextContent('$51 × 1 guest')
+    expect(within(breakdown).getByText('PayNow saving (3%)')).toBeInTheDocument()
+    expect(within(breakdown).getByText('Booking fee included. Nothing extra at the door.')).toBeInTheDocument()
     await user.click(toggle)
     expect(document.getElementById('price-breakdown')).not.toBeInTheDocument()
   })
@@ -2011,7 +2283,14 @@ describe('ListingDetail add-ons', () => {
     await user.click(await screen.findByRole('button', { name: 'Book' }))
     expect(screen.queryByLabelText(/Note for Mei/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
-    expect(screen.getByLabelText(/Note for Mei \(optional\)/)).toHaveFocus()
+    expect(screen.getByLabelText(/Note for Mei/)).toHaveFocus()
+    expect(screen.getByText('Mei sees this with your booking.')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Note for Mei/), 'Left-handed')
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.queryByLabelText(/Note for Mei/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
+    expect(screen.getByLabelText(/Note for Mei/)).toHaveValue('')
   })
 
   it('sends picked add-ons and the note with the combined total', async () => {
@@ -2026,7 +2305,7 @@ describe('ListingDetail add-ons', () => {
     await user.click(screen.getByRole('button', { name: 'Add Premium blooms' }))
     await user.click(screen.getByRole('button', { name: /^Add to booking/ }))
     await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
-    await user.type(screen.getByLabelText(/Note for Mei \(optional\)/), 'For Alex')
+    await user.type(screen.getByLabelText(/Note for Mei/), 'For Alex')
     await user.click(cardRail())
     await user.click(continueToPayment())
 
@@ -2054,8 +2333,8 @@ describe('ListingDetail add-ons', () => {
     expect(screen.queryByRole('heading', { name: 'Add a little extra' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Make it extra/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
-    expect(screen.getByText(/Anything you.d like .+ to know\./)).toBeInTheDocument()
-    await user.type(screen.getByLabelText(/Note for Mei \(optional\)/), 'Running late')
+    expect(screen.getByText('Mei sees this with your booking.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Note for Mei/), 'Running late')
     await user.click(cardRail())
     await user.click(continueToPayment())
 
@@ -2302,6 +2581,12 @@ describe('ListingDetail with several places and classes (00059)', () => {
   const placeLines = () => [...document.querySelectorAll('.session-card__place')].map((node) => node.textContent)
   const whereField = () => screen.getByRole('button', { name: /^Where:/ })
   const classField = () => screen.getByRole('button', { name: /^What you'll make:/ })
+
+  it('opens Confirm and pay for the chosen time after log in, on a listing with classes and places', async () => {
+    givenSignedIn()
+    renderPage('/listings/listing-1?book=s3')
+    expect(await screen.findByRole('heading', { name: /Confirm and pay/i }, { timeout: 3000 })).toBeInTheDocument()
+  })
 
   it('starts on every place and class, each time naming both', async () => {
     renderPage()

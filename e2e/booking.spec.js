@@ -8,7 +8,8 @@ import {
   SOLD_OUT_SESSION,
   makeAuthSession,
 } from './support/fixtures'
-import { formatSessionDay } from '../src/lib/sessionDate'
+import { formatSessionDay, formatSessionTime } from '../src/lib/sessionDate'
+import { formatDayLabel, singaporeDateKey, singaporeMonthKey } from '../src/lib/sessionCalendar'
 import { formatBookingWhenDay } from '../src/lib/bookingPage'
 
 test.describe('listing detail', () => {
@@ -490,6 +491,68 @@ test.describe('booking requires an account', () => {
 
     expect(functionCalls).toEqual([])
   })
+
+  test('brings a guest back to Confirm and pay for the time they picked after log in', async ({ page }) => {
+    // Two days after the first open session, so the page has to jump past its default date.
+    const pickedSession = {
+      id: 'session-picked',
+      listing_id: 'listing-latte',
+      starts_at: hoursFromNow(120),
+      duration_mins: 90,
+      spots_remaining: 4,
+      status: 'open',
+    }
+    await stubAllExternalCalls(
+      page,
+      {
+        listings: [LATTE_ART],
+        sessions: [{ ...OPEN_SESSION, status: 'open' }, pickedSession],
+        reviews: [],
+        users: [{ id: SIGNED_IN_USER.id, display_name: 'Kai', is_host: false }],
+      },
+      { session: makeAuthSession() },
+    )
+    // The shared stub ignores filters, so answer the page's look-up of one session by id here.
+    const lookedUp = []
+    await page.route(
+      (url) => url.pathname === '/rest/v1/sessions' && (url.searchParams.get('id') ?? '').startsWith('eq.'),
+      (route) => {
+        const request = route.request()
+        const id = new URL(request.url()).searchParams.get('id').slice(3)
+        lookedUp.push(id)
+        const row = [{ ...OPEN_SESSION, status: 'open' }, pickedSession].find((s) => s.id === id) ?? null
+        const single = (request.headers().accept ?? '').includes('vnd.pgrst.object')
+        return route.fulfill({
+          status: single && !row ? 406 : 200,
+          contentType: 'application/json',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: JSON.stringify(single ? (row ?? { code: 'PGRST116' }) : row ? [row] : []),
+        })
+      },
+    )
+
+    await page.goto('/listings/listing-latte')
+    const pickedDay = singaporeDateKey(pickedSession.starts_at)
+    if (singaporeMonthKey(pickedSession.starts_at) !== singaporeMonthKey(OPEN_SESSION.starts_at)) {
+      await page.getByRole('button', { name: 'Next month' }).click()
+    }
+    await page.getByRole('button', { name: new RegExp(`^${formatDayLabel(pickedDay)},`) }).click()
+    await page.getByRole('button', { name: 'Book' }).click()
+
+    await expect(page).toHaveURL(/\/login$/)
+    await page.getByLabel('Email').fill(SIGNED_IN_USER.email)
+    await page.getByLabel('Password', { exact: true }).fill(SIGNED_IN_USER.password)
+    await page.getByRole('button', { name: 'Log in' }).click()
+
+    // Back on the listing with ?book= gone, and checkout open for the picked time.
+    await expect(page).toHaveURL(/\/listings\/listing-latte$/)
+    const checkout = page.getByRole('region', { name: 'Confirm and pay' })
+    await expect(checkout).toBeVisible()
+    await expect(checkout.locator('.session-card__date')).toHaveText(formatSessionDay(pickedSession.starts_at))
+    await expect(checkout.locator('.session-card__meta')).toContainText(formatSessionTime(pickedSession.starts_at))
+    await expect(page.getByRole('button', { name: 'Add a note for Mei' })).toBeVisible()
+    expect(lookedUp).toEqual([pickedSession.id])
+  })
 })
 
 test.describe('booking reviews', () => {
@@ -755,7 +818,7 @@ test('sends a host note when the listing has no add-ons', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Add a little extra' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Make it extra/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Add a note for Mei' }).click()
-  await page.getByLabel(/Note for Mei \(optional\)/).fill('Running a little late')
+  await page.getByLabel('Note for Mei').fill('Running a little late')
   await page.getByRole('radio', { name: /^Card/ }).click()
   await page.getByRole('button', { name: /^Pay \$[\d.,]+ by card$/ }).click()
   await expect.poll(() => intentBody?.addon_note).toBe('Running a little late')

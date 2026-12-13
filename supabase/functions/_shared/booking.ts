@@ -752,6 +752,8 @@ export function paymentIntentCreateParams(options: {
   paymentRail: PaymentRail
   platformFee: number
   addonsAmount?: number
+  promoCode?: string | null
+  promoDiscount?: number
 }): {
   amount: number
   currency: 'sgd'
@@ -772,6 +774,9 @@ export function paymentIntentCreateParams(options: {
       payment_rail: options.paymentRail,
       platform_fee: String(options.platformFee),
       addons_amount: String(options.addonsAmount ?? 0),
+      ...(options.promoCode
+        ? { promo_code: options.promoCode, promo_discount: String(options.promoDiscount ?? 0) }
+        : {}),
     },
   }
 }

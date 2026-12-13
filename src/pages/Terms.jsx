@@ -5,7 +5,7 @@ export default function Terms() {
   return (
     <div className="page page--narrow policy-page">
       <h1>Terms of Service</h1>
-      <p className="policy-page__updated">Last updated: 23 November 2026</p>
+      <p className="policy-page__updated">Last updated: 12 December 2026</p>
 
       <p>
         These terms apply to everyone who uses TryKai. Part 1 applies to all
@@ -73,6 +73,12 @@ export default function Terms() {
         <li>impersonate anyone or try to get around identity verification</li>
         <li>
           arrange payment outside TryKai for a session you found on TryKai
+        </li>
+        <li>
+          use booking messages for anything other than that booking, such as
+          advertising, spam, or moving future bookings or payments off TryKai.
+          TryKai may read messages to look into a report, a dispute or a
+          safety concern
         </li>
         <li>scrape, copy, reverse engineer or interfere with the platform</li>
         <li>

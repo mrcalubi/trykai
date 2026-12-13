@@ -6,13 +6,15 @@ import {
   telegramConnectLink,
   telegramStatus,
 } from '../lib/telegram'
+import { messagesEnabled } from '../lib/features'
 
 /**
- * Settings card for hosts. The link is fetched ahead of time so Connect is a
+ * Settings card for hosts, and for guests too while messages are on (src/lib/features.js). The link is fetched ahead of time so Connect is a
  * plain link (one tap, no popup blocker). Renders nothing until we know
  * Telegram is available.
  */
-export default function TelegramConnect() {
+export default function TelegramConnect({ isHost = true } = {}) {
+  const messages = messagesEnabled()
   const [connected, setConnected] = useState(null)
   const [link, setLink] = useState('')
   const [opened, setOpened] = useState(false)
@@ -84,7 +86,11 @@ export default function TelegramConnect() {
       </h2>
       {connected ? (
         <>
-          <p className="edit-card__hint">Connected. Host updates also go to your Telegram.</p>
+          <p className="edit-card__hint">
+            Connected.{' '}
+            {!messages ? 'Host updates' : isHost ? 'Host updates and messages' : 'New messages'} also go to
+            your Telegram.
+          </p>
           <div className="settings-telegram__actions">
             <Button variant="secondary" onClick={disconnect} loading={busy} loadingLabel="Disconnecting">
               Disconnect
@@ -94,7 +100,11 @@ export default function TelegramConnect() {
       ) : (
         <>
           <p className="edit-card__hint">
-            Get new bookings, cancellations and reminders on Telegram. Emails still come as usual.
+            {!messages
+              ? 'Get new bookings, cancellations and reminders on Telegram. Emails still come as usual.'
+              : isHost
+              ? 'Get new bookings, cancellations, reminders and messages on Telegram. Emails still come as usual.'
+              : 'Get new messages from hosts on Telegram. Emails still come as usual.'}
           </p>
           <div className="settings-telegram__actions">
             <a

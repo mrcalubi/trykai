@@ -57,6 +57,17 @@ describe('HamburgerMenu', () => {
     expect(document.querySelector('.ui-hamburger__item--logout')).toHaveTextContent('Log out')
   })
 
+  it('lists Messages for a signed-in person only while messages are on', () => {
+    const { unmount } = renderMenu({ open: true, isLoggedIn: true, userId: 'user-77' })
+    expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/messages')
+    unmount()
+
+    vi.stubEnv('VITE_MESSAGES_ENABLED', 'false')
+    renderMenu({ open: true, isLoggedIn: true, userId: 'user-77' })
+    expect(screen.queryByRole('link', { name: 'Messages' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument()
+  })
+
   it('labels Host a session for a verified host and does not add Hosting', () => {
     renderMenu({
       open: true,

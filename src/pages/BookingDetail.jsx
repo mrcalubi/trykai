@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { messagesEnabled } from '../lib/features'
 import { useAuthedUserId } from '../lib/authedUser'
 import { formatCents } from '../lib/cancellationPolicy'
 import { formatDuration } from '../lib/duration'
@@ -717,9 +718,17 @@ export default function BookingDetail() {
         </div>
       </div>
       <BioPreview bio={host?.bio} lines={2} />
-      <Link to={`/u/${listing.host_id}`} className="booking-detail__link">
-        View profile
-      </Link>
+      <div className="booking-host__links">
+        {booking.status === 'confirmed' && messagesEnabled() ? (
+          <Link to={`/messages/${encodeURIComponent(booking.id)}`} className="booking-host__message">
+            <Icon name="chat" size={16} />
+            Message {hostName || 'your host'}
+          </Link>
+        ) : null}
+        <Link to={`/u/${listing.host_id}`} className="booking-detail__link">
+          View profile
+        </Link>
+      </div>
     </section>
   ) : null
 

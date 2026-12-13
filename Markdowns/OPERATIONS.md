@@ -437,6 +437,57 @@ Admins with Telegram connected (Settings → Connect Telegram) get a message eac
 
 **New-booking alerts:** every confirmed booking emails `ADMIN_NOTIFY_EMAIL`. For an instant phone alert as well, each admin connects Telegram once in **Settings** (the same TryKai bot hosts use). Admins who never connect get email only. Deploy after merging: `supabase functions deploy admin-bookings` and `supabase functions deploy stripe-webhook` on staging, then production.
 
+## Booking messages
+
+Hosts and the guests on a booking can message each other at `/messages` (DECISIONS.md, 12 December 2026). It ships with `00064_booking_messages.sql` (applied on merge) and the `booking-messages` function, but stays hidden until switched on (DECISIONS.md, 14 December 2026).
+
+**Switch messages on or off:** Vercel → Environment Variables → `VITE_MESSAGES_ENABLED` = `true` (on) or delete it (off), for that environment only, then redeploy. Staging has it on; production stays off until launch. Nothing else changes: conversations already written stay in the database and come back when it is switched on again.
+
+**A message gets reported:** admins who connected Telegram get "Message reported by …" with a **Read the thread** button. It opens the conversation read-only (admins can't post). Follow SAFETY_RESPONSE_PROTOCOL.md for anything about safety; for a dispute, use the guest dispute refund steps below.
+
+**Read a conversation without the alert:** open `/messages/<booking id>` signed in as an admin. Booking ids are on `/admin/bookings`.
+
+**Someone says they didn't get an email:** at most one email per conversation every 15 minutes while they haven't opened it, so a burst of messages sends one email. Check Resend logs for the address.
+
+**Questions before booking and photos** need nothing switched on (`00065`).
+
+## Turning on notifications on phones and browsers (optional)
+
+1. Generate a key pair once, on your own computer: `npx web-push generate-vapid-keys`. Keep the private key secret; never paste it in chat.
+2. Supabase (staging, then production) → Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` = `mailto:hello@trykai.sg`.
+3. Vercel → Environment Variables: `VITE_VAPID_PUBLIC_KEY` = the same public key. Redeploy. The switch appears in Settings.
+4. Test: Settings → Notifications on this device → Turn on, then have someone message you. On iPhone, add TryKai to the Home Screen first and open it from there.
+
+## Turning on reply by email (optional)
+
+1. Resend → Domains: add a receiving domain, for example `reply.trykai.sg`, and add the MX record Resend shows at your DNS provider. Use a subdomain so `trykai.sg` email is untouched.
+2. Resend → Webhooks → Add: URL `https://<project ref>.supabase.co/functions/v1/message-email-reply`, event `email.received`. Copy the signing secret (`whsec_…`).
+3. Supabase → Edge Functions → Secrets: `RESEND_WEBHOOK_SECRET` = that secret, `MESSAGE_REPLY_DOMAIN` = `reply.trykai.sg`.
+4. Test: reply to a message email. It appears in the conversation within seconds. Function logs show one line per email: `posted`, or why not (`wrong_sender`, `empty`, `contact_blocked`, `refused:closed`, …).
+
+Reported messages (production SQL rules apply):
+
+```sql
+select m.created_at, m.booking_id, s.display_name as sender, m.body, r.display_name as reported_by, m.report_reason
+from public.booking_messages m
+join public.users s on s.id = m.sender_id
+left join public.users r on r.id = m.reported_by
+where m.reported_at is not null
+order by m.reported_at desc;
+```
+
+## Promo codes
+
+**Make one:** `/admin/promo-codes` ("Promo codes" in the admin menu). Pick S$ off or % off (with an optional S$ cap), set an end date, and optionally a start, minimum spend and total uses. Once per account is on by default. The page shows what a guest really saves on a S$20, S$40 and S$80 class before you create it.
+
+**What it costs us:** a code only comes out of TryKai's booking fee, and the server stops it where the fee left over would no longer cover Stripe (card 3.4% + S$0.50, PayNow 1.3%). Hosts are paid the same. So the real saving is small: at most about S$1.77 on a S$20 class by card. Advertise the real number ("S$1.50 off your first class"), never "20% off" when the cap would cut it.
+
+**Pause:** the Pause button on the code. A paused, expired or not-yet-started code is refused at checkout as "That code doesn't exist. Check the spelling?", the same as a mistyped one, so guests aren't told it is switched off. A used-up code says it has been fully claimed. Cancelled checkouts give the use back. A checkout someone left (closed the tab) holds the use for an hour, then frees it; a guest who comes back to their own left checkout can use the code straight away.
+
+**Uses and cost so far:** shown on each code (paid bookings, in checkout in the last hour, S$ given away). In SQL: `select * from promo_redemptions where status = 'confirmed'`.
+
+**Setup:** none by hand. Merging applies `00063_promo_codes.sql` and `00068_promo_checkout_hold.sql` and deploys `check-promo-code` and `admin-promo-codes`, on staging and then on production.
+
 ## Production SQL
 
 Every migration, and any other SQL that writes on production.

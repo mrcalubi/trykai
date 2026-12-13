@@ -992,6 +992,46 @@ export function reviewReplyGuestHtml(options: {
   )
 }
 
+export function bookingMessageSubject(senderName: string, listingTitle: string): string {
+  const who = senderName.trim() || 'Someone'
+  return `${who} sent you a message about ${listingTitle}`
+}
+
+/** A new booking message (00064). The text is the message itself, escaped. */
+export function bookingMessageHtml(options: {
+  siteUrl: string
+  recipientName?: string | null
+  senderName: string
+  listingTitle: string
+  startsAt?: string | null
+  threadPath: string
+  body: string
+  beforeBooking?: boolean
+  canReplyByEmail?: boolean
+}): string {
+  const base = emailSiteUrl(options.siteUrl)
+  const who = options.senderName.trim() || 'Someone'
+  const when = options.startsAt
+    ? ` on ${escapeHtml(`${formatSessionDay(options.startsAt)}, ${formatSessionTime(options.startsAt)}`)}`
+    : ''
+  const about = options.beforeBooking ? 'a question about' : 'a message about'
+  return wrapEmail(
+    `${emailHeading(`New message from ${who}`)}
+    <p style="margin:0 0 16px;">${emailGreeting(options.recipientName)}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(who)} sent you ${about} <strong>${escapeHtml(options.listingTitle)}</strong>${when}:</p>
+    <p style="margin:0 0 16px;padding:12px 16px;background:${EMAIL_COLORS.cream};border-radius:12px;white-space:pre-wrap;">${escapeHtml(options.body)}</p>
+    ${primaryButton(`${base}${options.threadPath}`, 'Reply on TryKai')}
+    <p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${EMAIL_COLORS.muted};">${
+      options.canReplyByEmail
+        ? `You can also reply to this email. Write above the quoted message; your reply goes to ${escapeHtml(who)} on TryKai.`
+        : `Replying to this email reaches the TryKai team, not ${escapeHtml(who)}. Reply on TryKai so they see it.`
+    }</p>
+    ${emailSignOff('see-you')}`,
+    base,
+    `${who}: ${options.body.slice(0, 90)}`,
+  )
+}
+
 export function reviewPrivateNoteOpsSubject(): string {
   return 'Private note on a review'
 }

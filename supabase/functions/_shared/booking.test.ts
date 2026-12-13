@@ -810,6 +810,26 @@ describe('paymentIntentCreateParams', () => {
   })
 })
 
+describe('paymentIntentCreateParams with a promo', () => {
+  it('records the code and discount in the metadata', () => {
+    const base = {
+      amount: 2100,
+      bookingId: 'b',
+      sessionId: 's',
+      guestId: 'g',
+      guestsCount: 1,
+      paymentRail: 'card' as const,
+      platformFee: 100,
+    }
+    expect(paymentIntentCreateParams({ ...base, promoCode: 'XMAS', promoDiscount: 200 }).metadata).toMatchObject({
+      promo_code: 'XMAS',
+      promo_discount: '200',
+    })
+    expect(paymentIntentCreateParams({ ...base, promoCode: 'XMAS' }).metadata.promo_discount).toBe('0')
+    expect(paymentIntentCreateParams({ ...base, promoCode: null }).metadata).not.toHaveProperty('promo_code')
+  })
+})
+
 describe('calculateBookingCharge', () => {
   const now = new Date('2026-06-15T10:00:00.000Z').getTime()
   const hoursFrom = (hours: number) => new Date(now + hours * 60 * 60 * 1000).toISOString()

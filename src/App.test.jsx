@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -275,6 +275,23 @@ describe('App routes', () => {
     renderAt(path)
 
     expect(await screen.findByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
+  })
+
+  it('asks a signed-out visitor to log in for messages while they are on', async () => {
+    renderAt('/messages')
+
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/login')
+  })
+
+  it('sends every messages address home while messages are switched off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    supabase.auth.getSession.mockResolvedValue({ data: { session: makeAuthSession() }, error: null })
+    for (const path of ['/messages', '/messages/ask?listing=l1', '/messages/ask/q1', '/messages/b1']) {
+      const { unmount } = renderAt(path)
+      await waitFor(() => expect(window.location.pathname).toBe('/'))
+      unmount()
+    }
   })
 
   it('serves a public profile without requiring a session', async () => {

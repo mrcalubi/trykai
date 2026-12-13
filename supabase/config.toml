@@ -468,11 +468,23 @@ verify_jwt = false
 import_map = "./functions/create-connect-account/deno.json"
 entrypoint = "./functions/create-connect-account/index.ts"
 
+[functions.check-promo-code]
+enabled = true
+verify_jwt = false
+import_map = "./functions/check-promo-code/deno.json"
+entrypoint = "./functions/check-promo-code/index.ts"
+
 [functions.create-account-link]
 enabled = true
 verify_jwt = false
 import_map = "./functions/create-account-link/deno.json"
 entrypoint = "./functions/create-account-link/index.ts"
+
+[functions.booking-messages]
+enabled = true
+verify_jwt = false
+import_map = "./functions/booking-messages/deno.json"
+entrypoint = "./functions/booking-messages/index.ts"
 
 [functions.cancel-booking]
 enabled = true
@@ -598,6 +610,12 @@ verify_jwt = false
 import_map = "./functions/admin-bookings/deno.json"
 entrypoint = "./functions/admin-bookings/index.ts"
 
+[functions.admin-promo-codes]
+enabled = true
+verify_jwt = false
+import_map = "./functions/admin-promo-codes/deno.json"
+entrypoint = "./functions/admin-promo-codes/index.ts"
+
 [functions.admin-listings]
 enabled = true
 verify_jwt = false
@@ -618,3 +636,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/telegram-webhook/deno.json"
 entrypoint = "./functions/telegram-webhook/index.ts"
+
+[functions.message-email-reply]
+enabled = true
+verify_jwt = false
+import_map = "./functions/message-email-reply/deno.json"
+entrypoint = "./functions/message-email-reply/index.ts"

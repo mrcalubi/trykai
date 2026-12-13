@@ -3517,7 +3517,8 @@ body.lightbox-open {
 .class-card__desc,
 .class-pick__name,
 .class-pick__desc,
-.my-review__comment {
+.my-review__comment,
+.thread-msg__body {
   overflow-wrap: break-word;
 }
 
@@ -5542,12 +5543,97 @@ body.lightbox-open {
 
 .checkout-summary {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+}
+
+.checkout-summary__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+}
+
+/* The note for the host sits inside the booking box, next to who it's for. */
+.checkout-summary__note-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  font: 600 14px var(--sans);
+  color: var(--navy);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  cursor: pointer;
+}
+
+.checkout-summary__note-label {
+  flex: 1;
+}
+
+.checkout-summary__note-link:hover .checkout-summary__note-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.checkout-summary__optional {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.checkout-summary__note {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.checkout-summary__note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkout-summary__note-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 14px var(--sans);
+  color: var(--navy);
+}
+
+.checkout-summary__note-input {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.checkout-summary__note-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Small underlined text action: Remove. */
+.checkout-link {
+  padding: 2px 0;
+  font: 600 13px var(--sans);
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .checkout-summary__photo {
@@ -5814,6 +5900,8 @@ body.lightbox-open {
 
 .checkout-total {
   display: grid;
+  /* One column that never grows past the checkout, however wide a child wants to be. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
@@ -5834,6 +5922,28 @@ body.lightbox-open {
   font-family: var(--mono);
   font-size: 20px;
   font-variant-numeric: tabular-nums;
+}
+
+.checkout-total__amounts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.checkout-total__was {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Show price breakdown on the left; Add a promo code (or Cancel) on the right. */
+.checkout-total__links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .checkout-total__toggle {
@@ -5877,6 +5987,12 @@ body.lightbox-open {
 .price-breakdown__row--saving {
   font-weight: 700;
   color: var(--success);
+}
+
+.price-breakdown__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .price-breakdown__row--total {
@@ -15579,4 +15695,562 @@ body.add-dates-open {
 
 .admin-booking--cancelled {
   opacity: 0.6;
+}
+
+.admin-promo-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.admin-promo-examples ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.admin-promo .chip {
+  margin-top: 8px;
+}
+
+/* Promo code: opens right under the total it changes. */
+.checkout-promo {
+  display: grid;
+  gap: 6px;
+}
+
+.checkout-promo__row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.checkout-promo__field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.checkout-promo__field:focus-within {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 1px var(--navy);
+}
+
+.checkout-promo__field--error,
+.checkout-promo__field--error:focus-within {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+
+.checkout-promo__input {
+  flex: 1;
+  /* An input's default width (about 20 characters) would push the row past a 320px screen. */
+  width: 0;
+  min-width: 0;
+  padding: 10px 0;
+  font: 700 15px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--navy);
+  text-transform: uppercase;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+/* Apply keeps its own width. While checking, a spinner sits where Apply was
+   and "Checking code" is for screen readers only, so the button never grows
+   and the field never shrinks. */
+.checkout-promo__apply {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 88px;
+}
+
+.checkout-promo__apply .ui-button__busy > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.checkout-promo__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--error);
+}
+
+.checkout-promo__error .ui-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.checkout-promo--applied,
+.checkout-promo--idle {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+}
+
+.checkout-promo--applied {
+  background: var(--success-bg);
+  border: 1px solid color-mix(in srgb, var(--success) 28%, transparent);
+}
+
+.checkout-promo--idle {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.checkout-promo__applied {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--navy);
+}
+
+.checkout-promo--applied .checkout-promo__applied {
+  color: var(--success);
+}
+
+.checkout-promo__code {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkout-promo__code strong {
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.checkout-promo__hint {
+  margin: 0;
+  padding-left: 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Booking messages (00064)                                                 */
+/* ------------------------------------------------------------------------ */
+
+.ui-topnav__messages {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--navy);
+  border-radius: 999px;
+}
+
+.ui-topnav__messages:hover,
+.ui-topnav__messages:focus-visible {
+  background: var(--navy-light);
+}
+
+.ui-topnav__badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--surface);
+  text-align: center;
+  background: var(--coral-ink);
+  border-radius: 999px;
+}
+
+.inbox {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  color: var(--muted);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.inbox-item:hover,
+.inbox-item:focus-visible {
+  border-color: var(--border-strong);
+}
+
+.inbox-item__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-weight: 700;
+  color: var(--navy);
+  background: var(--sand);
+  border-radius: 999px;
+}
+
+.inbox-item__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.inbox-item__top {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.inbox-item__name {
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.inbox-item__time,
+.inbox-item__listing {
+  font-size: 13px;
+}
+
+.inbox-item__preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-item--unread .inbox-item__preview {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.inbox-item__badge {
+  flex: none;
+  align-self: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--surface);
+  text-align: center;
+  background: var(--coral-ink);
+  border-radius: 999px;
+}
+
+.thread-page__back {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.thread-page__head {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.thread-page__title {
+  margin: 0;
+  font-size: 26px;
+  color: var(--navy);
+}
+
+.thread-page__sub {
+  margin: 4px 0 8px;
+}
+
+.thread-page__booking-link {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.thread__empty,
+.thread-page__closed {
+  padding: 16px;
+  margin: 0 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.thread-page__hint {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+
+.thread__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-msg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  min-width: 0;
+  gap: 2px;
+}
+
+.thread-msg--mine {
+  justify-items: end;
+}
+
+.thread-msg__name {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.thread-msg__role {
+  padding: 1px 8px;
+  font-size: 11px;
+  color: var(--coral-ink);
+  background: var(--coral-soft);
+  border-radius: 999px;
+}
+
+.thread-msg__bubble {
+  min-width: 0;
+  max-width: min(80%, 520px);
+  padding: 10px 14px;
+  color: var(--navy);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px 16px 16px 4px;
+}
+
+.thread-msg--mine .thread-msg__bubble {
+  color: var(--surface);
+  background: var(--navy);
+  border-color: var(--navy);
+  border-radius: 16px 16px 4px 16px;
+}
+
+.thread-msg__body {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.thread-msg__meta,
+.thread-msg__reported {
+  margin: 0;
+  font-size: 12px;
+}
+
+.thread-msg__report {
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.thread-report {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 520px);
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.thread-report__label,
+.session-message__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.thread-report__input,
+.thread-composer__input {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--navy);
+  resize: vertical;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.thread-report__actions,
+.thread-composer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.thread-composer {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+.thread-composer__actions {
+  justify-content: flex-end;
+}
+
+.thread-composer__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.thread-composer__note,
+.thread-composer__count,
+.session-message__hint {
+  margin: 0;
+  font-size: 13px;
+}
+
+.thread-composer__count--over {
+  color: var(--error);
+}
+
+.host-guest__message,
+.booking-host__message {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.booking-host__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+
+.session-message {
+  margin-top: 12px;
+}
+
+.session-message--open {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.session-message__done {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--success);
+}
+
+.thread-msg__photo-link {
+  display: block;
+}
+
+.thread-msg__photo {
+  display: block;
+  width: min(240px, 100%);
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.thread-msg__photo--loading {
+  height: 160px;
+  background: var(--sand);
+}
+
+.thread-msg__photo + .thread-msg__body,
+.thread-msg__photo-link + .thread-msg__body {
+  margin-top: 8px;
+}
+
+.thread-composer__photo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.thread-composer__photo img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.thread-composer__attach {
+  margin-right: auto;
+}
+
+.thread-composer__note--block {
+  color: var(--coral-ink);
+}
+
+.ask-host {
+  display: grid;
+  gap: 12px;
+}
+
+.detail-host__ask {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: underline;
 }
