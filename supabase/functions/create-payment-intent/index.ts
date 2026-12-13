@@ -17,10 +17,12 @@ import {
   normalisePromoCode,
   PROMO_UNAVAILABLE_MESSAGES,
   promoUnavailableReason,
+  promoUseCounts,
   withPromo,
   type PromoRow,
   type PromoUnavailable,
 } from '../_shared/promo.ts'
+import { releaseOwnUnpaidPromoCheckouts } from '../_shared/promoCheckout.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
   apiVersion: '2023-10-16',
@@ -181,13 +183,14 @@ Deno.serve(async (req) => {
       let usesSoFar = 0
       let usesByThisUser = 0
       if (found) {
+        // A checkout this guest left (closed the tab) still holds a use.
+        await releaseOwnUnpaidPromoCheckouts({ admin, stripe, promoId: found.id, userId: user.id })
         const { data: uses } = await admin
           .from('promo_redemptions')
-          .select('user_id')
+          .select('user_id, status, created_at')
           .eq('promo_code_id', found.id)
           .neq('status', 'cancelled')
-        usesSoFar = uses?.length ?? 0
-        usesByThisUser = (uses ?? []).filter((row) => row.user_id === user.id).length
+        ;({ usesSoFar, usesByThisUser } = promoUseCounts(uses, user.id, Date.now()))
       }
       const reason = promoUnavailableReason({ promo: found, now: Date.now(), usesSoFar, usesByThisUser })
       if (reason) {

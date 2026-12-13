@@ -120,7 +120,46 @@ export const PROMO_UNAVAILABLE_MESSAGES: Record<PromoUnavailable, string> = {
   already_used: "You've already used this code.",
 }
 
-/** Why a code can't be used now, or null if it can. Usage counts exclude cancelled bookings. */
+/**
+ * How long someone else's unpaid checkout holds a use of a code. A guest who
+ * closes the tab never cancels their pending booking, so after this the use
+ * is free for others. Must match claim_promo_redemption (00068).
+ */
+export const PROMO_CHECKOUT_HOLD_MINUTES = 60
+
+/**
+ * A guest's own unpaid checkout this new (and with no PaymentIntent yet) may
+ * still be another create-payment-intent call running, so it is left alone.
+ */
+export const PROMO_CHECKOUT_IN_FLIGHT_MINUTES = 2
+
+export type PromoUse = { user_id: string; status: string; created_at: string }
+
+/**
+ * The uses that count against a code for this guest now. Paid uses always
+ * count; cancelled ones never do. An unpaid checkout counts if it is this
+ * guest's own (create-payment-intent releases those first, see
+ * promoCheckout.ts, so what is left is really in progress or being paid) or if
+ * it started within PROMO_CHECKOUT_HOLD_MINUTES.
+ */
+export function promoUseCounts(
+  uses: PromoUse[] | null | undefined,
+  userId: string,
+  now: number,
+): { usesSoFar: number; usesByThisUser: number } {
+  const holdFrom = now - PROMO_CHECKOUT_HOLD_MINUTES * 60_000
+  let usesSoFar = 0
+  let usesByThisUser = 0
+  for (const use of uses ?? []) {
+    if (use.status === 'cancelled') continue
+    const own = use.user_id === userId
+    if (own) usesByThisUser += 1
+    if (use.status !== 'pending' || own || Date.parse(use.created_at) > holdFrom) usesSoFar += 1
+  }
+  return { usesSoFar, usesByThisUser }
+}
+
+/** Why a code can't be used now, or null if it can. Count uses with promoUseCounts. */
 export function promoUnavailableReason(options: {
   promo: PromoRow | null | undefined
   now: number

@@ -8,7 +8,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { jsonResponse, textResponse } from '../_shared/http.ts'
-import { parseNewPromo } from '../_shared/promo.ts'
+import { parseNewPromo, PROMO_CHECKOUT_HOLD_MINUTES } from '../_shared/promo.ts'
 
 function adminClient() {
   return createClient(
@@ -51,16 +51,18 @@ async function listCodes() {
 
   const { data: redemptions, error: usesError } = await admin
     .from('promo_redemptions')
-    .select('promo_code_id, status, discount_cents')
+    .select('promo_code_id, status, discount_cents, created_at')
   if (usesError) return jsonResponse({ error: usesError.message }, 500)
 
+  // A checkout older than the hold was left (closed tab): not "in checkout".
+  const holdFrom = Date.now() - PROMO_CHECKOUT_HOLD_MINUTES * 60_000
   const stats = new Map<string, { paid: number; pending: number; discountGiven: number }>()
   for (const row of redemptions ?? []) {
     const entry = stats.get(row.promo_code_id) ?? { paid: 0, pending: 0, discountGiven: 0 }
     if (row.status === 'confirmed') {
       entry.paid += 1
       entry.discountGiven += row.discount_cents
-    } else if (row.status === 'pending') {
+    } else if (row.status === 'pending' && Date.parse(row.created_at) > holdFrom) {
       entry.pending += 1
     }
     stats.set(row.promo_code_id, entry)
