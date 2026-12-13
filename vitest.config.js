@@ -18,6 +18,8 @@ export default defineConfig({
       VITE_SUPABASE_URL: 'https://test.supabase.co',
       VITE_SUPABASE_ANON_KEY: 'test-anon-key',
       VITE_STRIPE_PUBLISHABLE_KEY: 'pk_test_placeholder',
+      // Messages are tested on; tests that need them off use vi.stubEnv.
+      VITE_MESSAGES_ENABLED: 'true',
     },
     coverage: {
       provider: 'v8',

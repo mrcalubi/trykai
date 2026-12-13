@@ -188,4 +188,10 @@ describe('TopNav messages', () => {
     renderTopNav()
     expect(screen.queryByRole('link', { name: /^Messages/ })).not.toBeInTheDocument()
   })
+
+  it('has no messages link while messages are switched off', () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    renderTopNav({ isLoggedIn: true, userId: 'u1', unreadMessages: 3 })
+    expect(screen.queryByRole('link', { name: /^Messages/ })).not.toBeInTheDocument()
+  })
 })

@@ -386,6 +386,15 @@ describe('ListingDetail content', () => {
     expect(supabase.auth.getSession).toHaveBeenCalled()
   })
 
+  it('has no Ask a question link while messages are switched off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    givenListing(makeListing({ users: { display_name: 'Mei', full_name: 'Mei Ling', avatar_url: null } }))
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: "View Mei's profile" })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ask Mei a question' })).not.toBeInTheDocument()
+  })
+
   it('expands the host bio in place and collapses with Less', async () => {
     givenListing(
       makeListing({

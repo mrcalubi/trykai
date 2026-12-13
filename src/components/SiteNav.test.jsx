@@ -303,4 +303,17 @@ describe('SiteNav unread messages', () => {
     expect(supabase.rpc).not.toHaveBeenCalledWith('my_unread_messages')
     hidden.mockRestore()
   })
+
+  it('never checks for unread messages while messages are switched off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    signedIn()
+    givenAccount()
+    renderNav()
+    await screen.findByRole('link', { name: 'Your profile' })
+    await act(async () => {
+      window.dispatchEvent(new Event('trykai:messages-read'))
+    })
+    expect(supabase.rpc).not.toHaveBeenCalledWith('my_unread_messages')
+    expect(screen.queryByRole('link', { name: /^Messages/ })).not.toBeInTheDocument()
+  })
 })

@@ -2,6 +2,7 @@ import SessionMessage from './SessionMessage'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { messagesEnabled } from '../lib/features'
 import Button from './ui/Button'
 import Icon from './ui/Icon'
 import { GuestAvatar, SpotBar } from './HostSessionParts'
@@ -50,6 +51,7 @@ export default function HostSessionPage({
   onKeep,
   onCancelSession,
 }) {
+  const messages = messagesEnabled()
   const [hasDirections, setHasDirections] = useState(null)
   const rootRef = useRef(null)
   const listingId = listing?.id ?? session?.listing_id
@@ -153,10 +155,12 @@ export default function HostSessionPage({
                     ) : null}
                   </div>
                 </div>
-                <Link to={`/messages/${encodeURIComponent(card.id)}`} className="host-guest__message">
-                  <Icon name="chat" size={16} />
-                  Message {card.name}
-                </Link>
+                {messages ? (
+                  <Link to={`/messages/${encodeURIComponent(card.id)}`} className="host-guest__message">
+                    <Icon name="chat" size={16} />
+                    Message {card.name}
+                  </Link>
+                ) : null}
                 {card.note ? (
                   <>
                     <div className="host-guest__note">
@@ -176,10 +180,12 @@ export default function HostSessionPage({
             ))}
           </ul>
         )}
-        <SessionMessage sessionId={session.id} bookingCount={cards.length} />
+        {messages ? <SessionMessage sessionId={session.id} bookingCount={cards.length} /> : null}
         {anyNote ? (
           <p className="host-session__hint host-session__hint--below">
-            Reply to a note with Message. Answers in your listing reach every guest.
+            {messages
+              ? 'Reply to a note with Message. Answers in your listing reach every guest.'
+              : 'Notes are one-way. Answers in your listing reach every guest.'}
           </p>
         ) : null}
       </section>
