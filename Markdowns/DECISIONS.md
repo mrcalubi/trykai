@@ -278,6 +278,11 @@ The discount is taken off `total_amount` and `platform_fee` together, so lesson,
 
 The browser shows the discount from `check-promo-code`; `create-payment-intent` checks the code again, works out the discount itself (`_shared/promo.ts`), and claims a use with `claim_promo_redemption`, which locks the code row so the last use can't be taken twice. A redemption follows its booking's status, so abandoned or cancelled checkouts free the use. The code and discount go on the booking (`promo_code_id`, `promo_discount_cents`) and in the PaymentIntent metadata.
 
+### A checkout left with a promo code gives the use back (14 December 2026)
+Closing the tab, refreshing or going back leaves the booking pending, and Stripe never cancels the PaymentIntent by itself, so the code stayed claimed: a once per account code told that guest "You've already used this code" though they never paid, and a limited code could run out with nothing paid. Cancel in checkout already gave the use back; leaving didn't.
+
+Now, when a guest applies or pays with a code, `check-promo-code` and `create-payment-intent` first cancel that guest's own unpaid checkouts holding it (`_shared/promoCheckout.ts`), the same way `abandon-checkout` does: PaymentIntent first, and kept if Stripe says it is paid or being paid. One under two minutes old with no PaymentIntent yet is left, since that is a second Pay click still running. Someone else's unpaid checkout holds a use for 60 minutes from when it started (`PROMO_CHECKOUT_HOLD_MINUTES`, `00068_promo_checkout_hold.sql`), then the use is free. If a checkout older than that is paid after all it still confirms, so a limited code can very rarely go one or two over its total. "In checkout" on `/admin/promo-codes` counts only that last hour.
+
 ## Cancellation, refunds, disputes
 
 Published at /cancellation-policy, /refund-policy, /dispute-policy. Finalised 29 July 2026, superseding an earlier two tier structure.

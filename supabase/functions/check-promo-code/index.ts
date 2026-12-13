@@ -1,19 +1,28 @@
 // Checks a promo code for the signed-in guest at checkout, so the browser can
 // show the discount before they pay (DECISIONS.md, 10 December 2026). It only
 // returns the code's public terms; create-payment-intent checks again and
-// works out the real discount.
+// works out the real discount. A checkout this guest left with the code
+// (closed the tab) is cancelled first, so it doesn't count as their use.
 //
 //   { code }  ->  { promo: PromoTerms }  or  { error, code: 'promo_unavailable' }
 
+import Stripe from 'https://esm.sh/stripe@13.3.0?target=deno'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { jsonResponse, textResponse } from '../_shared/http.ts'
 import {
   normalisePromoCode,
   PROMO_UNAVAILABLE_MESSAGES,
   promoUnavailableReason,
+  promoUseCounts,
   publicPromoTerms,
   type PromoRow,
 } from '../_shared/promo.ts'
+import { releaseOwnUnpaidPromoCheckouts } from '../_shared/promoCheckout.ts'
+
+const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
+  apiVersion: '2023-10-16',
+  httpClient: Stripe.createFetchHttpClient(),
+})
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return textResponse('ok')
@@ -43,13 +52,14 @@ Deno.serve(async (req) => {
     let usesSoFar = 0
     let usesByThisUser = 0
     if (promo) {
+      // A checkout this guest left (closed the tab) still holds a use.
+      await releaseOwnUnpaidPromoCheckouts({ admin, stripe, promoId: promo.id, userId: user.id })
       const { data: uses } = await admin
         .from('promo_redemptions')
-        .select('user_id')
+        .select('user_id, status, created_at')
         .eq('promo_code_id', promo.id)
         .neq('status', 'cancelled')
-      usesSoFar = uses?.length ?? 0
-      usesByThisUser = (uses ?? []).filter((row) => row.user_id === user.id).length
+      ;({ usesSoFar, usesByThisUser } = promoUseCounts(uses, user.id, Date.now()))
     }
 
     const reason = promoUnavailableReason({ promo, now: Date.now(), usesSoFar, usesByThisUser })

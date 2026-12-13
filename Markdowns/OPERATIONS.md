@@ -480,11 +480,11 @@ order by m.reported_at desc;
 
 **What it costs us:** a code only comes out of TryKai's booking fee, and the server stops it where the fee left over would no longer cover Stripe (card 3.4% + S$0.50, PayNow 1.3%). Hosts are paid the same. So the real saving is small: at most about S$1.77 on a S$20 class by card. Advertise the real number ("S$1.50 off your first class"), never "20% off" when the cap would cut it.
 
-**Pause:** the Pause button on the code. A paused, expired or used-up code is refused at checkout with a plain reason. Abandoned or cancelled checkouts give the use back.
+**Pause:** the Pause button on the code. A paused, expired or used-up code is refused at checkout with a plain reason. Cancelled checkouts give the use back. A checkout someone left (closed the tab) holds the use for an hour, then frees it; a guest who comes back to their own left checkout can use the code straight away.
 
-**Uses and cost so far:** shown on each code (paid bookings, in checkout, S$ given away). In SQL: `select * from promo_redemptions where status = 'confirmed'`.
+**Uses and cost so far:** shown on each code (paid bookings, in checkout in the last hour, S$ given away). In SQL: `select * from promo_redemptions where status = 'confirmed'`.
 
-**Setup:** none by hand. Merging applies `00063_promo_codes.sql` and deploys `check-promo-code` and `admin-promo-codes`, on staging and then on production.
+**Setup:** none by hand. Merging applies `00063_promo_codes.sql` and `00068_promo_checkout_hold.sql` and deploys `check-promo-code` and `admin-promo-codes`, on staging and then on production.
 
 ## Production SQL
 

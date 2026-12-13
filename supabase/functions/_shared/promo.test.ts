@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { calculateBookingCharge } from './booking.ts'
 import {
   normalisePromoCode,
+  PROMO_CHECKOUT_HOLD_MINUTES,
   parseNewPromo,
   promoDiscountCents,
   promoUnavailableReason,
+  promoUseCounts,
   publicPromoTerms,
   stripeFeeEstimateCents,
   withPromo,
@@ -161,5 +163,35 @@ describe('promo edge cases', () => {
     const plain = parseNewPromo({ code: 'XMAS', kind: 'fixed', amount_off_cents: 150, note: 7 })
     expect(plain.ok && plain.row.note).toBeNull()
     expect(plain.ok && plain.row.once_per_account).toBe(true)
+  })
+})
+
+describe('promo use counts', () => {
+  const now = Date.parse('2026-12-20T12:00:00Z')
+  const minutesAgo = (m: number) => new Date(now - m * 60_000).toISOString()
+  const use = (user_id: string, status: string, ago: number) => ({ user_id, status, created_at: minutesAgo(ago) })
+
+  it('counts paid uses, recent checkouts and the guest\'s own checkouts, never cancelled ones', () => {
+    const uses = [
+      use('a', 'confirmed', 600),
+      use('b', 'pending', 10),
+      use('c', 'pending', 61),
+      use('d', 'cancelled', 5),
+      use('me', 'pending', 600),
+    ]
+    expect(promoUseCounts(uses, 'me', now)).toEqual({ usesSoFar: 3, usesByThisUser: 1 })
+    expect(promoUseCounts(uses, 'c', now)).toEqual({ usesSoFar: 3, usesByThisUser: 1 })
+  })
+
+  it('frees a use held by someone else\'s checkout left over an hour ago', () => {
+    const row = { ...fixed(100), id: 'p1', active: true, starts_at: null, ends_at: null, max_uses: 1, once_per_account: true }
+    const left = promoUseCounts([use('b', 'pending', PROMO_CHECKOUT_HOLD_MINUTES + 1)], 'me', now)
+    expect(promoUnavailableReason({ promo: row, now, ...left })).toBeNull()
+    const live = promoUseCounts([use('b', 'pending', PROMO_CHECKOUT_HOLD_MINUTES - 1)], 'me', now)
+    expect(promoUnavailableReason({ promo: row, now, ...live })).toBe('used_up')
+  })
+
+  it('handles no uses', () => {
+    expect(promoUseCounts(null, 'me', now)).toEqual({ usesSoFar: 0, usesByThisUser: 0 })
   })
 })
