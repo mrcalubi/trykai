@@ -755,7 +755,7 @@ test('sends a host note when the listing has no add-ons', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Add a little extra' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Make it extra/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Add a note for Mei' }).click()
-  await page.getByLabel(/Note for Mei \(optional\)/).fill('Running a little late')
+  await page.getByLabel('Note for Mei').fill('Running a little late')
   await page.getByRole('radio', { name: /^Card/ }).click()
   await page.getByRole('button', { name: /^Pay \$[\d.,]+ by card$/ }).click()
   await expect.poll(() => intentBody?.addon_note).toBe('Running a little late')
