@@ -1296,6 +1296,17 @@ describe('ListingDetail booking', () => {
     expect(screen.queryByRole('heading', { name: /Confirm and pay/i })).not.toBeInTheDocument()
   })
 
+  it('keeps the Pay button price in one piece, comma and all', async () => {
+    givenListing(makeListing({ price_per_person: 12000000 }))
+    givenSignedIn()
+    const { user } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Book' }))
+    await user.click(cardRail())
+    const label = continueToPayment().querySelector('.checkout-pay__label')
+    expect(label).toHaveTextContent(/^Pay \$134,400 by card$/)
+  })
+
   describe('promo codes', () => {
     const XMAS = {
       code: 'XMAS',
@@ -1332,8 +1343,14 @@ describe('ListingDetail booking', () => {
       await user.click(cardRail())
       await applyCode(user, 'xmas')
 
-      expect(await screen.findByText(/applied/)).toHaveTextContent('XMAS applied, −$2')
+      await screen.findByRole('button', { name: 'Remove' })
+      expect(document.querySelector('.checkout-promo--applied')).toHaveTextContent('XMAS · $2 off')
+      // The full $2 applies, so no line explaining a smaller saving.
+      expect(screen.queryByText(/Codes come off the booking fee/)).not.toBeInTheDocument()
+      expect(document.querySelector('.checkout-total__was')).toHaveTextContent('Was $51')
+      expect(document.querySelector('.checkout-total__amount')).toHaveTextContent('$49')
       expect(continueToPayment()).toHaveTextContent('Pay $49 by card')
+      expect(screen.queryByRole('button', { name: 'Add a promo code' })).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Show price breakdown' }))
       expect(screen.getByText('Promo XMAS')).toBeInTheDocument()
 
@@ -1350,7 +1367,7 @@ describe('ListingDetail booking', () => {
       givenSignedIn()
       givenPromoResponses({
         check: {
-          data: { error: 'That code has expired.', code: 'promo_unavailable' },
+          data: { error: "That code doesn't exist. Check the spelling?", code: 'promo_unavailable' },
           error: { message: 'Edge Function returned a non-2xx status code' },
         },
         pay: { data: null, error: null },
@@ -1364,7 +1381,7 @@ describe('ListingDetail booking', () => {
       await user.clear(screen.getByLabelText('Promo code'))
       await user.type(screen.getByLabelText('Promo code'), 'OLD1')
       await user.click(screen.getByRole('button', { name: 'Apply' }))
-      expect(await screen.findByText('That code has expired.')).toBeInTheDocument()
+      expect(await screen.findByText("That code doesn't exist. Check the spelling?")).toBeInTheDocument()
     })
 
     it('drops the code if the server refuses it at pay', async () => {
@@ -1381,7 +1398,7 @@ describe('ListingDetail booking', () => {
       await user.click(await screen.findByRole('button', { name: 'Book' }))
       await user.click(cardRail())
       await applyCode(user, 'XMAS')
-      await screen.findByText(/applied/)
+      await screen.findByRole('button', { name: 'Remove' })
       await user.click(continueToPayment())
 
       expect(await screen.findByText('That code has been fully claimed.')).toBeInTheDocument()
@@ -1401,7 +1418,71 @@ describe('ListingDetail booking', () => {
       expect(await screen.findByText(/Works on bookings from/)).toHaveTextContent('$100')
 
       await user.click(screen.getByRole('button', { name: 'Remove' }))
-      expect(screen.queryByText(/applied/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Works on bookings from/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Add a promo code' })).toBeInTheDocument()
+    })
+
+    it('says what a code really takes off when the booking fee caps it', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: { ...XMAS, code: 'WELCOME10', amount_off_cents: 1000 } }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(cardRail())
+      await applyCode(user, 'WELCOME10')
+
+      await screen.findByRole('button', { name: 'Remove' })
+      expect(document.querySelector('.checkout-promo--applied')).toHaveTextContent('WELCOME10 · $3.89 off')
+      expect(
+        screen.getByText(/Codes come off the booking fee/),
+      ).toHaveTextContent('Codes come off the booking fee, so $3.89 of the $10 applies here.')
+      expect(continueToPayment()).toHaveTextContent('Pay $47.11 by card')
+    })
+
+    it('keeps the PayNow saving the same with a code, and takes the code off after it', async () => {
+      givenSignedIn()
+      givenPromoResponses({
+        check: { data: { promo: XMAS }, error: null },
+        pay: { data: null, error: null },
+      })
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(paynowRail())
+      expect(paynowRail()).toHaveTextContent('Save $1.53')
+      await applyCode(user, 'XMAS')
+      await screen.findByRole('button', { name: 'Remove' })
+
+      expect(paynowRail()).toHaveTextContent('Save $1.53')
+      expect(continueToPayment()).toHaveTextContent('Pay $47.47 with PayNow')
+      await user.click(screen.getByRole('button', { name: 'Show price breakdown' }))
+      const rows = [...document.querySelectorAll('#price-breakdown .price-breakdown__row')].map((row) => row.textContent)
+      expect(rows).toEqual(['$51 × 1 guest$51', 'PayNow saving (3%)−$1.53', 'Promo XMAS−$2'])
+    })
+
+    it('keeps Apply grey until there is a code, and Cancel closes the field', async () => {
+      givenSignedIn()
+      const { user } = renderPage()
+
+      await user.click(await screen.findByRole('button', { name: 'Book' }))
+      await user.click(screen.getByRole('button', { name: 'Add a promo code' }))
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+      await user.type(screen.getByLabelText('Promo code'), 'xm')
+      expect(screen.getByLabelText('Promo code')).toHaveValue('XM')
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled()
+
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Codes are 3 to 20 letters or numbers.')
+      expect(screen.getByLabelText('Promo code')).toHaveAttribute('aria-invalid', 'true')
+
+      await user.click(screen.getByRole('button', { name: 'Cancel promo code' }))
+      expect(screen.queryByLabelText('Promo code')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Add a promo code' }))
+      expect(screen.getByLabelText('Promo code')).toHaveValue('')
     })
 
     it('says plainly when a code has no room to take anything off', async () => {
@@ -1554,8 +1635,9 @@ describe('ListingDetail booking', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle).toHaveTextContent('Hide price breakdown')
     const breakdown = document.getElementById('price-breakdown')
-    expect(within(breakdown).getByText('1 guest, all in')).toBeInTheDocument()
-    expect(within(breakdown).getByText('PayNow saving')).toBeInTheDocument()
+    expect(breakdown).toHaveTextContent('$51 × 1 guest')
+    expect(within(breakdown).getByText('PayNow saving (3%)')).toBeInTheDocument()
+    expect(within(breakdown).getByText('Booking fee included. Nothing extra at the door.')).toBeInTheDocument()
     await user.click(toggle)
     expect(document.getElementById('price-breakdown')).not.toBeInTheDocument()
   })
@@ -2192,7 +2274,14 @@ describe('ListingDetail add-ons', () => {
     await user.click(await screen.findByRole('button', { name: 'Book' }))
     expect(screen.queryByLabelText(/Note for Mei/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
-    expect(screen.getByLabelText(/Note for Mei \(optional\)/)).toHaveFocus()
+    expect(screen.getByLabelText(/Note for Mei/)).toHaveFocus()
+    expect(screen.getByText('Mei sees this with your booking.')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Note for Mei/), 'Left-handed')
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.queryByLabelText(/Note for Mei/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
+    expect(screen.getByLabelText(/Note for Mei/)).toHaveValue('')
   })
 
   it('sends picked add-ons and the note with the combined total', async () => {
@@ -2207,7 +2296,7 @@ describe('ListingDetail add-ons', () => {
     await user.click(screen.getByRole('button', { name: 'Add Premium blooms' }))
     await user.click(screen.getByRole('button', { name: /^Add to booking/ }))
     await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
-    await user.type(screen.getByLabelText(/Note for Mei \(optional\)/), 'For Alex')
+    await user.type(screen.getByLabelText(/Note for Mei/), 'For Alex')
     await user.click(cardRail())
     await user.click(continueToPayment())
 
@@ -2235,8 +2324,8 @@ describe('ListingDetail add-ons', () => {
     expect(screen.queryByRole('heading', { name: 'Add a little extra' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Make it extra/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add a note for Mei' }))
-    expect(screen.getByText(/Anything you.d like .+ to know\./)).toBeInTheDocument()
-    await user.type(screen.getByLabelText(/Note for Mei \(optional\)/), 'Running late')
+    expect(screen.getByText('Mei sees this with your booking.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Note for Mei/), 'Running late')
     await user.click(cardRail())
     await user.click(continueToPayment())
 

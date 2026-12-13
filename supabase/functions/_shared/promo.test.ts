@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { calculateBookingCharge } from './booking.ts'
 import {
   normalisePromoCode,
+  PROMO_UNAVAILABLE_MESSAGES,
+  promoClaimUnavailable,
   PROMO_CHECKOUT_HOLD_MINUTES,
   parseNewPromo,
   promoDiscountCents,
@@ -65,8 +67,8 @@ describe('promo availability', () => {
   it('says why a code cannot be used', () => {
     expect(promoUnavailableReason({ promo: row, now, usesSoFar: 0, usesByThisUser: 0 })).toBeNull()
     expect(promoUnavailableReason({ promo: null, now, usesSoFar: 0, usesByThisUser: 0 })).toBe('not_found')
-    expect(promoUnavailableReason({ promo: { ...row, active: false }, now, usesSoFar: 0, usesByThisUser: 0 })).toBe('paused')
-    expect(promoUnavailableReason({ promo: row, now: Date.parse('2026-12-27T00:00:00Z'), usesSoFar: 0, usesByThisUser: 0 })).toBe('ended')
+    expect(promoUnavailableReason({ promo: { ...row, active: false }, now, usesSoFar: 0, usesByThisUser: 0 })).toBe('not_found')
+    expect(promoUnavailableReason({ promo: row, now: Date.parse('2026-12-27T00:00:00Z'), usesSoFar: 0, usesByThisUser: 0 })).toBe('not_found')
     expect(promoUnavailableReason({ promo: row, now, usesSoFar: 2, usesByThisUser: 0 })).toBe('used_up')
     expect(promoUnavailableReason({ promo: row, now, usesSoFar: 1, usesByThisUser: 1 })).toBe('already_used')
   })
@@ -110,7 +112,7 @@ describe('promo edge cases', () => {
       max_uses: null,
       once_per_account: false,
     }
-    expect(promoUnavailableReason({ promo: row, now: Date.parse('2026-12-20T00:00:00Z'), usesSoFar: 0, usesByThisUser: 0 })).toBe('not_started')
+    expect(promoUnavailableReason({ promo: row, now: Date.parse('2026-12-20T00:00:00Z'), usesSoFar: 0, usesByThisUser: 0 })).toBe('not_found')
     expect(promoUnavailableReason({ promo: row, now: Date.parse('2026-12-25T00:00:00Z'), usesSoFar: 50, usesByThisUser: 3 })).toBeNull()
     expect(publicPromoTerms(row)).toEqual(fixed(100))
   })
@@ -193,5 +195,20 @@ describe('promo use counts', () => {
 
   it('handles no uses', () => {
     expect(promoUseCounts(null, 'me', now)).toEqual({ usesSoFar: 0, usesByThisUser: 0 })
+  })
+})
+
+describe('what a guest is told about an unavailable code', () => {
+  it('never says a code is paused, not live yet or expired', () => {
+    expect(Object.keys(PROMO_UNAVAILABLE_MESSAGES).sort()).toEqual(['already_used', 'not_found', 'used_up'])
+    expect(Object.values(PROMO_UNAVAILABLE_MESSAGES).join(' ')).not.toMatch(/expired|live yet|active/)
+  })
+
+  it('reads the database claim reasons the same way', () => {
+    for (const result of ['paused', 'not_started', 'ended', 'not_found', 'something new']) {
+      expect(promoClaimUnavailable(result)).toBe('not_found')
+    }
+    expect(promoClaimUnavailable('used_up')).toBe('used_up')
+    expect(promoClaimUnavailable('already_used')).toBe('already_used')
   })
 })
