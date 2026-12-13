@@ -1239,6 +1239,7 @@ export default function ListingDetail() {
           </span>
           <Button
             type="submit"
+            className="checkout-promo__apply"
             disabled={!promoInput.trim()}
             loading={promoChecking}
             loadingLabel="Checking code"
