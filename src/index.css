@@ -5543,12 +5543,97 @@ body.lightbox-open {
 
 .checkout-summary {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+}
+
+.checkout-summary__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+}
+
+/* The note for the host sits inside the booking box, next to who it's for. */
+.checkout-summary__note-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  font: 600 14px var(--sans);
+  color: var(--navy);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  cursor: pointer;
+}
+
+.checkout-summary__note-label {
+  flex: 1;
+}
+
+.checkout-summary__note-link:hover .checkout-summary__note-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.checkout-summary__optional {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.checkout-summary__note {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.checkout-summary__note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkout-summary__note-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 14px var(--sans);
+  color: var(--navy);
+}
+
+.checkout-summary__note-input {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.checkout-summary__note-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Small underlined text action: Remove. */
+.checkout-link {
+  padding: 2px 0;
+  font: 600 13px var(--sans);
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .checkout-summary__photo {
@@ -5837,6 +5922,28 @@ body.lightbox-open {
   font-variant-numeric: tabular-nums;
 }
 
+.checkout-total__amounts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.checkout-total__was {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Show price breakdown on the left; Add a promo code (or Cancel) on the right. */
+.checkout-total__links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .checkout-total__toggle {
   justify-self: start;
   padding: 2px 0;
@@ -5878,6 +5985,12 @@ body.lightbox-open {
 .price-breakdown__row--saving {
   font-weight: 700;
   color: var(--success);
+}
+
+.price-breakdown__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .price-breakdown__row--total {
@@ -15597,19 +15710,84 @@ body.add-dates-open {
   margin-top: 8px;
 }
 
+/* Promo code: opens right under the total it changes. */
 .checkout-promo {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .checkout-promo__row {
   display: flex;
+  align-items: stretch;
   gap: 8px;
-  align-items: flex-end;
 }
 
-.checkout-promo__row > :first-child {
+.checkout-promo__field {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.checkout-promo__field:focus-within {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 1px var(--navy);
+}
+
+.checkout-promo__field--error,
+.checkout-promo__field--error:focus-within {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+
+.checkout-promo__input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  font: 700 15px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--navy);
+  text-transform: uppercase;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.checkout-promo__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--error);
+}
+
+.checkout-promo__error .ui-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.checkout-promo--applied,
+.checkout-promo--idle {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+}
+
+.checkout-promo--applied {
+  background: var(--success-bg);
+  border: 1px solid color-mix(in srgb, var(--success) 28%, transparent);
+}
+
+.checkout-promo--idle {
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .checkout-promo__applied {
@@ -15618,11 +15796,29 @@ body.add-dates-open {
   align-items: center;
   gap: 8px;
   margin: 0;
+  font-size: 14px;
+  color: var(--navy);
+}
+
+.checkout-promo--applied .checkout-promo__applied {
+  color: var(--success);
+}
+
+.checkout-promo__code {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkout-promo__code strong {
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
 }
 
 .checkout-promo__hint {
   margin: 0;
-  font-size: 0.875rem;
+  padding-left: 24px;
+  font-size: 13px;
   color: var(--muted);
 }
 

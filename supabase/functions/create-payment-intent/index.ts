@@ -16,11 +16,11 @@ import { bookingAttribution, isMissingAttributionColumn } from '../_shared/attri
 import {
   normalisePromoCode,
   PROMO_UNAVAILABLE_MESSAGES,
+  promoClaimUnavailable,
   promoUnavailableReason,
   promoUseCounts,
   withPromo,
   type PromoRow,
-  type PromoUnavailable,
 } from '../_shared/promo.ts'
 import { releaseOwnUnpaidPromoCheckouts } from '../_shared/promoCheckout.ts'
 
@@ -292,10 +292,11 @@ Deno.serve(async (req) => {
       })
       if (claimError || claimResult) {
         await cancelBooking(admin, booking.id)
-        const reason = (claimResult as PromoUnavailable | null) ?? null
         return jsonResponse(
           {
-            error: reason ? PROMO_UNAVAILABLE_MESSAGES[reason] : 'Could not apply that code. Try again.',
+            error: claimResult
+              ? PROMO_UNAVAILABLE_MESSAGES[promoClaimUnavailable(claimResult)]
+              : 'Could not apply that code. Try again.',
             code: 'promo_unavailable',
           },
           400,

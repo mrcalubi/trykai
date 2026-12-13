@@ -33,6 +33,7 @@ import {
   MAX_GUESTS_PER_BOOKING,
   nextGroupTierHint,
   PAYNOW_TOO_FAR_AHEAD_MESSAGE,
+  paynowDiscountRate,
 } from '../lib/pricing'
 import { loadPublicListingAddons } from '../lib/listingAddons'
 import { isMissingSessionTypes, loadPublicSessionTypes, sessionsOfType } from '../lib/sessionTypes'
@@ -46,7 +47,6 @@ import {
   pickedAddonLines,
 } from '../lib/bookingAddons'
 import CheckoutAddons from '../components/CheckoutAddons'
-import { CheckoutHostNote } from '../components/BookingCutoffFields'
 import { bookingClosedMessage, isBookingClosed } from '../lib/bookingCutoff'
 import { shouldBringCheckoutIntoView } from '../lib/checkoutScroll'
 import { formatDuration } from '../lib/duration'
@@ -63,8 +63,7 @@ import { EVENTS, currentAttribution, track } from '../lib/analytics'
 import { BackRowActions } from '../components/BackButton'
 import ViewableAvatar from '../components/ViewableAvatar'
 import Button from '../components/ui/Button'
-import Input from '../components/ui/Input'
-import { normalisePromoCode, withPromo } from '../lib/promo'
+import { normalisePromoCode, promoRequestedCents, withPromo } from '../lib/promo'
 import Icon from '../components/ui/Icon'
 import { formatCents } from '../lib/cancellationPolicy'
 import VerifiedBadge from '../components/VerifiedBadge'
@@ -743,6 +742,7 @@ export default function ListingDetail() {
 
   function removePromo() {
     setPromo(null)
+    setPromoOpen(false)
     setPromoError('')
   }
 
@@ -1095,73 +1095,163 @@ export default function ListingDetail() {
   })
   const duration = formatDuration(listing.duration_mins)
   const maxGuests = Number(listing.max_guests)
-  const checkoutCardTotal = cardCharge.totalAmount
-  const checkoutPaynowTotal = paynowCharge.totalAmount
-  const paynowSaving = checkoutCardTotal - checkoutPaynowTotal
+  // The code comes off last (after the PayNow saving), so the PayNow saving and
+  // its badge are the same with or without a code, and the receipt reads card
+  // price, PayNow saving, promo.
+  const cardTotalBeforePromo = cardCharge.totalAmount + cardCharge.promoDiscount
+  const paynowTotalBeforePromo = paynowCharge.totalAmount + paynowCharge.promoDiscount
+  const paynowSaving = cardTotalBeforePromo - paynowTotalBeforePromo
   const showPaynowSaving = displayRail === 'paynow' && paynowSaving > 0
+  const paynowRatePercent = Math.round(paynowDiscountRate(cardTotalBeforePromo) * 100)
   const promoDiscount = displayRail === 'paynow' ? paynowCharge.promoDiscount : cardCharge.promoDiscount
-  // PayNow saving is shown before the promo, so the two rows add up.
-  const paynowSavingBeforePromo = paynowSaving + cardCharge.promoDiscount - paynowCharge.promoDiscount
+  const checkoutPriceBeforePromo = displayRail === 'paynow' ? paynowTotalBeforePromo : cardTotalBeforePromo
+  // What the code asks for on this booking, before the booking-fee cap.
+  const promoRequested = promo ? promoRequestedCents(promo, checkoutPriceBeforePromo) : 0
+  // "$224 × 1 guest" when the card price splits evenly per guest.
+  const cardLessonPerGuest =
+    cardCharge.cardLessonTotal % guestsCount === 0 ? cardCharge.cardLessonTotal / guestsCount : null
 
-  function renderPromo() {
-    if (promo) {
+  function closePromoField() {
+    setPromoOpen(false)
+    setPromoInput('')
+    setPromoError('')
+  }
+
+  // The note opens inside the booking box, next to who it's for.
+  function renderHostNote() {
+    if (!noteOpen && !addonNote) {
       return (
-        <div className="checkout-promo">
-          <p className="checkout-promo__applied">
-            <span>
-              <strong>{promo.code}</strong>
-              {promoDiscount > 0 ? (
-                <>
-                  {' '}
-                  applied, −<FormattedPrice cents={promoDiscount} />
-                </>
-              ) : (
-                ' applied'
-              )}
-            </span>
-            <button type="button" className="checkout-note-link" onClick={removePromo}>
-              Remove
-            </button>
-          </p>
-          {promoDiscount > 0 ? null : (
-            <p className="checkout-promo__hint">
-              {promo.min_spend_cents && checkoutPrice < promo.min_spend_cents ? (
-                <>
-                  Works on bookings from <FormattedPrice cents={promo.min_spend_cents} />.
-                </>
-              ) : (
-                "This code doesn't take anything off this booking."
-              )}
-            </p>
-          )}
-        </div>
-      )
-    }
-    if (!promoOpen) {
-      return (
-        <button type="button" className="checkout-note-link" onClick={() => setPromoOpen(true)}>
-          <Icon name="plus" size={16} />
-          Add a promo code
+        <button type="button" className="checkout-summary__note-link" onClick={() => setNoteOpen(true)}>
+          <Icon name="chat" size={18} />
+          <span className="checkout-summary__note-label">Add a note for {hostName}</span>
+          <span className="checkout-summary__optional" aria-hidden="true">
+            Optional
+          </span>
         </button>
       )
     }
     return (
-      <form className="checkout-promo" onSubmit={applyPromo}>
+      <div className="checkout-summary__note">
+        <div className="checkout-summary__note-head">
+          <label htmlFor="checkout-host-note" className="checkout-summary__note-title">
+            <Icon name="chat" size={18} />
+            Note for {hostName}
+          </label>
+          <button
+            type="button"
+            className="checkout-link"
+            onClick={() => {
+              setAddonNote('')
+              setNoteOpen(false)
+            }}
+          >
+            Remove
+          </button>
+        </div>
+        <textarea
+          id="checkout-host-note"
+          className="input checkout-summary__note-input"
+          rows={2}
+          maxLength={120}
+          autoFocus={noteOpen && !addonNote}
+          value={addonNote}
+          onChange={(event) => setAddonNote(event.target.value.slice(0, 120))}
+        />
+        <p className="checkout-summary__note-hint">{hostName} sees this with your booking.</p>
+      </div>
+    )
+  }
+
+  // Right under the total it changes. Applied: what the code really takes off,
+  // and why when that is less than it asks for (it only comes off our fee).
+  function renderPromoApplied() {
+    if (!promo) return null
+    if (promoDiscount <= 0) {
+      return (
+        <div className="checkout-promo checkout-promo--idle">
+          <p className="checkout-promo__applied">
+            <span className="checkout-promo__code">
+              <Icon name="tag" size={16} />
+              <strong>{promo.code}</strong>
+            </span>
+            <button type="button" className="checkout-link" onClick={removePromo}>
+              Remove
+            </button>
+          </p>
+          <p className="checkout-promo__hint">
+            {promo.min_spend_cents && checkoutPriceBeforePromo < promo.min_spend_cents ? (
+              <>
+                Works on bookings from <FormattedPrice cents={promo.min_spend_cents} />.
+              </>
+            ) : (
+              "This code doesn't take anything off this booking."
+            )}
+          </p>
+        </div>
+      )
+    }
+    return (
+      <div className="checkout-promo checkout-promo--applied">
+        <p className="checkout-promo__applied">
+          <span className="checkout-promo__code">
+            <Icon name="tag" size={16} />
+            <span>
+              <strong>{promo.code}</strong> · <FormattedPrice cents={promoDiscount} /> off
+            </span>
+          </span>
+          <button type="button" className="checkout-link" onClick={removePromo}>
+            Remove
+          </button>
+        </p>
+        {promoRequested > promoDiscount ? (
+          <p className="checkout-promo__hint">
+            Codes come off the booking fee, so <FormattedPrice cents={promoDiscount} /> of the{' '}
+            <FormattedPrice cents={promoRequested} /> applies here.
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+
+  function renderPromoField() {
+    if (promo || !promoOpen) return null
+    return (
+      <form className="checkout-promo" onSubmit={applyPromo} noValidate>
         <div className="checkout-promo__row">
-          <Input
-            id="checkout-promo"
-            label="Promo code"
-            value={promoInput}
-            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-            autoCapitalize="characters"
-            autoComplete="off"
-            autoFocus
-          />
-          <Button type="submit" variant="secondary" loading={promoChecking} loadingLabel="Checking code">
+          <span className={`checkout-promo__field${promoError ? ' checkout-promo__field--error' : ''}`}>
+            <Icon name="tag" size={16} />
+            <input
+              id="checkout-promo"
+              className="checkout-promo__input"
+              aria-label="Promo code"
+              aria-invalid={promoError ? 'true' : undefined}
+              aria-describedby={promoError ? 'checkout-promo-error' : undefined}
+              value={promoInput}
+              onChange={(e) => {
+                setPromoInput(e.target.value.toUpperCase())
+                if (promoError) setPromoError('')
+              }}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              autoFocus
+            />
+          </span>
+          <Button
+            type="submit"
+            disabled={!promoInput.trim()}
+            loading={promoChecking}
+            loadingLabel="Checking code"
+          >
             Apply
           </Button>
         </div>
-        {promoError ? <p className="error-message">{promoError}</p> : null}
+        {promoError ? (
+          <p id="checkout-promo-error" className="checkout-promo__error" role="alert">
+            <Icon name="info" size={16} />
+            {promoError}
+          </p>
+        ) : null}
       </form>
     )
   }
@@ -1183,27 +1273,30 @@ export default function ListingDetail() {
 
           {checkoutSession && (
             <div className="checkout-summary">
-              {photos[0] ? (
-                <img src={photos[0]} alt="" className="checkout-summary__photo" />
-              ) : (
-                <span className="checkout-summary__photo" aria-hidden="true" />
-              )}
-              <div className="checkout-summary__copy">
-                <p className="checkout-summary__title">{listing.title}</p>
-                <p className="checkout-summary__meta">
-                  with {hostName}
-                  {checkoutPlaceName || listing.area ? ` · ${checkoutPlaceName || listing.area}` : ''}
-                </p>
-                {checkoutTypeName ? <p className="session-card__type">{checkoutTypeName}</p> : null}
-                <p className="session-card__date">{formatSessionDay(checkoutSession.starts_at)}</p>
-                <p className="session-card__meta">
-                  {formatSessionTime(checkoutSession.starts_at)} ·{' '}
-                  {formatDuration(checkoutSession.duration_mins)}
-                </p>
+              <div className="checkout-summary__main">
+                {photos[0] ? (
+                  <img src={photos[0]} alt="" className="checkout-summary__photo" />
+                ) : (
+                  <span className="checkout-summary__photo" aria-hidden="true" />
+                )}
+                <div className="checkout-summary__copy">
+                  <p className="checkout-summary__title">{listing.title}</p>
+                  <p className="checkout-summary__meta">
+                    with {hostName}
+                    {checkoutPlaceName || listing.area ? ` · ${checkoutPlaceName || listing.area}` : ''}
+                  </p>
+                  {checkoutTypeName ? <p className="session-card__type">{checkoutTypeName}</p> : null}
+                  <p className="session-card__date">{formatSessionDay(checkoutSession.starts_at)}</p>
+                  <p className="session-card__meta">
+                    {formatSessionTime(checkoutSession.starts_at)} ·{' '}
+                    {formatDuration(checkoutSession.duration_mins)}
+                  </p>
+                </div>
+                <button type="button" className="checkout-summary__change" onClick={cancelPayment}>
+                  Change
+                </button>
               </div>
-              <button type="button" className="checkout-summary__change" onClick={cancelPayment}>
-                Change
-              </button>
+              {clientSecret ? null : renderHostNote()}
             </div>
           )}
 
@@ -1286,22 +1379,6 @@ export default function ListingDetail() {
                 />
               ) : null}
 
-              {noteOpen || addonNote ? (
-                <CheckoutHostNote
-                  hostName={hostName}
-                  value={addonNote}
-                  onChange={setAddonNote}
-                  autoFocus={noteOpen && !addonNote}
-                />
-              ) : (
-                <button type="button" className="checkout-note-link" onClick={() => setNoteOpen(true)}>
-                  <Icon name="plus" size={16} />
-                  Add a note for {hostName}
-                </button>
-              )}
-
-              {renderPromo()}
-
               <div className="payment-rails" role="radiogroup" aria-labelledby="pay-with-label">
                 <p className="checkout__label" id="pay-with-label">
                   Pay with
@@ -1346,24 +1423,59 @@ export default function ListingDetail() {
               <div className="checkout-total">
                 <p className="checkout-total__row">
                   <span>Total, all in</span>
-                  <span className="checkout-total__amount">
-                    <FormattedPrice cents={checkoutPrice} />
+                  <span className="checkout-total__amounts">
+                    {promoDiscount > 0 ? (
+                      <s className="checkout-total__was">
+                        <span className="visually-hidden">Was </span>
+                        <FormattedPrice cents={checkoutPriceBeforePromo} />
+                      </s>
+                    ) : null}
+                    <span className="checkout-total__amount">
+                      <FormattedPrice cents={checkoutPrice} />
+                    </span>
                   </span>
                 </p>
-                <button
-                  type="button"
-                  className="checkout-total__toggle"
-                  aria-expanded={breakdownOpen}
-                  aria-controls="price-breakdown"
-                  onClick={() => setBreakdownOpen((open) => !open)}
-                >
-                  {breakdownOpen ? 'Hide price breakdown' : 'Show price breakdown'}
-                </button>
+                {renderPromoField()}
+                {renderPromoApplied()}
+                <div className="checkout-total__links">
+                  <button
+                    type="button"
+                    className="checkout-total__toggle"
+                    aria-expanded={breakdownOpen}
+                    aria-controls="price-breakdown"
+                    onClick={() => setBreakdownOpen((open) => !open)}
+                  >
+                    {breakdownOpen ? 'Hide price breakdown' : 'Show price breakdown'}
+                  </button>
+                  {promo ? null : promoOpen ? (
+                    <button
+                      type="button"
+                      className="checkout-total__toggle"
+                      aria-label="Cancel promo code"
+                      onClick={closePromoField}
+                    >
+                      Cancel
+                    </button>
+                  ) : (
+                    <button type="button" className="checkout-total__toggle" onClick={() => setPromoOpen(true)}>
+                      Add a promo code
+                    </button>
+                  )}
+                </div>
                 {breakdownOpen ? (
                   <div id="price-breakdown" className="price-breakdown">
                     <p className="price-breakdown__row">
                       <span>
-                        {guestsCount} guest{guestsCount === 1 ? '' : 's'}, all in
+                        {cardLessonPerGuest != null ? (
+                          <>
+                            <FormattedPrice cents={cardLessonPerGuest} /> × {guestsCount} guest
+                            {guestsCount === 1 ? '' : 's'}
+                          </>
+                        ) : (
+                          <>
+                            {guestsCount} guest{guestsCount === 1 ? '' : 's'}, all in
+                          </>
+                        )}
                       </span>
                       <span className="price-breakdown__amount">
                         <FormattedPrice cents={cardCharge.cardLessonTotal} />
@@ -1377,11 +1489,11 @@ export default function ListingDetail() {
                         </span>
                       </p>
                     ))}
-                    {showPaynowSaving && paynowSavingBeforePromo > 0 ? (
+                    {showPaynowSaving ? (
                       <p className="price-breakdown__row price-breakdown__row--saving">
-                        <span>PayNow saving</span>
+                        <span>PayNow saving ({paynowRatePercent}%)</span>
                         <span className="price-breakdown__amount">
-                          −<FormattedPrice cents={paynowSavingBeforePromo} />
+                          −<FormattedPrice cents={paynowSaving} />
                         </span>
                       </p>
                     ) : null}
@@ -1393,6 +1505,7 @@ export default function ListingDetail() {
                         </span>
                       </p>
                     ) : null}
+                    <p className="price-breakdown__note">Booking fee included. Nothing extra at the door.</p>
                   </div>
                 ) : null}
               </div>
@@ -1404,8 +1517,11 @@ export default function ListingDetail() {
                   loadingLabel="Getting your payment ready"
                   onClick={() => startPayment(displayRail)}
                 >
-                  Pay <FormattedPrice cents={checkoutPrice} />{' '}
-                  {displayRail === 'paynow' ? 'with PayNow' : 'by card'}
+                  {/* One span: the button lays out its children with a gap. */}
+                  <span className="checkout-pay__label">
+                    Pay <FormattedPrice cents={checkoutPrice} />{' '}
+                    {displayRail === 'paynow' ? 'with PayNow' : 'by card'}
+                  </span>
                 </Button>
                 <p className="payment-agree">
                   Refund minus the booking fee if you cancel 48+ hours before. By booking, you agree

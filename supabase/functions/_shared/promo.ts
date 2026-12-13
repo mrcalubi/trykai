@@ -109,15 +109,26 @@ export type PromoRow = PromoTerms & {
   once_per_account: boolean
 }
 
-export type PromoUnavailable = 'not_found' | 'paused' | 'not_started' | 'ended' | 'used_up' | 'already_used'
+/**
+ * What a guest is told. A paused code, one not live yet and one past its end
+ * date all read as not_found (DECISIONS.md, 14 December 2026): guests aren't
+ * told a code exists but is switched off. The dates and Pause still work.
+ */
+export type PromoUnavailable = 'not_found' | 'used_up' | 'already_used'
 
 export const PROMO_UNAVAILABLE_MESSAGES: Record<PromoUnavailable, string> = {
   not_found: "That code doesn't exist. Check the spelling?",
-  paused: "That code isn't active right now.",
-  not_started: "That code isn't live yet.",
-  ended: 'That code has expired.',
   used_up: 'That code has been fully claimed.',
   already_used: "You've already used this code.",
+}
+
+/**
+ * The reason claim_promo_redemption gave, as a guest-facing reason. The
+ * database still says 'paused', 'not_started' or 'ended'; those, and anything
+ * unknown, read as not_found.
+ */
+export function promoClaimUnavailable(result: unknown): PromoUnavailable {
+  return result === 'used_up' || result === 'already_used' ? result : 'not_found'
 }
 
 /**
@@ -167,10 +178,9 @@ export function promoUnavailableReason(options: {
   usesByThisUser: number
 }): PromoUnavailable | null {
   const { promo } = options
-  if (!promo) return 'not_found'
-  if (!promo.active) return 'paused'
-  if (promo.starts_at && Date.parse(promo.starts_at) > options.now) return 'not_started'
-  if (promo.ends_at && Date.parse(promo.ends_at) <= options.now) return 'ended'
+  if (!promo || !promo.active) return 'not_found'
+  if (promo.starts_at && Date.parse(promo.starts_at) > options.now) return 'not_found'
+  if (promo.ends_at && Date.parse(promo.ends_at) <= options.now) return 'not_found'
   if (promo.max_uses != null && options.usesSoFar >= promo.max_uses) return 'used_up'
   if (promo.once_per_account && options.usesByThisUser > 0) return 'already_used'
   return null
