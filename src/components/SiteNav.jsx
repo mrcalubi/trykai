@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ACCOUNT_UPDATED_EVENT, firstAccountRow } from '../lib/myAccount'
 import { MESSAGES_READ_EVENT, UNREAD_POLL_MS, loadUnreadCount } from '../lib/messages'
+import { messagesEnabled } from '../lib/features'
 import TopNav from './ui/TopNav'
 
 /**
@@ -72,8 +73,9 @@ export default function SiteNav() {
 
   // Unread booking messages (00064): on sign-in, every minute while the tab is
   // visible, when the tab comes back, and right after a thread is opened.
+  // Nothing to poll while messages are switched off (src/lib/features.js).
   useEffect(() => {
-    if (!user) return undefined
+    if (!user || !messagesEnabled()) return undefined
     let cancelled = false
     function refresh() {
       if (document.visibilityState === 'hidden') return

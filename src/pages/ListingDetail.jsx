@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { loadStripe } from '@stripe/stripe-js'
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js'
 import { supabase } from '../lib/supabase'
+import { messagesEnabled } from '../lib/features'
 import ReviewCard from '../components/ReviewCard'
 import HostRating from '../components/HostRating'
 import BioPreview from '../components/BioPreview'
@@ -1702,7 +1703,7 @@ export default function ListingDetail() {
                 View {hostName}&apos;s profile
               </Link>
             ) : null}
-            {viewerId && viewerId === listing.host_id ? null : (
+            {!messagesEnabled() || (viewerId && viewerId === listing.host_id) ? null : (
               <Link to={`/messages/ask?listing=${encodeURIComponent(listing.id)}`} className="detail-host__ask">
                 <Icon name="chat" size={16} />
                 Ask {hostName} a question

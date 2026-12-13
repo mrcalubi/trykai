@@ -91,5 +91,14 @@ describe('HostSessionPage messages (00064)', () => {
     renderPage()
     expect(await screen.findByRole('link', { name: 'Message Sam' })).toHaveAttribute('href', '/messages/b1')
     expect(screen.getByRole('button', { name: 'Message everyone on this session' })).toBeInTheDocument()
+    expect(screen.getByText(/Reply to a note with Message/)).toBeInTheDocument()
+  })
+
+  it('has no message links or box while messages are switched off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    renderPage()
+    expect(await screen.findByText('Notes are one-way. Answers in your listing reach every guest.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Message Sam' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Message everyone on this session' })).not.toBeInTheDocument()
   })
 })

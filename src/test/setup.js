@@ -20,4 +20,6 @@ afterEach(() => {
   clearBrowseCache()
   // Per-tab drafts (e.g. Add sessions) must not leak from one test into the next.
   window.sessionStorage.clear()
+  // Tests that switch a feature off (vi.stubEnv) must not leak into the next one.
+  vi.unstubAllEnvs()
 })

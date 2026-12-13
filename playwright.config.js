@@ -11,6 +11,8 @@ const buildEnv = {
   VITE_SUPABASE_URL: 'https://e2e.supabase.co',
   VITE_SUPABASE_ANON_KEY: 'e2e-anon-key',
   VITE_STRIPE_PUBLISHABLE_KEY: 'pk_test_e2e',
+  // Messages are built behind a switch (src/lib/features.js); the suite covers them on.
+  VITE_MESSAGES_ENABLED: 'true',
 }
 
 export default defineConfig({

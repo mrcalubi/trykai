@@ -6,13 +6,15 @@ import {
   telegramConnectLink,
   telegramStatus,
 } from '../lib/telegram'
+import { messagesEnabled } from '../lib/features'
 
 /**
- * Settings card for everyone (hosts get booking updates too; everyone gets messages). The link is fetched ahead of time so Connect is a
+ * Settings card for hosts, and for guests too while messages are on (src/lib/features.js). The link is fetched ahead of time so Connect is a
  * plain link (one tap, no popup blocker). Renders nothing until we know
  * Telegram is available.
  */
 export default function TelegramConnect({ isHost = true } = {}) {
+  const messages = messagesEnabled()
   const [connected, setConnected] = useState(null)
   const [link, setLink] = useState('')
   const [opened, setOpened] = useState(false)
@@ -85,7 +87,9 @@ export default function TelegramConnect({ isHost = true } = {}) {
       {connected ? (
         <>
           <p className="edit-card__hint">
-            Connected. {isHost ? 'Host updates and messages' : 'New messages'} also go to your Telegram.
+            Connected.{' '}
+            {!messages ? 'Host updates' : isHost ? 'Host updates and messages' : 'New messages'} also go to
+            your Telegram.
           </p>
           <div className="settings-telegram__actions">
             <Button variant="secondary" onClick={disconnect} loading={busy} loadingLabel="Disconnecting">
@@ -96,7 +100,9 @@ export default function TelegramConnect({ isHost = true } = {}) {
       ) : (
         <>
           <p className="edit-card__hint">
-            {isHost
+            {!messages
+              ? 'Get new bookings, cancellations and reminders on Telegram. Emails still come as usual.'
+              : isHost
               ? 'Get new bookings, cancellations, reminders and messages on Telegram. Emails still come as usual.'
               : 'Get new messages from hosts on Telegram. Emails still come as usual.'}
           </p>

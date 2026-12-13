@@ -66,6 +66,19 @@ describe('TelegramConnect', () => {
     expect(await screen.findByText('Connected. New messages also go to your Telegram.')).toBeInTheDocument()
   })
 
+  it('keeps to host updates while messages are switched off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    telegram.telegramStatus.mockResolvedValueOnce(false)
+    const { unmount } = render(<TelegramConnect />)
+    expect(
+      await screen.findByText('Get new bookings, cancellations and reminders on Telegram. Emails still come as usual.'),
+    ).toBeInTheDocument()
+    unmount()
+    telegram.telegramStatus.mockResolvedValueOnce(true)
+    render(<TelegramConnect />)
+    expect(await screen.findByText('Connected. Host updates also go to your Telegram.')).toBeInTheDocument()
+  })
+
   it('refreshes the link before the code expires', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     telegram.telegramStatus.mockResolvedValue(false)

@@ -6,10 +6,12 @@ import {
   Outlet,
   Route,
   RouterProvider,
+  Navigate,
   ScrollRestoration,
   useMatches,
 } from 'react-router-dom'
 import { pageTitle } from './lib/pageTitle'
+import { messagesEnabled } from './lib/features'
 import SiteNav from './components/SiteNav'
 import LaunchBanner from './components/LaunchBanner'
 import BackButton, { BackSlotProvider } from './components/BackButton'
@@ -77,6 +79,11 @@ function AppLayout() {
       <Footer />
     </>
   )
+}
+
+/** Messages pages only while the switch is on; otherwise back to the home page. */
+function MessagesGate() {
+  return messagesEnabled() ? <Outlet /> : <Navigate to="/" replace />
 }
 
 const createSentryBrowserRouter = Sentry.wrapCreateBrowserRouter(createBrowserRouter)
@@ -185,38 +192,41 @@ function appRoutes() {
             </RequireAuth>
           }
         />
-        <Route
-          path="/messages" handle={{ title: 'Messages' }}
-          element={
-            <RequireAuth>
-              <Messages />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/messages/ask" handle={{ title: 'Ask a question' }}
-          element={
-            <RequireAuth>
-              <AskHostPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/messages/ask/:inquiryId" handle={{ title: 'Messages' }}
-          element={
-            <RequireAuth>
-              <MessageThreadPage kind="inquiry" />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/messages/:bookingId" handle={{ title: 'Messages' }}
-          element={
-            <RequireAuth>
-              <MessageThreadPage />
-            </RequireAuth>
-          }
-        />
+        {/* Off unless VITE_MESSAGES_ENABLED is "true" (src/lib/features.js). */}
+        <Route element={<MessagesGate />}>
+          <Route
+            path="/messages" handle={{ title: 'Messages' }}
+            element={
+              <RequireAuth>
+                <Messages />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/messages/ask" handle={{ title: 'Ask a question' }}
+            element={
+              <RequireAuth>
+                <AskHostPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/messages/ask/:inquiryId" handle={{ title: 'Messages' }}
+            element={
+              <RequireAuth>
+                <MessageThreadPage kind="inquiry" />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/messages/:bookingId" handle={{ title: 'Messages' }}
+            element={
+              <RequireAuth>
+                <MessageThreadPage />
+              </RequireAuth>
+            }
+          />
+        </Route>
         <Route
           path="/admin/promo-codes" handle={{ title: 'Promo codes' }}
           element={

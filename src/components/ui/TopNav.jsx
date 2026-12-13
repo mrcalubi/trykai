@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import HamburgerMenu from './HamburgerMenu'
 import Avatar from './Avatar'
 import Icon from './Icon'
+import { messagesEnabled } from '../../lib/features'
 
 const SCROLL_THRESHOLD = 48
 
@@ -139,7 +140,7 @@ export default function TopNav({
           </Link>
 
           <div className="ui-topnav__end">
-            {isLoggedIn ? (
+            {isLoggedIn && messagesEnabled() ? (
               <Link
                 to="/messages"
                 className="ui-topnav__messages"
