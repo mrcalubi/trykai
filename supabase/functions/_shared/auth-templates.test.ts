@@ -23,7 +23,7 @@ describe('Confirm signup template', () => {
     expect(html).toContain('href="{{ .ConfirmationURL }}"')
     expect(html).toContain('href="{{ .SiteURL }}/terms"')
     expect(html).toContain('href="https://www.instagram.com/trykai.sg/"')
-    expect(html).toContain('href="https://www.tiktok.com/@trykaisg"')
+    expect(html).toContain('href="https://www.tiktok.com/@trykai.sg"')
     expect(html).toContain('src="https://trykai.sg/email/instagram.png"')
     expect(html).toContain('src="https://trykai.sg/email/tiktok.png"')
     expect(html).toMatch(/<img[^>]*alt="Instagram"[^>]*width="24"[^>]*height="24"/)

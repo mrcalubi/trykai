@@ -7,5 +7,5 @@
  */
 export const TRYKAI_SOCIALS = {
   instagram: 'https://www.instagram.com/trykai.sg/',
-  tiktok: 'https://www.tiktok.com/@trykaisg',
+  tiktok: 'https://www.tiktok.com/@trykai.sg',
 }
