@@ -1,4 +1,4 @@
-# TryKai
+# TryKai.sg
 
 Peer to peer skill and experience marketplace for Singapore. Anyone with a skill can host a short session and earn money; guests browse, book, and pay through the platform.
 
