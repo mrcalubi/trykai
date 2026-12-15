@@ -5,6 +5,7 @@
  */
 
 import { bookingCutoffLabel } from './bookingCutoff'
+import { dateRequestsSummary } from './dateRequests'
 import { formatSgd } from './hostingDashboard'
 import { formatDuration } from './duration'
 import { providedItems } from './bookingPage'
@@ -28,6 +29,7 @@ export const EDIT_SECTION_GROUPS = [
     label: 'Booking',
     sections: [
       { id: 'notice', label: 'Booking notice' },
+      { id: 'requests', label: 'Date requests' },
       { id: 'location', label: 'Location' },
     ],
   },
@@ -109,6 +111,7 @@ export function sectionSummaries(values) {
       (values.sessionTypes ?? []).map((type) => type.name?.trim()),
     ),
     notice: { text: `Guests can book until ${bookingCutoffLabel(values.bookingCutoffHours)} before` },
+    requests: { text: dateRequestsSummary(values.acceptsDateRequests !== false) },
     location: hasDirections
       ? { text: where || 'Add the address' }
       : { text: `${where ? `${where} · ` : ''}add directions for guests`, needsWork: true },

@@ -99,6 +99,8 @@ export function draftValues(draft) {
     whatToBring: Array.isArray(draft?.whatToBring) ? draft.whatToBring : [],
     addons: draftAddons(draft?.addons),
     multiLocation: draft?.multiLocation === true,
+    // Date requests (00071) are on unless the host turned them off.
+    acceptsDateRequests: draft?.acceptsDateRequests !== false,
     primaryLabel: text('primaryLabel'),
     extraLocations: draftLocations(draft?.extraLocations),
   }
@@ -120,6 +122,7 @@ export function isBlankDraft(draft) {
     values.whatsProvided.length === 0 &&
     values.whatToBring.length === 0 &&
     !addonsHaveAnswers(values.addons) &&
-    !values.multiLocation
+    !values.multiLocation &&
+    values.acceptsDateRequests
   )
 }

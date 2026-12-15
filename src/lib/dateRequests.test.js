@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   acceptedLine,
+  acceptsDateRequests,
+  dateRequestsSummary,
+  DATE_REQUESTS_SETTING,
   draftToOptions,
   firstRequestRow,
   hostRequestLine,
@@ -123,5 +126,25 @@ describe('host lines', () => {
     expect(acceptedLine('Mei', 'Sat, 20 Dec at 2:00 pm')).toBe("Sat, 20 Dec at 2:00 pm is open. We've told Mei to book.")
     expect(acceptedLine('Mei', 'Sat', 2)).toBe("Sat is open. We've told Mei and 1 other to book.")
     expect(acceptedLine('Mei', 'Sat', 4)).toBe("Sat is open. We've told Mei and 3 others to book.")
+  })
+})
+
+describe('date requests setting (00071)', () => {
+  it('counts a listing as taking requests unless it says false', () => {
+    expect(acceptsDateRequests({ accepts_date_requests: true })).toBe(true)
+    expect(acceptsDateRequests({})).toBe(true)
+    expect(acceptsDateRequests(null)).toBe(true)
+    expect(acceptsDateRequests({ accepts_date_requests: false })).toBe(false)
+  })
+
+  it('sums the setting up for the Edit listing overview', () => {
+    expect(dateRequestsSummary(true)).toBe('On · guests can suggest dates')
+    expect(dateRequestsSummary(false)).toBe('Off · guests book your dates only')
+  })
+
+  it('explains what the switch does', () => {
+    expect(DATE_REQUESTS_SETTING.title).toBe('Let guests suggest dates')
+    expect(DATE_REQUESTS_SETTING.tip).toMatch(/^How it works:/)
+    expect(DATE_REQUESTS_SETTING.tip).toMatch(/Requests already sent stay on Hosting/)
   })
 })

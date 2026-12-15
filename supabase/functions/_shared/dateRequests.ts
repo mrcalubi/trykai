@@ -13,6 +13,7 @@ export const DATE_REQUEST_MIN_LEAD_HOURS = 24
 export const DATE_REQUEST_MAX_DAYS_AHEAD = 60
 /** A guest editing a pending request re-notifies the host at most this often. */
 export const HOST_REQUEST_NOTIFY_GAP_MS = 60 * 60 * 1000
+export const DATE_REQUESTS_OFF_ERROR = "This host isn't taking date requests for this listing."
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -133,6 +134,7 @@ export function dateRequestDecision(options: {
     is_active: boolean
     review_status?: string | null
     max_guests?: number | null
+    accepts_date_requests?: boolean | null
   } | null | undefined
   hostSuspended: boolean
   groupSize: number
@@ -149,6 +151,10 @@ export function dateRequestDecision(options: {
   }
   if (options.listing.host_id === options.callerId) {
     return { ok: false, httpStatus: 400, error: 'This is your own listing' }
+  }
+  // The host turned date requests off on this listing (00071).
+  if (options.listing.accepts_date_requests === false) {
+    return { ok: false, httpStatus: 400, error: DATE_REQUESTS_OFF_ERROR }
   }
   const max = Number(options.listing.max_guests)
   if (Number.isInteger(max) && max > 0 && options.groupSize > max) {

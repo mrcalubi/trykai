@@ -618,6 +618,40 @@ describe('CreateListing submission', () => {
     })
   })
 
+  it('takes date requests by default, explains them, and saves the switch', async () => {
+    const { user } = renderPage()
+    await goToPrice(user)
+    await completePrice(user, VALID)
+    await stepHeading('Where it happens')
+    await completeLocation(user, VALID)
+    await stepHeading('Final touches')
+    const toggle = screen.getByRole('checkbox', { name: /Let guests suggest dates/ })
+    expect(toggle).toBeChecked()
+    expect(screen.getByText(/^How it works:/)).toBeInTheDocument()
+    await user.click(toggle)
+    await user.click(screen.getByRole('checkbox', { name: /I agree to the Host terms/ }))
+    await user.click(screen.getByRole('button', { name: 'Create listing' }))
+
+    await waitFor(() => expect(supabase.__calls('listings', 'insert')).toHaveLength(1))
+    expect(supabase.__lastCall('listings', 'insert').payload.accepts_date_requests).toBe(false)
+  })
+
+  it('retries create without the date requests column when it is missing', async () => {
+    let inserts = 0
+    supabase.__on('listings', 'insert', ({ payload }) => {
+      inserts += 1
+      if (payload.accepts_date_requests !== undefined) {
+        return { data: null, error: { message: 'column listings.accepts_date_requests does not exist' } }
+      }
+      return { data: { id: 'listing-retry' }, error: null }
+    })
+    const { user } = renderPage()
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: 'Create listing' }))
+    await waitFor(() => expect(inserts).toBe(2))
+    expect(supabase.__lastCall('listings', 'insert').payload.accepts_date_requests).toBeUndefined()
+  })
+
   it('retries create without cutoff and arrival columns when they are missing', async () => {
     let inserts = 0
     supabase.__on('listings', 'insert', ({ payload }) => {

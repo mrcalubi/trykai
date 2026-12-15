@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   adminDateRequestAlert,
   checkRequestOptions,
+  DATE_REQUESTS_OFF_ERROR,
   dateRequestDecision,
   earliestRequestMs,
   groupLabel,
@@ -152,6 +153,15 @@ describe('dateRequestDecision', () => {
       httpStatus: 400,
       error: 'This is your own listing',
     })
+  })
+
+  it('refuses when the host turned date requests off', () => {
+    expect(dateRequestDecision({ ...base, listing: { ...listing, accepts_date_requests: false } })).toEqual({
+      ok: false,
+      httpStatus: 400,
+      error: DATE_REQUESTS_OFF_ERROR,
+    })
+    expect(dateRequestDecision({ ...base, listing: { ...listing, accepts_date_requests: null } })).toEqual({ ok: true })
   })
 
   it('keeps the group within the listing spots', () => {

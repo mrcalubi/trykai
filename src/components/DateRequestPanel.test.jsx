@@ -278,3 +278,28 @@ describe('DateRequestPanel on a listing with dates', () => {
     expect(screen.getByText("Suggest a time and we'll ask the host to open it.")).toBeInTheDocument()
   })
 })
+
+describe('DateRequestPanel when the host turned requests off', () => {
+  it('says there are no dates, with no form and no keen count', async () => {
+    rpcReturns({ listing_keen_counts: [{ listing_id: LISTING, keen_count: 5 }] })
+    renderPanel({ acceptsRequests: false })
+    expect(screen.getByText('No dates yet')).toBeInTheDocument()
+    expect(screen.getByText("Mei Ling hasn't added dates yet. Check back soon.")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send request' })).not.toBeInTheDocument()
+    expect(supabase.rpc).not.toHaveBeenCalledWith('listing_keen_counts', expect.anything())
+  })
+
+  it('shows nothing under the dates', () => {
+    const { container } = renderPanel({ acceptsRequests: false, hasDates: true })
+    expect(container.querySelector('.date-request')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Suggest a time/ })).not.toBeInTheDocument()
+  })
+
+  it('still shows a request already sent, which can be cancelled but not changed', async () => {
+    rpcReturns({ my_date_request: [{ id: 'r1', options: [iso(4, '19:00')], group_size: 1, status: 'pending' }] })
+    renderPanel({ acceptsRequests: false, hasDates: true, viewerId: 'guest-1' })
+    expect(await screen.findByText('Request sent')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change times' })).not.toBeInTheDocument()
+  })
+})

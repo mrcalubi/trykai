@@ -40,6 +40,12 @@ describe('settingsDraft', () => {
 })
 
 describe('listingEditorDraft', () => {
+  it('changes when date requests are switched off, and treats missing as on', () => {
+    const fields = { title: 'Latte art', photos: [] }
+    expect(listingEditorDraft({ ...fields, acceptsDateRequests: false })).not.toBe(listingEditorDraft(fields))
+    expect(listingEditorDraft({ ...fields, acceptsDateRequests: true })).toBe(listingEditorDraft(fields))
+  })
+
   it('changes when a photo is removed', () => {
     const photos = [
       { id: 'a', remoteUrl: 'https://cdn.test/one.jpg', file: null },

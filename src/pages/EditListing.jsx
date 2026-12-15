@@ -67,6 +67,8 @@ import {
 } from '../lib/listingDelete'
 import { monthStartIso } from '../lib/hostingDashboard'
 import { BookingCutoffFields } from '../components/BookingCutoffFields'
+import DateRequestsToggle from '../components/DateRequestsToggle'
+import { acceptsDateRequests } from '../lib/dateRequests'
 import {
   DEFAULT_BOOKING_CUTOFF_HOURS,
   bookingCutoffHours,
@@ -98,6 +100,7 @@ const LISTING_SELECT = `
   whats_provided,
   what_to_bring,
   booking_cutoff_hours,
+  accepts_date_requests,
   multi_location,
   photo_urls,
   review_status,
@@ -122,6 +125,7 @@ const SECTION_INTROS = {
   types:
     'Teach more than one class under this listing? Add each one here. Every date you add is one of these classes, and guests pick a class by picking a date.',
   notice: 'How close to the start guests can still book.',
+  requests: 'Whether guests can ask you for a date and time that suits them.',
   location: 'Guests see only the area until they book.',
   photos: 'Real photos of your session, taken on your phone, are perfect.',
   provided: 'What guests get from you on the day.',
@@ -152,6 +156,7 @@ export default function EditListing() {
   const [fullAddress, setFullAddress] = useState('')
   const [arrivalInstructions, setArrivalInstructions] = useState('')
   const [bookingCutoff, setBookingCutoff] = useState(DEFAULT_BOOKING_CUTOFF_HOURS)
+  const [acceptsRequests, setAcceptsRequests] = useState(true)
   const [whatsProvided, setWhatsProvided] = useState([])
   const [whatToBring, setWhatToBring] = useState([])
   const [photos, setPhotos] = useState([])
@@ -208,6 +213,7 @@ export default function EditListing() {
     fullAddress,
     arrivalInstructions,
     bookingCutoffHours: bookingCutoff,
+    acceptsDateRequests: acceptsRequests,
     whatsProvided,
     whatToBring,
     photos,
@@ -231,6 +237,7 @@ export default function EditListing() {
     setFullAddress(next.fullAddress)
     setArrivalInstructions(next.arrivalInstructions)
     setBookingCutoff(next.bookingCutoffHours)
+    setAcceptsRequests(next.acceptsDateRequests)
     setWhatsProvided(next.whatsProvided)
     setWhatToBring(next.whatToBring)
     setPhotos(next.photos)
@@ -252,7 +259,9 @@ export default function EditListing() {
       )
       if (
         listingResult.error &&
-        /what_to_bring|booking_cutoff_hours|multi_location/.test(listingResult.error.message ?? '')
+        /what_to_bring|booking_cutoff_hours|accepts_date_requests|multi_location/.test(
+          listingResult.error.message ?? '',
+        )
       ) {
         listingResult = await withIssuedAtRetry(() =>
           supabase
@@ -260,6 +269,7 @@ export default function EditListing() {
             .select(
               LISTING_SELECT.replace(/\s*what_to_bring,\n/, '\n')
                 .replace(/\s*booking_cutoff_hours,\n/, '\n')
+                .replace(/\s*accepts_date_requests,\n/, '\n')
                 .replace(/\s*multi_location,\n/, '\n'),
             )
             .eq('id', id)
@@ -333,6 +343,7 @@ export default function EditListing() {
         arrivalInstructions:
           !arrivalResult.error && typeof arrivalResult.data === 'string' ? arrivalResult.data : '',
         bookingCutoffHours: bookingCutoffHours(data.booking_cutoff_hours),
+        acceptsDateRequests: acceptsDateRequests(data),
         whatsProvided: data.whats_provided?.length ? data.whats_provided : [],
         whatToBring: data.what_to_bring?.length ? data.what_to_bring : [],
         photos: photosFromUrls(data.photo_urls),
@@ -437,7 +448,7 @@ export default function EditListing() {
     }
     if (
       updateError &&
-      (/duration_mins|group_pricing|what_to_bring/.test(updateError.message ?? '') ||
+      (/duration_mins|group_pricing|what_to_bring|accepts_date_requests/.test(updateError.message ?? '') ||
         isMissingCutoffColumn(updateError))
     ) {
       const retry = { ...listingPayload }
@@ -446,6 +457,7 @@ export default function EditListing() {
       if (/what_to_bring/.test(updateError.message ?? '')) delete retry.what_to_bring
       if (/arrival_instructions/.test(updateError.message ?? '')) delete retry.arrival_instructions
       if (/booking_cutoff_hours/.test(updateError.message ?? '')) delete retry.booking_cutoff_hours
+      if (/accepts_date_requests/.test(updateError.message ?? '')) delete retry.accepts_date_requests
       ;({ error: updateError } = await supabase
         .from('listings')
         .update(retry)
@@ -978,6 +990,9 @@ export default function EditListing() {
     }
     if (sectionKey === 'notice') {
       return <BookingCutoffFields value={bookingCutoff} onChange={setBookingCutoff} />
+    }
+    if (sectionKey === 'requests') {
+      return <DateRequestsToggle variant="switch" checked={acceptsRequests} onChange={setAcceptsRequests} />
     }
     if (sectionKey === 'location') {
       return (
