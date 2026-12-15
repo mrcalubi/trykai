@@ -595,7 +595,7 @@ describe('booking confirmation emails', () => {
     expect(html).toContain('https://trykai.sg/terms')
     expect(html).toContain('https://trykai.sg/privacy')
     expect(html).toContain('href="https://www.instagram.com/trykai.sg/"')
-    expect(html).toContain('href="https://www.tiktok.com/@trykaisg"')
+    expect(html).toContain('href="https://www.tiktok.com/@trykai.sg"')
     expect(html).toContain(`src="${EMAIL_SOCIAL_ICON_URLS.instagram}"`)
     expect(html).toContain(`src="${EMAIL_SOCIAL_ICON_URLS.tiktok}"`)
     expect(html).toMatch(/<img[^>]*alt="Instagram"[^>]*width="24"[^>]*height="24"/)

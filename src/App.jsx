@@ -13,7 +13,7 @@ import {
 import { pageTitle } from './lib/pageTitle'
 import { messagesEnabled } from './lib/features'
 import SiteNav from './components/SiteNav'
-import LaunchBanner from './components/LaunchBanner'
+import AnnouncementBar from './components/AnnouncementBar'
 import BackButton, { BackSlotProvider } from './components/BackButton'
 import Footer from './components/Footer'
 import RequireAuth from './components/RequireAuth'
@@ -71,7 +71,7 @@ function AppLayout() {
     <>
       <ScrollRestoration />
       <SiteNav />
-      <LaunchBanner />
+      <AnnouncementBar />
       <BackSlotProvider>
         <BackButton />
         <Outlet />
