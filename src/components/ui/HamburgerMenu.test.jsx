@@ -81,6 +81,9 @@ describe('HamburgerMenu', () => {
       'href',
       '/create-listing'
     )
+    // The link goes to Create listing, so the line under it says only that.
+    expect(screen.getByText('Create a listing.')).toBeInTheDocument()
+    expect(screen.queryByText(/add new dates/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/u/user-77')
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
     expect(screen.getByRole('link', { name: 'Log out' })).toHaveAttribute('href', '/logout')
