@@ -15,6 +15,8 @@ import {
   writeOpenSessionForm,
 } from '../lib/sessionFormDraft'
 import { hostBannerLine, hostInterestById, keenNotifiedLine, listingsWithOpenUpcoming } from '../lib/keen'
+import { acceptedLine, hostRequestsByListing, requestTimeLabel } from '../lib/dateRequests'
+import HostDateRequests from '../components/HostDateRequests'
 import { heldByTitleMap, isHeld, sharedBatchLine } from '../lib/sharedAvailability'
 import PageLoader from '../components/PageLoader'
 import WaitingState from '../components/WaitingState'
@@ -112,6 +114,7 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
   const connectStatus = searchParams.get('connect')
   const [bookingStatusMessage, setBookingStatusMessage] = useState('')
   const [interestByListing, setInterestByListing] = useState({})
+  const [requestsByListing, setRequestsByListing] = useState({})
 
   // Reopens Add sessions after the host steps away (e.g. to change spots).
   // Edit listing's "Add dates" on a class lands here with ?add=<listing>&class=<class>.
@@ -262,6 +265,9 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
     const { data: interestRows } = await supabase.rpc('host_listing_interest')
     const interest = hostInterestById(interestRows)
     setInterestByListing(interest)
+    // 00070. Until it is applied the RPC errors and no requests show.
+    const { data: requestRows } = await supabase.rpc('host_date_requests')
+    setRequestsByListing(hostRequestsByListing(requestRows))
 
     let upcoming = []
     if (listingIds.length > 0) {
@@ -549,6 +555,40 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
     const classes = typesByListing(sessionTypeRows)[listingId] ?? []
     const other = typeId && created > 0 ? classes.find((item) => item.id !== typeId) : null
     setNextClassOffer(other ? { listingId, typeId: other.id, name: other.name } : null)
+    return {}
+  }
+
+  async function handleAcceptRequest(listingId, row, startsAt) {
+    const { data, error: fnError } = await invokeAuthed('date-requests', {
+      action: 'accept',
+      request_id: row.id,
+      starts_at: startsAt,
+    })
+    if (fnError || !data?.accepted) {
+      return { error: (await edgeFunctionErrorMessage(fnError, data)) || 'Could not open that date. Please try again.' }
+    }
+    const summaries = [acceptedLine(row.guest_name, requestTimeLabel(startsAt), data.answered)]
+    // Anyone still waiting from the old "I'm keen" hears about the new date too.
+    const { data: notifyData } = await invokeAuthed('notify-interested', { listing_id: listingId })
+    const notified = Number(notifyData?.notified) || 0
+    if (notified > 0) summaries.push(keenNotifiedLine(notified))
+    setNextClassOffer(null)
+    setBookingStatusMessage(summaries.join(' '))
+    await loadData()
+    return {}
+  }
+
+  async function handleDeclineRequest(row) {
+    const { data, error: fnError } = await invokeAuthed('date-requests', {
+      action: 'decline',
+      request_id: row.id,
+    })
+    if (fnError || !data?.declined) {
+      return { error: (await edgeFunctionErrorMessage(fnError, data)) || 'Could not save that. Please try again.' }
+    }
+    setNextClassOffer(null)
+    setBookingStatusMessage(`Declined. We've told ${row.guest_name || 'the guest'} to try other times.`)
+    await loadData()
     return {}
   }
 
@@ -1208,6 +1248,13 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
                           tell them.
                         </p>
                       ) : null}
+                      <HostDateRequests
+                        requests={requestsByListing[listing.id]}
+                        typeNameById={typeNameById}
+                        locationNameById={locationNameById}
+                        onAccept={(row, startsAt) => handleAcceptRequest(listing.id, row, startsAt)}
+                        onDecline={handleDeclineRequest}
+                      />
                     </div>
 
                     {formOpen ? (

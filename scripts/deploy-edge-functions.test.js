@@ -31,6 +31,7 @@ const FUNCTIONS = [
   'create-connect-account',
   'create-identity-session',
   'create-payment-intent',
+  'date-requests',
   'listing-interest',
   'listing-submitted',
   'lookup-postal-code',

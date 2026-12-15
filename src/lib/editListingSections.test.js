@@ -38,6 +38,7 @@ describe('edit listing sections', () => {
       'addons',
       'types',
       'notice',
+      'requests',
       'location',
       'photos',
       'provided',
@@ -60,6 +61,10 @@ describe('edit listing sections', () => {
     expect(summaries.addons.text).toBe('1 add-on · Take-home glass vase')
     expect(summaries.types.text).toBe('2 classes · Hand-tied bouquet, Table centrepiece')
     expect(summaries.notice.text).toBe('Guests can book until 3 hr before')
+    expect(summaries.requests.text).toBe('On · guests can suggest dates')
+    expect(sectionSummaries({ ...base, acceptsDateRequests: false }).requests.text).toBe(
+      'Off · guests book your dates only',
+    )
     expect(summaries.provided.text).toBe('Materials, Food & drinks')
     expect(summaries.bring.text).toBe('Comfortable clothes, Water bottle')
   })

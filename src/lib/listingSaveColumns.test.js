@@ -32,6 +32,17 @@ describe('listingColumns', () => {
   it('does not trip over a missing description', () => {
     expect(listingColumns({ ...loaded, description: null }, []).description).toBe('')
   })
+
+  it('saves date requests on unless the host turned them off', () => {
+    expect(listingColumns(loaded, []).accepts_date_requests).toBe(true)
+    expect(listingColumns({ ...loaded, acceptsDateRequests: false }, []).accepts_date_requests).toBe(false)
+    expect(
+      changedListingColumns(
+        listingColumns({ ...loaded, acceptsDateRequests: false }, []),
+        listingColumns({ ...loaded, acceptsDateRequests: true }, []),
+      ),
+    ).toEqual({ accepts_date_requests: false })
+  })
 })
 
 describe('changedListingColumns', () => {

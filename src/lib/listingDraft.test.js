@@ -16,5 +16,14 @@ describe('isBlankDraft', () => {
     expect(isBlankDraft({ addons: [{ name: 'Take-home kit', price: '15' }] })).toBe(false)
     expect(isBlankDraft({ arrivalInstructions: 'Lift B' })).toBe(false)
     expect(isBlankDraft({ bookingCutoffHours: 12 })).toBe(false)
+    expect(isBlankDraft({ acceptsDateRequests: false })).toBe(false)
+  })
+})
+
+describe('draftValues date requests', () => {
+  it('takes date requests unless the host turned them off', () => {
+    expect(draftValues(null).acceptsDateRequests).toBe(true)
+    expect(draftValues({ acceptsDateRequests: 'no' }).acceptsDateRequests).toBe(true)
+    expect(draftValues({ acceptsDateRequests: false }).acceptsDateRequests).toBe(false)
   })
 })

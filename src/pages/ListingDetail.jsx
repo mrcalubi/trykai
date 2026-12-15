@@ -68,7 +68,8 @@ import { normalisePromoCode, promoRequestedCents, withPromo } from '../lib/promo
 import Icon from '../components/ui/Icon'
 import { formatCents } from '../lib/cancellationPolicy'
 import VerifiedBadge from '../components/VerifiedBadge'
-import KeenPanel from '../components/KeenPanel'
+import DateRequestPanel from '../components/DateRequestPanel'
+import { acceptsDateRequests } from '../lib/dateRequests'
 import { ClassCards } from '../components/ListingClasses'
 import BookingPickers from '../components/BookingPickers'
 import { datesMeta, matching, samePriceLine, upcoming } from '../lib/bookingPickers'
@@ -293,6 +294,7 @@ export default function ListingDetail() {
           whats_provided,
           what_to_bring,
           booking_cutoff_hours,
+          accepts_date_requests,
           host_id,
           review_status,
           users!host_id (
@@ -305,7 +307,10 @@ export default function ListingDetail() {
       let { data: listingData, error: listingError } = await withIssuedAtRetry(() =>
         supabase.from('listings').select(listingSelect).eq('id', id).eq('is_active', true).single()
       )
-      if (listingError && /group_pricing|what_to_bring|booking_cutoff_hours/.test(listingError.message ?? '')) {
+      if (
+        listingError &&
+        /group_pricing|what_to_bring|booking_cutoff_hours|accepts_date_requests/.test(listingError.message ?? '')
+      ) {
         let retrySelect = listingSelect
         if (/group_pricing/.test(listingError.message ?? '')) {
           retrySelect = retrySelect.replace(/\s*group_pricing,\n/, '\n')
@@ -315,6 +320,9 @@ export default function ListingDetail() {
         }
         if (/booking_cutoff_hours/.test(listingError.message ?? '')) {
           retrySelect = retrySelect.replace(/\s*booking_cutoff_hours,\n/, '\n')
+        }
+        if (/accepts_date_requests/.test(listingError.message ?? '')) {
+          retrySelect = retrySelect.replace(/\s*accepts_date_requests,\n/, '\n')
         }
         ;({ data: listingData, error: listingError } = await withIssuedAtRetry(() =>
           supabase
@@ -493,6 +501,9 @@ export default function ListingDetail() {
   const pendingBook = bookParam(location.search)
   const resumedBookRef = useRef(false)
   const [resumeBookId, setResumeBookId] = useState(null)
+  // True from arriving with ?book= until checkout opens (or that time is
+  // gone). ?book= leaves the address straight away, so it can't say this.
+  const [resumingBook, setResumingBook] = useState(() => Boolean(pendingBook))
   useEffect(() => {
     if (!pendingBook || resumedBookRef.current || loading || !listing || !viewerId) return
     resumedBookRef.current = true
@@ -512,6 +523,8 @@ export default function ListingDetail() {
       } else if (lookupError) {
         // Still open it if that time shows up in the dates the page loads.
         setResumeBookId(pendingBook)
+      } else {
+        setResumingBook(false)
       }
     })
     // Runs once per arrival from log in.
@@ -525,6 +538,7 @@ export default function ListingDetail() {
     const bookId = resumeBookId
     void Promise.resolve().then(() => {
       setResumeBookId(null)
+      setResumingBook(false)
       const onThisListing =
         resumeMonthRows.some((row) => row.id === bookId) || (allSessions ?? []).some((row) => row.id === bookId)
       if (onThisListing) void handleBook(bookId)
@@ -1804,7 +1818,17 @@ export default function ListingDetail() {
               <p className="empty-state">No upcoming sessions yet. Add dates from your Hosting tab.</p>
             )}
             {!publicSessionRange && !isOwnListing && (
-              <KeenPanel listingId={id} hostName={hostName} viewerId={viewerId} />
+              <DateRequestPanel
+                key={id}
+                listingId={id}
+                hostName={hostName}
+                viewerId={viewerId}
+                classes={activeTypes}
+                places={multiPlace ? places.active : []}
+                maxGuests={listing.max_guests}
+                cutoffHours={cutoffHours}
+                acceptsRequests={acceptsDateRequests(listing)}
+              />
             )}
 
             {publicSessionRange && !checkoutSessionId && hasPickers ? (
@@ -1836,6 +1860,21 @@ export default function ListingDetail() {
                   />
                 </div>
                 <div className="session-day">{renderDaySessions()}</div>
+                {/* Not while a ?book= return is about to open checkout. */}
+                {isOwnListing || pendingBook || resumingBook ? null : (
+                  <DateRequestPanel
+                    key={`${id}-dates`}
+                    listingId={id}
+                    hostName={hostName}
+                    viewerId={viewerId}
+                    hasDates
+                    classes={activeTypes}
+                    places={multiPlace ? places.active : []}
+                    maxGuests={listing.max_guests}
+                    cutoffHours={cutoffHours}
+                    acceptsRequests={acceptsDateRequests(listing)}
+                  />
+                )}
               </>
             )}
 

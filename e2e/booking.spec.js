@@ -128,8 +128,8 @@ test.describe('listing detail', () => {
     await expect(page.getByText('No dates yet')).toBeVisible()
     await expect(page.getByText('Pick a date, then a time')).toHaveCount(0)
 
-    // Signed out, "I'm keen" goes to log in first.
-    await page.getByRole('button', { name: "I'm keen" }).click()
+    // Signed out, "Send request" goes to log in first.
+    await page.getByRole('button', { name: 'Send request' }).click()
     await expect(page).toHaveURL(/\/login$/)
   })
 

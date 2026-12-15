@@ -79,7 +79,10 @@ Server side Open Graph and Twitter tags for `/listings/:id`: cover photo, title,
 ### B3 — Email receipt
 Branded, mobile friendly shared template in `_shared/email.ts`: logo, colours, a receipt block with the price breakdown, booking details, policy link. Table based with inline styles. Tested by sending real staging emails to Gmail and iOS Mail.
 
-### B4 — "I'm keen" on listings with no dates (decided 20 October)
+### B4 — "I'm keen" on listings with no dates (decided 20 October) — SUPERSEDED 16 December
+Replaced by date requests: guests suggest up to 3 times, the host accepts one (which opens a session) or declines. See DECISIONS.md, 16 December. Follow-ups: an email when a request expires unanswered; `/nudges` on the admin bot should list open date requests instead of keen taps; delete `listing-interest`, `notify-interested`, the Hosting keen banner and `listing_interests` once the last keen rows age out (mid January 2027).
+
+The original plan, kept for history:
 Replaces the weekly "you have no sessions" email, which was nagging. Guests tap **I'm keen** on a listing with no dates, optionally picking Weekdays / Weekends and Morning / Afternoon / Evening and a group size. The host gets "3 people are keen on Latte art" (at most one email a day per listing) and a banner on the Hosting tab. When the host adds sessions, every keen guest is emailed once. Migration `00032`, Edge Functions `listing-interest` and `notify-interested`. Details: DECISIONS.md, 20 October.
 
 Follow-ups, post launch: an email when interest expires after 30 days with no date ("Mei Ling hasn't added a date yet"), and a daily roundup for keen taps that arrive inside the 24-hour email gap (today they show on the Hosting banner and in the next email).
