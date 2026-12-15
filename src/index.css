@@ -7949,6 +7949,15 @@ body.lightbox-open {
   text-decoration: none;
 }
 
+.site-footer__link--button {
+  align-self: flex-start;
+  font-family: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
 .site-footer__link:hover {
   color: #fff;
   text-decoration: underline;
@@ -11511,8 +11520,9 @@ body.extras-sheet-open {
   width: 100%;
 }
 
-/* Update announcements (AnnouncementBar, src/lib/announcements.js): one
-   short line under the fixed nav. Deep coral with white text (5.7:1). */
+/* What's new (AnnouncementBar, src/lib/announcements.js): the newest update
+   as one short line under the fixed nav, opening the What's new card. Deep
+   coral with white text (5.7:1). */
 .announcement-bar {
   color: #FFFFFF;
   background: var(--coral-ink);
@@ -11538,17 +11548,10 @@ body.extras-sheet-open {
   font: inherit;
   color: inherit;
   text-align: left;
+  text-decoration: none;
   background: none;
   border: 0;
   cursor: pointer;
-}
-
-.announcement-bar__main {
-  text-decoration: none;
-}
-
-.announcement-bar__main--static {
-  cursor: default;
 }
 
 .announcement-bar__cta {
@@ -11579,15 +11582,6 @@ body.extras-sheet-open {
   text-overflow: ellipsis;
 }
 
-.announcement-bar__chevron {
-  flex-shrink: 0;
-  transition: transform 0.2s ease;
-}
-
-.announcement-bar__chevron.is-open {
-  transform: rotate(180deg);
-}
-
 .announcement-bar__close {
   display: inline-flex;
   flex-shrink: 0;
@@ -11614,34 +11608,6 @@ body.extras-sheet-open {
   background: rgba(255, 255, 255, 0.16);
 }
 
-.announcement-bar__details {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: 2px var(--gutter) 14px;
-}
-
-.announcement-bar__details p {
-  margin: 0 0 8px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: #FFFFFF;
-}
-
-.announcement-bar__details-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-bottom: 0;
-  opacity: 0.95;
-}
-
-.announcement-bar__link {
-  font-weight: 700;
-  color: #FFFFFF;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .announcement-bar__text--short {
   display: none;
 }
@@ -11661,6 +11627,112 @@ body.extras-sheet-open {
 
   .announcement-bar__main {
     gap: 8px;
+  }
+}
+
+/* What's new card (WhatsNewDialog): the sheet dialog, sized to its content
+   from 768px. Sections are Updates, In progress and Bug fixes. */
+.whats-new__body {
+  padding-top: 4px;
+}
+
+.whats-new__section {
+  margin-top: 20px;
+}
+
+.whats-new__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.whats-new__heading::before {
+  width: 8px;
+  height: 8px;
+  content: '';
+  background: var(--coral);
+  border-radius: 50%;
+}
+
+.whats-new__section--inProgress .whats-new__heading::before {
+  background: var(--border-strong);
+}
+
+.whats-new__section--fix .whats-new__heading::before {
+  background: var(--success);
+}
+
+.whats-new__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.whats-new__item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.whats-new__item:last-child {
+  border-bottom: 0;
+}
+
+.whats-new__date {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.whats-new__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--navy);
+}
+
+.whats-new__section--fix .whats-new__title {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.whats-new__text {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.whats-new__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--coral-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.whats-new__empty {
+  margin: 24px 0;
+  color: var(--muted);
+}
+
+@media (min-width: 768px) {
+  .confirm-dialog--sheet.whats-new {
+    width: min(520px, 100%);
+    max-width: none;
+    height: auto;
+    max-height: min(720px, 90vh);
   }
 }
 
