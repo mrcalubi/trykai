@@ -826,7 +826,7 @@ describe('ListingDetail sessions', () => {
     renderPage()
 
     expect(await screen.findByText('No dates yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: "I'm keen" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeInTheDocument()
     expect(screen.queryByText('Pick a date, then a time')).not.toBeInTheDocument()
   })
 
@@ -1712,6 +1712,33 @@ describe('ListingDetail booking', () => {
     expect(supabase.functions.invoke).not.toHaveBeenCalled()
   })
 
+  it('offers a guest "Suggest a time" under the dates, but not the host', async () => {
+    givenSignedIn(makeAuthSession({ user: { id: 'user-1' } }))
+    const { user } = renderPage()
+
+    await user.click(await screen.findByRole('button', { name: /None of these work\? Suggest a time/ }))
+    expect(screen.getByText('Suggest a time')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Never mind' }))
+    expect(screen.queryByRole('button', { name: 'Send request' })).not.toBeInTheDocument()
+  })
+
+  it('brings "Suggest a time" back when a ?book= return finds no such time', async () => {
+    givenSignedIn(makeAuthSession({ user: { id: 'user-1' } }))
+    renderPage('/listings/listing-1?book=gone-session')
+
+    expect(await screen.findByRole('button', { name: /None of these work\? Suggest a time/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Confirm and pay/i })).not.toBeInTheDocument()
+  })
+
+  it('does not offer the host a date request on their own listing', async () => {
+    givenSignedIn(makeAuthSession({ user: { id: 'host-1' } }))
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Book' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Suggest a time/ })).not.toBeInTheDocument()
+  })
+
   it('still lets a different signed-in guest book', async () => {
     givenSignedIn(makeAuthSession({ user: { id: 'user-1' } }))
     renderPage()
@@ -1722,7 +1749,7 @@ describe('ListingDetail booking', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows the keen flow to guests when the host cannot take payments', async () => {
+  it('shows the date request flow to guests when the host cannot take payments', async () => {
     givenListing(
       makeListing({
         users: { display_name: 'Mei', avatar_url: null, stripe_payouts_enabled: false },
@@ -1733,7 +1760,7 @@ describe('ListingDetail booking', () => {
     renderPage()
 
     expect(await screen.findByText('No dates yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: "I'm keen" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Book' })).not.toBeInTheDocument()
     expect(screen.queryByText('Pick a date, then a time')).not.toBeInTheDocument()
     expect(screen.queryByText(/still setting up payouts/)).not.toBeInTheDocument()

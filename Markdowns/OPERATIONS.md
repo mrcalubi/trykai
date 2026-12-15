@@ -488,6 +488,25 @@ order by m.reported_at desc;
 
 **Setup:** none by hand. Merging applies `00063_promo_codes.sql` and `00068_promo_checkout_hold.sql` and deploys `check-promo-code` and `admin-promo-codes`, on staging and then on production.
 
+## Date requests
+
+Guests suggest up to 3 times for a listing; the host accepts one on Hosting (which opens it as a date) or declines (DECISIONS.md, 16 December). Admins with Telegram connected get "Date request: Mei asked Pris for Clay basics on …" for each new one.
+
+**Hosts not answering:** open requests, oldest first, with the host to bump:
+```sql
+select r.created_at, l.title, h.display_name as host, h.email as host_email,
+       g.display_name as guest, r.group_size, r.options
+from public.date_requests r
+join public.listings l on l.id = r.listing_id
+join public.users h on h.id = l.host_id
+join public.users g on g.id = r.guest_id
+where r.status = 'pending'
+  and cardinality(public.date_request_open_options(r.options, l.booking_cutoff_hours)) > 0
+order by r.created_at;
+```
+
+**Setup:** none by hand. Merging applies `00070_date_requests.sql` and deploys `date-requests`, on staging and then on production. Push needs the same VAPID secrets as messages; without them email and Telegram still go out.
+
 ## Production SQL
 
 Every migration, and any other SQL that writes on production.
