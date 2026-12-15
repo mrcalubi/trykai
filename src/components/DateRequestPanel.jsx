@@ -24,6 +24,9 @@ import Button from './ui/Button'
  * calendar as "None of these work? Suggest a time". The host accepts one
  * (which opens it as a date for everyone) or declines, and the guest is told
  * either way. Signed-out guests go to log in first.
+ *
+ * A host can turn requests off for a listing (00071): then there is no form
+ * or link, but a guest who already asked still sees (and can cancel) theirs.
  */
 export default function DateRequestPanel({
   listingId,
@@ -34,6 +37,7 @@ export default function DateRequestPanel({
   places = [],
   maxGuests,
   cutoffHours,
+  acceptsRequests = true,
 }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -53,7 +57,7 @@ export default function DateRequestPanel({
   const pickPlace = places.length > 1
 
   useEffect(() => {
-    if (hasDates) return undefined
+    if (hasDates || !acceptsRequests) return undefined
     let cancelled = false
     supabase.rpc('listing_keen_counts', { p_listing_ids: [listingId] }).then(({ data }) => {
       if (!cancelled) setCount(keenCountsById(data)[listingId] ?? 0)
@@ -61,7 +65,7 @@ export default function DateRequestPanel({
     return () => {
       cancelled = true
     }
-  }, [listingId, hasDates])
+  }, [listingId, hasDates, acceptsRequests])
 
   useEffect(() => {
     if (!viewerId) return undefined
@@ -194,14 +198,26 @@ export default function DateRequestPanel({
         </ul>
         {badge ? <p className="keen-panel__count">{badge}</p> : null}
         <div className="date-request__actions">
-          <button type="button" className="keen-panel__link" onClick={() => setOpen(true)} disabled={busy}>
-            Change times
-          </button>
+          {acceptsRequests ? (
+            <button type="button" className="keen-panel__link" onClick={() => setOpen(true)} disabled={busy}>
+              Change times
+            </button>
+          ) : null}
           <button type="button" className="keen-panel__link" onClick={cancel} disabled={busy}>
             Cancel request
           </button>
         </div>
         {error ? <p className="error-message">{error}</p> : null}
+      </div>
+    )
+  }
+
+  if (!acceptsRequests) {
+    if (hasDates) return null
+    return (
+      <div className="keen-panel date-request">
+        <p className="keen-panel__title">No dates yet</p>
+        <p className="keen-panel__text">{host} hasn&apos;t added dates yet. Check back soon.</p>
       </div>
     )
   }

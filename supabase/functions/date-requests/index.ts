@@ -92,7 +92,7 @@ async function send(admin: Client, callerId: string | undefined, request: SendRe
   const { data: listing } = await admin
     .from('listings')
     .select(
-      'id, title, host_id, is_active, review_status, max_guests, booking_cutoff_hours, ' +
+      'id, title, host_id, is_active, review_status, max_guests, booking_cutoff_hours, accepts_date_requests, ' +
         'users!host_id (email, full_name, display_name, is_suspended)',
     )
     .eq('id', request.listingId)

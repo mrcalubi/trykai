@@ -62,6 +62,7 @@ import {
   saveListingLocations,
 } from '../lib/listingLocations'
 import { BookingCutoffFields } from '../components/BookingCutoffFields'
+import DateRequestsToggle from '../components/DateRequestsToggle'
 import { arrivalInstructionsForSave, bookingCutoffHours } from '../lib/bookingCutoff'
 
 const DRAFT_RESTORED = 'Draft restored. Photos are not kept in drafts, so add them again.'
@@ -102,6 +103,7 @@ export default function CreateListing() {
   const photosRef = useRef(photos)
   const [previewLightbox, setPreviewLightbox] = useState(false)
   const [groupPricing, setGroupPricing] = useState(start.groupPricing)
+  const [acceptsRequests, setAcceptsRequests] = useState(start.acceptsDateRequests)
   const [addons, setAddons] = useState(start.addons)
   const [addonsAvailable, setAddonsAvailable] = useState(false)
   // Listing locations (00059): location 1 is area / fullAddress / arrivalInstructions.
@@ -189,6 +191,7 @@ export default function CreateListing() {
     setDurationChoice(values.durationChoice)
     setOtherMins(values.otherMins)
     setGroupPricing(values.groupPricing)
+    setAcceptsRequests(values.acceptsDateRequests)
     setArea(values.area)
     setFullAddress(values.fullAddress)
     setMultiLocation(values.multiLocation)
@@ -234,6 +237,7 @@ export default function CreateListing() {
       fullAddress,
       arrivalInstructions,
       bookingCutoffHours: bookingCutoff,
+      acceptsDateRequests: acceptsRequests,
       whatsProvided,
       whatToBring,
       addons,
@@ -369,6 +373,7 @@ export default function CreateListing() {
       full_address: fullAddress.trim(),
       arrival_instructions: arrivalInstructionsForSave(arrivalInstructions),
       booking_cutoff_hours: bookingCutoffHours(bookingCutoff),
+      accepts_date_requests: acceptsRequests,
       whats_provided: provided,
       what_to_bring: bring,
       photo_urls: photoUrls,
@@ -379,13 +384,19 @@ export default function CreateListing() {
       .insert(listingPayload)
       .select('id')
       .single()
-    if (listingError && /duration_mins|group_pricing|what_to_bring|arrival_instructions|booking_cutoff_hours/.test(listingError.message ?? '')) {
+    if (
+      listingError &&
+      /duration_mins|group_pricing|what_to_bring|arrival_instructions|booking_cutoff_hours|accepts_date_requests/.test(
+        listingError.message ?? '',
+      )
+    ) {
       const retry = { ...listingPayload }
       if (/duration_mins/.test(listingError.message ?? '')) delete retry.duration_mins
       if (/group_pricing/.test(listingError.message ?? '')) delete retry.group_pricing
       if (/what_to_bring/.test(listingError.message ?? '')) delete retry.what_to_bring
       if (/arrival_instructions/.test(listingError.message ?? '')) delete retry.arrival_instructions
       if (/booking_cutoff_hours/.test(listingError.message ?? '')) delete retry.booking_cutoff_hours
+      if (/accepts_date_requests/.test(listingError.message ?? '')) delete retry.accepts_date_requests
       ;({ data: created, error: listingError } = await supabase
         .from('listings')
         .insert(retry)
@@ -757,6 +768,14 @@ export default function CreateListing() {
           onChange={(next) => {
             setBookingCutoff(next)
             persistDraft({ bookingCutoffHours: next })
+          }}
+        />
+
+        <DateRequestsToggle
+          checked={acceptsRequests}
+          onChange={(next) => {
+            setAcceptsRequests(next)
+            persistDraft({ acceptsDateRequests: next })
           }}
         />
 

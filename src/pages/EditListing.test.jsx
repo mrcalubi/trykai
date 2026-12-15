@@ -717,6 +717,26 @@ describe('EditListing saving', () => {
     })
   })
 
+  it('turns date requests off from its own section, saving only that', async () => {
+    givenListing({ accepts_date_requests: true })
+    const { user } = await renderLoaded({ section: 'requests' })
+
+    const toggle = screen.getByRole('switch', { name: 'Let guests suggest dates' })
+    expect(toggle).toBeChecked()
+    expect(screen.getByText(/^How it works:/)).toBeInTheDocument()
+    await user.click(toggle)
+    await user.click(saveButton())
+
+    await waitFor(() => expect(supabase.__calls('listings', 'update')).toHaveLength(1))
+    expect(supabase.__lastCall('listings', 'update').payload).toEqual({ accepts_date_requests: false })
+  })
+
+  it('shows date requests as off on the overview', async () => {
+    givenListing({ accepts_date_requests: false })
+    await renderLoaded()
+    expect(sectionLink('Date requests')).toHaveTextContent('Off · guests book your dates only')
+  })
+
   it('saves a listing that has moved to a new address', async () => {
     const { user } = await renderLoaded({ section: 'location' })
     await user.clear(screen.getByLabelText('Area guests see'))

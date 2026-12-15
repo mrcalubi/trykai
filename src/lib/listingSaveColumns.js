@@ -28,6 +28,7 @@ export function listingColumns(values, photoUrls) {
     full_address: text(values.fullAddress),
     arrival_instructions: arrivalInstructionsForSave(values.arrivalInstructions),
     booking_cutoff_hours: bookingCutoffHours(values.bookingCutoffHours),
+    accepts_date_requests: values.acceptsDateRequests !== false,
     whats_provided: providedForSave(values.whatsProvided),
     what_to_bring: whatToBringForSave(values.whatToBring),
     photo_urls: photoUrls,

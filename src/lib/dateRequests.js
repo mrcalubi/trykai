@@ -101,3 +101,23 @@ export function acceptedLine(guestName, timeLabel, answered = 1) {
   const who = others > 0 ? `${guestName} and ${others} other${others === 1 ? '' : 's'}` : guestName
   return `${timeLabel} is open. We've told ${who} to book.`
 }
+
+/** Create and Edit listing: the switch, its line and the tip under it (00071). */
+export const DATE_REQUESTS_SETTING = Object.freeze({
+  title: 'Let guests suggest dates',
+  hint: 'Guests can ask for up to 3 times that suit them. Nothing is booked until you accept one.',
+  tip:
+    "How it works: we email you when someone asks, and message you on Telegram if it's connected. " +
+    'Accept a time on your Hosting page and it opens as a date anyone can book, and we tell the guest. ' +
+    'Turn this off if you only teach at set times. Requests already sent stay on Hosting for you to answer.',
+})
+
+/** Edit listing overview line for the Date requests section. */
+export function dateRequestsSummary(on) {
+  return on ? 'On · guests can suggest dates' : 'Off · guests book your dates only'
+}
+
+/** listings.accepts_date_requests; missing (before 00071) counts as on. */
+export function acceptsDateRequests(listing) {
+  return listing?.accepts_date_requests !== false
+}

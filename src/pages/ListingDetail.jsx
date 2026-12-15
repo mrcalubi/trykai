@@ -69,6 +69,7 @@ import Icon from '../components/ui/Icon'
 import { formatCents } from '../lib/cancellationPolicy'
 import VerifiedBadge from '../components/VerifiedBadge'
 import DateRequestPanel from '../components/DateRequestPanel'
+import { acceptsDateRequests } from '../lib/dateRequests'
 import { ClassCards } from '../components/ListingClasses'
 import BookingPickers from '../components/BookingPickers'
 import { datesMeta, matching, samePriceLine, upcoming } from '../lib/bookingPickers'
@@ -293,6 +294,7 @@ export default function ListingDetail() {
           whats_provided,
           what_to_bring,
           booking_cutoff_hours,
+          accepts_date_requests,
           host_id,
           review_status,
           users!host_id (
@@ -305,7 +307,10 @@ export default function ListingDetail() {
       let { data: listingData, error: listingError } = await withIssuedAtRetry(() =>
         supabase.from('listings').select(listingSelect).eq('id', id).eq('is_active', true).single()
       )
-      if (listingError && /group_pricing|what_to_bring|booking_cutoff_hours/.test(listingError.message ?? '')) {
+      if (
+        listingError &&
+        /group_pricing|what_to_bring|booking_cutoff_hours|accepts_date_requests/.test(listingError.message ?? '')
+      ) {
         let retrySelect = listingSelect
         if (/group_pricing/.test(listingError.message ?? '')) {
           retrySelect = retrySelect.replace(/\s*group_pricing,\n/, '\n')
@@ -315,6 +320,9 @@ export default function ListingDetail() {
         }
         if (/booking_cutoff_hours/.test(listingError.message ?? '')) {
           retrySelect = retrySelect.replace(/\s*booking_cutoff_hours,\n/, '\n')
+        }
+        if (/accepts_date_requests/.test(listingError.message ?? '')) {
+          retrySelect = retrySelect.replace(/\s*accepts_date_requests,\n/, '\n')
         }
         ;({ data: listingData, error: listingError } = await withIssuedAtRetry(() =>
           supabase
@@ -1819,6 +1827,7 @@ export default function ListingDetail() {
                 places={multiPlace ? places.active : []}
                 maxGuests={listing.max_guests}
                 cutoffHours={cutoffHours}
+                acceptsRequests={acceptsDateRequests(listing)}
               />
             )}
 
@@ -1863,6 +1872,7 @@ export default function ListingDetail() {
                     places={multiPlace ? places.active : []}
                     maxGuests={listing.max_guests}
                     cutoffHours={cutoffHours}
+                    acceptsRequests={acceptsDateRequests(listing)}
                   />
                 )}
               </>

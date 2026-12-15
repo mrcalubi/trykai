@@ -10498,6 +10498,17 @@ body:has(.edit-profile__bar) .site-footer {
   color: var(--navy);
 }
 
+/* Create and Edit listing: the date requests switch and its tip (00071). */
+.date-requests-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.date-requests-setting__tip {
+  margin: 0;
+}
+
 /* Hosting: open requests on a listing, each time with its own Accept. */
 .host-requests {
   margin: 12px 0 0;
