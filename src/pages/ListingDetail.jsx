@@ -68,7 +68,7 @@ import { normalisePromoCode, promoRequestedCents, withPromo } from '../lib/promo
 import Icon from '../components/ui/Icon'
 import { formatCents } from '../lib/cancellationPolicy'
 import VerifiedBadge from '../components/VerifiedBadge'
-import KeenPanel from '../components/KeenPanel'
+import DateRequestPanel from '../components/DateRequestPanel'
 import { ClassCards } from '../components/ListingClasses'
 import BookingPickers from '../components/BookingPickers'
 import { datesMeta, matching, samePriceLine, upcoming } from '../lib/bookingPickers'
@@ -1804,7 +1804,16 @@ export default function ListingDetail() {
               <p className="empty-state">No upcoming sessions yet. Add dates from your Hosting tab.</p>
             )}
             {!publicSessionRange && !isOwnListing && (
-              <KeenPanel listingId={id} hostName={hostName} viewerId={viewerId} />
+              <DateRequestPanel
+                key={id}
+                listingId={id}
+                hostName={hostName}
+                viewerId={viewerId}
+                classes={activeTypes}
+                places={multiPlace ? places.active : []}
+                maxGuests={listing.max_guests}
+                cutoffHours={cutoffHours}
+              />
             )}
 
             {publicSessionRange && !checkoutSessionId && hasPickers ? (
@@ -1836,6 +1845,19 @@ export default function ListingDetail() {
                   />
                 </div>
                 <div className="session-day">{renderDaySessions()}</div>
+                {isOwnListing ? null : (
+                  <DateRequestPanel
+                    key={`${id}-dates`}
+                    listingId={id}
+                    hostName={hostName}
+                    viewerId={viewerId}
+                    hasDates
+                    classes={activeTypes}
+                    places={multiPlace ? places.active : []}
+                    maxGuests={listing.max_guests}
+                    cutoffHours={cutoffHours}
+                  />
+                )}
               </>
             )}
 

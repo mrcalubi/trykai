@@ -1484,6 +1484,110 @@ export function dateOpenedGuestHtml(options: {
   )
 }
 
+// ---------------------------------------------------------------------------
+// Date requests (00069): a guest suggests up to 3 times, the host answers.
+// ---------------------------------------------------------------------------
+
+export function dateRequestHostSubject(guestName: string, listingTitle: string): string {
+  return `${guestName || 'A guest'} asked for a date: ${listingTitle}`
+}
+
+/** To the host when a guest suggests times. Accept or decline on Hosting. */
+export function dateRequestHostHtml(options: {
+  hostName?: string | null
+  guestName: string
+  listingTitle: string
+  timeLabels: string[]
+  groupSize: number
+  className?: string | null
+  placeName?: string | null
+  siteUrl?: string
+}): string {
+  const siteUrl = emailSiteUrl(options.siteUrl)
+  const guest = options.guestName || 'A guest'
+  const times = options.timeLabels
+    .map((label) => `<li style="margin:0 0 4px;">${escapeHtml(label)}</li>`)
+    .join('')
+  const people = Math.max(1, Number(options.groupSize) || 1)
+  return wrapEmail(
+    `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    ${emailHeading(`${guest} would like a date`)}
+    <p style="margin:0 0 12px;">${escapeHtml(guest)} wants to try ${escapeHtml(options.listingTitle)} and suggested ${options.timeLabels.length === 1 ? 'this time' : 'these times'}:</p>
+    <ul style="margin:0 0 16px;padding-left:20px;">${times}</ul>
+    ${detailRows([
+      ['Group', escapeHtml(guestCountLabel(people))],
+      ['Class', options.className ? escapeHtml(options.className) : ''],
+      ['Place', options.placeName ? escapeHtml(options.placeName) : ''],
+    ])}
+    <p style="margin:0 0 8px;">Accept one and we'll open it as a date and tell ${escapeHtml(guest)} to book. Anyone else can book the other spots.</p>
+    ${primaryButton(`${siteUrl}/hosting`, 'Accept or decline')}
+    ${emailSignOff('see-you')}
+    `,
+    siteUrl,
+    `${guest} suggested ${options.timeLabels.length === 1 ? 'a time' : `${options.timeLabels.length} times`} for ${options.listingTitle}.`,
+  )
+}
+
+export function dateRequestAcceptedGuestSubject(hostName: string, timeLabel: string): string {
+  return `${hostName || 'Your host'} said yes: ${timeLabel}`
+}
+
+/** To each guest whose request a newly opened date answers. Links straight to checkout. */
+export function dateRequestAcceptedGuestHtml(options: {
+  guestName?: string | null
+  hostName?: string | null
+  listingTitle: string
+  listingId: string
+  sessionId: string
+  timeLabel: string
+  siteUrl?: string
+}): string {
+  const siteUrl = emailSiteUrl(options.siteUrl)
+  const host = options.hostName || 'Your host'
+  const bookUrl =
+    `${siteUrl}/listings/${encodeURIComponent(options.listingId)}?book=${encodeURIComponent(options.sessionId)}`
+  return wrapEmail(
+    `
+    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
+    ${emailHeading(options.listingTitle)}
+    <p style="margin:0 0 12px;">Good news: ${escapeHtml(host)} said yes and opened <strong>${escapeHtml(options.timeLabel)}</strong>.</p>
+    <p style="margin:0 0 8px;">Your spot isn't held yet. Others can book it too, so book soon.</p>
+    ${primaryButton(bookUrl, 'Book your spot')}
+    <p style="margin:0;font-size:13px;color:${EMAIL_COLORS.muted};">You're getting this because you asked ${escapeHtml(host)} for a date.</p>
+    ${emailSignOff('see-you')}
+    `,
+    siteUrl,
+    `${host} opened ${options.timeLabel} for ${options.listingTitle}. Book your spot.`,
+  )
+}
+
+export function dateRequestDeclinedGuestSubject(hostName: string, listingTitle: string): string {
+  return `${hostName || 'Your host'} can't make those times for ${listingTitle}`
+}
+
+export function dateRequestDeclinedGuestHtml(options: {
+  guestName?: string | null
+  hostName?: string | null
+  listingTitle: string
+  listingId: string
+  siteUrl?: string
+}): string {
+  const siteUrl = emailSiteUrl(options.siteUrl)
+  const host = options.hostName || 'Your host'
+  return wrapEmail(
+    `
+    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
+    ${emailHeading(options.listingTitle)}
+    <p style="margin:0 0 12px;">${escapeHtml(host)} can't make the times you suggested. Other times might work, or you can ask ${escapeHtml(host)} what suits.</p>
+    ${primaryButton(`${siteUrl}/listings/${encodeURIComponent(options.listingId)}`, 'Suggest other times')}
+    ${emailSignOff('take-care')}
+    `,
+    siteUrl,
+    `${host} can't make those times. Suggest others?`,
+  )
+}
+
 /** Hosts see only their payout, never a guest's payment or refund. */
 export function hostPayoutLine(cents: number): string {
   if (cents > 0) return `You'll receive ${formatCents(cents)}`

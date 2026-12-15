@@ -10346,6 +10346,221 @@ body:has(.edit-profile__bar) .site-footer {
   cursor: pointer;
 }
 
+/* Date requests (00069): up to 3 suggested times, in the same card. */
+.date-request--inline,
+.date-request--answered {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.date-request__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.date-request__row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.date-request__row:focus-within {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(22, 38, 75, 0.12);
+}
+
+.date-request__field {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.date-request__field--time {
+  flex: 0 0 auto;
+  width: 136px;
+  border-left: 1px solid var(--border);
+}
+
+.date-request__field .input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 10px;
+  font-size: 15px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.date-request__field .input:focus {
+  box-shadow: none;
+}
+
+.date-request__remove {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin-right: 4px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.date-request__remove:hover {
+  background: var(--sand);
+}
+
+.date-request__add {
+  margin-top: -4px;
+}
+
+.date-request__select {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.date-request__select .keen-panel__label {
+  margin: 0;
+}
+
+.date-request__times {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.date-request__times li {
+  padding: 10px 12px;
+  font-weight: 600;
+  color: var(--navy);
+  background: var(--sand);
+  border-radius: var(--radius-sm);
+}
+
+.date-request__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.date-request__note {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.date-request__open {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 16px 0 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.date-request--answered .date-request__open {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.date-request__open span {
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: underline;
+}
+
+.date-request__answered {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* Hosting: open requests on a listing, each time with its own Accept. */
+.host-requests {
+  margin: 12px 0 0;
+  padding: 12px;
+  background: var(--coral-soft);
+  border-radius: var(--radius-sm);
+}
+
+.host-requests__title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--coral-ink);
+}
+
+.host-requests__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.host-requests__item {
+  padding: 12px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+}
+
+.host-requests__who {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.host-requests__times {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.host-requests__time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  color: var(--navy);
+}
+
+.host-requests__time .btn {
+  min-height: 36px;
+  padding: 6px 14px;
+}
+
+.host-requests__decline {
+  margin-top: 8px;
+}
+
 /* Shared availability (00033): a session set aside because the host is booked elsewhere. */
 /* Host-only notice on their own listing while it waits for review (00036). */
 .detail-review-banner {

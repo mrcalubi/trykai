@@ -158,9 +158,9 @@ describe('initAnalytics and track', () => {
   it('accepts a module without a default export', async () => {
     const posthog = fakePosthog()
     initAnalytics({ VITE_POSTHOG_KEY: 'k' }, async () => ({ posthog }))
-    track(EVENTS.imKeen)
+    track(EVENTS.dateRequested)
     await flush()
-    expect(posthog.capture).toHaveBeenCalledWith('im_keen', {})
+    expect(posthog.capture).toHaveBeenCalledWith('date_requested', {})
   })
 
   it('refuses unknown event names', async () => {

@@ -43,6 +43,12 @@ import {
   keenHostSubject,
   dateOpenedGuestHtml,
   dateOpenedGuestSubject,
+  dateRequestAcceptedGuestHtml,
+  dateRequestAcceptedGuestSubject,
+  dateRequestDeclinedGuestHtml,
+  dateRequestDeclinedGuestSubject,
+  dateRequestHostHtml,
+  dateRequestHostSubject,
   EMAIL_COLORS,
   EMAIL_LOGO_URL,
   EMAIL_SOCIAL_ICON_URLS,
@@ -2003,5 +2009,78 @@ describe('two-way review emails', () => {
 describe('inbox preview text', () => {
   it('pads the preview long enough that the body is not pulled in after it', () => {
     expect(PREHEADER_PADDING.match(/&#847;&zwnj;&nbsp;/g)).toHaveLength(160)
+  })
+})
+
+describe('date request emails (00069)', () => {
+  it('asks the host to accept or decline, naming the times, group, class and place', () => {
+    expect(dateRequestHostSubject('Mei', 'Clay basics')).toBe('Mei asked for a date: Clay basics')
+    expect(dateRequestHostSubject('', 'Clay basics')).toBe('A guest asked for a date: Clay basics')
+    const html = dateRequestHostHtml({
+      hostName: 'Pris',
+      guestName: 'Mei',
+      listingTitle: 'Clay <basics>',
+      timeLabels: ['Sun, 20 Dec at 2:00 pm', 'Mon, 21 Dec at 7:00 pm'],
+      groupSize: 2,
+      className: 'Wheel',
+      placeName: 'Tampines',
+      siteUrl: 'https://trykai.sg',
+    })
+    expect(html).toContain('Hi Pris,')
+    expect(html).toContain('Mei would like a date')
+    expect(html).toContain('Clay &lt;basics&gt;')
+    expect(html).toContain('suggested these times')
+    expect(html).toContain('Sun, 20 Dec at 2:00 pm')
+    expect(html).toContain('Mon, 21 Dec at 7:00 pm')
+    expect(html).toContain('2 guests')
+    expect(html).toContain('Wheel')
+    expect(html).toContain('Tampines')
+    expect(html).toContain('href="https://trykai.sg/hosting"')
+    expect(html).toContain('Accept or decline')
+  })
+
+  it('leaves out the class and place when there is no choice', () => {
+    const html = dateRequestHostHtml({ guestName: '', listingTitle: 'Clay', timeLabels: ['Sun'], groupSize: 0 })
+    expect(html).toContain('A guest would like a date')
+    expect(html).toContain('suggested this time')
+    expect(html).toContain('1 guest')
+    expect(html).not.toContain('>Class<')
+    expect(html).not.toContain('>Place<')
+  })
+
+  it('tells the guest the host said yes, with a link straight to checkout', () => {
+    expect(dateRequestAcceptedGuestSubject('Pris', 'Sun, 20 Dec at 2:00 pm')).toBe('Pris said yes: Sun, 20 Dec at 2:00 pm')
+    expect(dateRequestAcceptedGuestSubject('', 'Sun')).toBe('Your host said yes: Sun')
+    const html = dateRequestAcceptedGuestHtml({
+      guestName: 'Mei',
+      hostName: 'Pris',
+      listingTitle: 'Clay basics',
+      listingId: 'listing-1',
+      sessionId: 'session 9',
+      timeLabel: 'Sun, 20 Dec at 2:00 pm',
+      siteUrl: 'https://trykai.sg',
+    })
+    expect(html).toContain('Hi Mei,')
+    expect(html).toContain('Pris said yes and opened <strong>Sun, 20 Dec at 2:00 pm</strong>')
+    expect(html).toContain('href="https://trykai.sg/listings/listing-1?book=session%209"')
+    expect(html).toContain("Your spot isn't held yet")
+    const anon = dateRequestAcceptedGuestHtml({ listingTitle: 'Clay', listingId: 'l', sessionId: 's', timeLabel: 'Sun' })
+    expect(anon).toContain('Your host said yes')
+  })
+
+  it('tells the guest the host cannot make it, with a way to suggest other times', () => {
+    expect(dateRequestDeclinedGuestSubject('Pris', 'Clay basics')).toBe("Pris can't make those times for Clay basics")
+    expect(dateRequestDeclinedGuestSubject('', 'Clay')).toBe("Your host can't make those times for Clay")
+    const html = dateRequestDeclinedGuestHtml({
+      guestName: 'Mei',
+      hostName: 'Pris',
+      listingTitle: 'Clay basics',
+      listingId: 'listing-1',
+      siteUrl: 'https://trykai.sg',
+    })
+    expect(html).toContain("Pris can't make the times you suggested")
+    expect(html).toContain('href="https://trykai.sg/listings/listing-1"')
+    expect(html).toContain('Suggest other times')
+    expect(dateRequestDeclinedGuestHtml({ listingTitle: 'Clay', listingId: 'l' })).toContain("Your host can't make")
   })
 })

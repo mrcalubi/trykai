@@ -29,7 +29,7 @@ export const EVENTS = Object.freeze({
   promoApplied: 'promo_applied',
   bookingPaid: 'booking_paid',
   signupCompleted: 'signup_completed',
-  imKeen: 'im_keen',
+  dateRequested: 'date_requested',
   inviteFriendShared: 'invite_friend_shared',
   listingStarted: 'listing_started',
   listingSubmitted: 'listing_submitted',
