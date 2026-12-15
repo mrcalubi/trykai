@@ -570,6 +570,8 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 | `00059` (listing locations) | Not applied | Not applied | **Apply on staging, then run `supabase/tests/listing_locations_check.sql` (begin/rollback); production before merging the release that adds the Locations editor.** Needs `00050` and `00056`. Gives every listing one location from its own area, address and directions, and every session that location; nothing visible changes. Replaces `add_listing_session` (adds an optional `p_location_id`; old calls still work), `reject_overlapping_session`, `edit_open_session`, `apply_host_session_hold`, `listing_address` and `listing_arrival_instructions`, and adds a 6-argument `host_booked_overlap`. Stops at `set not null` if a session has no listing (none should). |
 | `00060` (listing locations, guests) | Not applied | Not applied | **Apply after `00059`, then run `supabase/tests/listing_locations_guests_check.sql` (begin/rollback); production before merging the release with the guest location picker.** Redefines `join_preview` (the invite shows the booked place's area), `companion_booking` and `my_companion_bookings` (sessions carry `location_id`). Same signatures and grants. |
 
+| `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
+
 Earlier migrations are assumed applied on both, since these build on them.
 
 ---
