@@ -1,31 +1,25 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AnnouncementBar from './AnnouncementBar'
-import { supabase } from '../lib/supabase'
+import Footer from './Footer'
 
-vi.mock('../lib/supabase')
-
-const BASE = {
-  id: 'tiktok',
-  text: 'Add your TikTok to your profile',
-  short: 'Add your TikTok',
-  startsAt: '2026-12-16T00:00:00+08:00',
-  endsAt: '2027-01-06T00:00:00+08:00',
-}
-
-function renderAt(path, announcements) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <AnnouncementBar announcements={announcements} />
-      <Routes>
-        <Route path="*" element={null} />
-        <Route path="/settings" element={<p>Settings page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  )
-}
+const LIST = [
+  {
+    id: 'tiktok',
+    kind: 'update',
+    date: '2026-12-15',
+    title: 'Follow TryKai on TikTok',
+    short: 'Follow us on TikTok',
+    body: 'New sessions and hosts.',
+    icon: 'tiktok',
+    link: { href: 'https://www.tiktok.com/@trykai.sg', label: '@trykai.sg' },
+  },
+  { id: 'promo', kind: 'update', date: '2026-12-10', title: 'Promo codes', link: { to: '/settings', label: 'See' } },
+  { id: 'wip', kind: 'inProgress', title: 'Messages', body: 'Chat with your host.' },
+  { id: 'fix', kind: 'fix', date: '2026-12-14', title: 'TikTok links open the right account.' },
+]
 
 // Node's own experimental localStorage hides jsdom's (see analytics.test.js).
 function memoryStorage() {
@@ -38,166 +32,161 @@ function memoryStorage() {
   }
 }
 
-function signIn(id = 'user-1') {
-  supabase.auth.getSession.mockResolvedValue({ data: { session: { user: { id } } }, error: null })
+function renderAt(path, announcements = LIST, { footer = false } = {}) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AnnouncementBar announcements={announcements} />
+      <Routes>
+        <Route path="*" element={null} />
+        <Route path="/settings" element={<p>Settings page</p>} />
+      </Routes>
+      {footer ? <Footer /> : null}
+    </MemoryRouter>,
+  )
 }
 
+const bar = () => screen.queryByRole('complementary', { name: "What's new" })
+
 describe('AnnouncementBar', () => {
+  let user
+
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-20T04:00:00Z') })
-    supabase.__reset()
     Object.defineProperty(window, 'localStorage', { value: memoryStorage(), configurable: true })
+    user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('shows nothing and reads nothing when no announcement is live', () => {
-    const { container } = renderAt('/', [])
-    expect(container.querySelector('.announcement-bar')).toBeNull()
-    expect(supabase.auth.getSession).not.toHaveBeenCalled()
-    expect(supabase.rpc).not.toHaveBeenCalled()
+  it('previews the newest update with long and phone lines', () => {
+    renderAt('/listings/abc')
+    expect(bar()).toBeInTheDocument()
+    expect(screen.getByText('Follow TryKai on TikTok')).toBeInTheDocument()
+    expect(screen.getByText('Follow us on TikTok')).toHaveClass('announcement-bar__text--short')
+    expect(within(bar()).getByRole('button', { name: /Follow TryKai on TikTok.*What’s new/ })).toHaveAttribute(
+      'aria-haspopup',
+      'dialog',
+    )
+    expect(document.querySelector('.announcement-bar .social-glyph')).not.toBeNull()
   })
 
-  it('shows the long and phone lines on guest pages only', () => {
-    renderAt('/listings/abc', [BASE])
-    expect(screen.getByRole('complementary', { name: "What's new" })).toBeInTheDocument()
-    expect(screen.getByText('Add your TikTok to your profile')).toBeInTheDocument()
-    expect(screen.getByText('Add your TikTok')).toHaveAttribute('aria-hidden', 'true')
-    expect(supabase.auth.getSession).not.toHaveBeenCalled()
-  })
-
-  it('stays away from pages it was not set for', () => {
-    const { container } = renderAt('/settings', [BASE])
-    expect(container.querySelector('.announcement-bar')).toBeNull()
-  })
-
-  it('expands the details and follows the link, closing it for good', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const announcement = {
-      ...BASE,
-      details: 'Guests can now open your TikTok from your profile.',
-      link: { to: '/settings', label: 'Edit profile' },
-    }
-    renderAt('/', [announcement])
-    const toggle = screen.getByRole('button', { name: /Add your TikTok to your profile/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText(/Guests can now open/)).not.toBeInTheDocument()
-
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/Guests can now open/)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('link', { name: 'Edit profile' }))
-    expect(screen.getByText('Settings page')).toBeInTheDocument()
-    expect(screen.queryByRole('complementary', { name: "What's new" })).not.toBeInTheDocument()
-    expect(window.localStorage.getItem('trykai:announcement-closed:tiktok')).toBe('1')
-  })
-
-  it('makes the whole bar the link when there are no details', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    renderAt('/', [{ ...BASE, link: { to: '/settings', label: 'Edit profile' } }])
-    await user.click(screen.getByRole('link', { name: /Add your TikTok to your profile.*Edit profile/ }))
-    expect(screen.getByText('Settings page')).toBeInTheDocument()
-  })
-
-  it('opens another site in a new tab, with a TikTok glyph', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    renderAt('/', [
-      {
-        ...BASE,
-        text: 'Follow TryKai on TikTok',
-        icon: 'tiktok',
-        link: { href: 'https://www.tiktok.com/@trykai.sg', label: '@trykai.sg' },
-      },
-    ])
-    const link = screen.getByRole('link', { name: /Follow TryKai on TikTok.*@trykai\.sg.*opens in a new tab/ })
-    expect(link).toHaveAttribute('href', 'https://www.tiktok.com/@trykai.sg')
-    expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(link.querySelector('.social-glyph')).not.toBeNull()
-    link.addEventListener('click', (event) => event.preventDefault())
-    await user.click(link)
-    expect(screen.queryByRole('complementary', { name: "What's new" })).not.toBeInTheDocument()
-  })
-
-  it('remembers Close across visits', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const first = renderAt('/', [BASE])
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('complementary', { name: "What's new" })).not.toBeInTheDocument()
+  it('shows nothing on pages it is not for, or with no recent update', () => {
+    const first = renderAt('/settings')
+    expect(bar()).not.toBeInTheDocument()
     first.unmount()
-
-    const { container } = renderAt('/', [BASE])
-    expect(container.querySelector('.announcement-bar')).toBeNull()
+    renderAt('/', LIST.slice(2))
+    expect(bar()).not.toBeInTheDocument()
   })
 
-  it('shows the next one after the first is closed', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    renderAt('/', [BASE, { ...BASE, id: 'next', text: 'Message your host before booking' }])
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.getByText('Message your host before booking')).toBeInTheDocument()
+  it('opens the card with Updates, In progress and Bug fixes', async () => {
+    renderAt('/')
+    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    const dialog = screen.getByRole('dialog', { name: 'What’s new' })
+    const headings = within(dialog).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(headings).toEqual(['Updates', 'In progress', 'Bug fixes'])
+    expect(within(dialog).getByText('15 Dec')).toBeInTheDocument()
+    expect(within(dialog).getByText('Chat with your host.')).toBeInTheDocument()
+    expect(within(dialog).getByText('TikTok links open the right account.')).toBeInTheDocument()
+    const tiktok = within(dialog).getByRole('link', { name: /@trykai\.sg.*opens in a new tab/ })
+    expect(tiktok).toHaveAttribute('href', 'https://www.tiktok.com/@trykai.sg')
+    expect(tiktok).toHaveAttribute('target', '_blank')
+    expect(tiktok).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus()
+    expect(document.body.style.overflow).toBe('hidden')
   })
 
-  it('still shows when this browser cannot store Close', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  it('closes the card with Escape, the close button or the backdrop, and gives focus back', async () => {
+    renderAt('/')
+    const opener = screen.getByRole('button', { name: /What’s new/ })
+    await user.click(opener)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
+    expect(document.body.style.overflow).toBe('')
+
+    await user.click(opener)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(opener)
+    await user.click(document.querySelector('.confirm-dialog-backdrop'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps Tab inside the card', async () => {
+    renderAt('/')
+    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    const dialog = screen.getByRole('dialog')
+    const close = within(dialog).getByRole('button', { name: 'Close' })
+    const last = within(dialog).getByRole('link', { name: 'See' })
+    await user.tab({ shift: true })
+    expect(last).toHaveFocus()
+    await user.tab()
+    expect(close).toHaveFocus()
+  })
+
+  it('follows a TryKai link and closes the card', async () => {
+    renderAt('/')
+    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    await user.click(screen.getByRole('link', { name: 'See' }))
+    expect(screen.getByText('Settings page')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('counts opening the card as seen: the bar stays for this visit, gone on the next', async () => {
+    const first = renderAt('/')
+    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    await user.keyboard('{Escape}')
+    expect(bar()).toBeInTheDocument()
+    expect(window.localStorage.getItem('trykai:announcement-closed:tiktok')).toBe('1')
+    first.unmount()
+    renderAt('/')
+    expect(bar()).not.toBeInTheDocument()
+  })
+
+  it('hides the preview for good with Close', async () => {
+    const first = renderAt('/')
+    await user.click(within(bar()).getByRole('button', { name: 'Close' }))
+    expect(bar()).not.toBeInTheDocument()
+    first.unmount()
+    renderAt('/')
+    expect(bar()).not.toBeInTheDocument()
+  })
+
+  it('still works when this browser cannot store anything', async () => {
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
       get() {
         throw new Error('blocked')
       },
     })
-    renderAt('/', [BASE])
-    await user.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('complementary', { name: "What's new" })).not.toBeInTheDocument()
+    renderAt('/')
+    await user.click(within(bar()).getByRole('button', { name: 'Close' }))
+    expect(bar()).not.toBeInTheDocument()
   })
 
-  it('hides after endsAt', () => {
-    vi.setSystemTime(new Date('2027-01-06T00:00:00+08:00'))
-    const { container } = renderAt('/', [BASE])
-    expect(container.querySelector('.announcement-bar')).toBeNull()
+  it('opens the card from the footer on any page, even with no preview', async () => {
+    renderAt('/settings', LIST, { footer: true })
+    expect(bar()).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'What’s new' }))
+    expect(screen.getByRole('dialog', { name: 'What’s new' })).toBeInTheDocument()
   })
 
-  it('appears at startsAt in a tab left open', async () => {
-    vi.setSystemTime(new Date('2026-12-15T23:59:30+08:00'))
-    const { container } = renderAt('/', [BASE])
-    expect(container.querySelector('.announcement-bar')).toBeNull()
+  it('says so when there is nothing to show', async () => {
+    renderAt('/settings', [], { footer: true })
+    await user.click(screen.getByRole('button', { name: 'What’s new' }))
+    expect(screen.getByText('Nothing new right now.')).toBeInTheDocument()
+  })
+
+  it('previews a new update from its day in a tab left open', async () => {
+    vi.setSystemTime(new Date('2026-12-24T23:59:30+08:00'))
+    renderAt('/', [...LIST, { id: 'xmas', kind: 'update', date: '2026-12-25', title: 'Christmas sessions' }])
+    expect(screen.getByText('Follow TryKai on TikTok')).toBeInTheDocument()
     await act(async () => {
       vi.advanceTimersByTime(60_000)
     })
-    expect(screen.getByText('Add your TikTok to your profile')).toBeInTheDocument()
-  })
-
-  it('shows signed-in lines only once the session says so', async () => {
-    signIn()
-    renderAt('/', [{ ...BASE, audience: 'signedIn' }])
-    expect(await screen.findByText('Add your TikTok to your profile')).toBeInTheDocument()
-    expect(supabase.rpc).not.toHaveBeenCalled()
-  })
-
-  it('keeps signed-in lines from signed-out visitors', async () => {
-    const { container } = renderAt('/', [{ ...BASE, audience: 'signedIn' }])
-    await waitFor(() => expect(supabase.auth.getSession).toHaveBeenCalled())
-    expect(container.querySelector('.announcement-bar')).toBeNull()
-  })
-
-  it('shows host lines to hosts only, reading my_account', async () => {
-    signIn()
-    supabase.rpc.mockResolvedValue({ data: [{ is_host: true }], error: null })
-    renderAt('/', [{ ...BASE, audience: 'hosts', text: 'Add dates in bulk' }])
-    expect(await screen.findByText('Add dates in bulk')).toBeInTheDocument()
-    expect(supabase.rpc).toHaveBeenCalledWith('my_account')
-  })
-
-  it('falls through to an everyone line for a guest who is not a host', async () => {
-    signIn()
-    supabase.rpc.mockResolvedValue({ data: [{ is_host: false }], error: null })
-    renderAt('/', [
-      { ...BASE, id: 'hosts', audience: 'hosts', text: 'Add dates in bulk' },
-      { ...BASE, id: 'all', text: 'Message your host before booking' },
-    ])
-    expect(await screen.findByText('Message your host before booking')).toBeInTheDocument()
-    expect(screen.queryByText('Add dates in bulk')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Christmas sessions')[0]).toBeInTheDocument()
   })
 })

@@ -1,139 +1,148 @@
 import { TRYKAI_SOCIALS } from './socials'
 
 /**
- * Update announcements: one short line under the nav (AnnouncementBar,
- * DECISIONS.md, 15 December 2026). Add an entry here and deploy; no migration.
+ * What's new (DECISIONS.md, 15 and 16 December 2026). One list, three
+ * sections in the card: Updates, In progress, Bug fixes. The newest Update
+ * is previewed in the bar under the nav for PREVIEW_DAYS; tapping the bar,
+ * or "What's new" in the footer, opens the card. Add an entry and deploy;
+ * no migration.
  *
  * Rules of thumb:
- * - Only for something a user can now do. Small fixes are not announced.
- * - Lead with the action: "Add your TikTok to your profile", not "We've
- *   updated profiles". `short` must fit a 360px phone (about 30 characters).
- * - Two to three weeks between `startsAt` and `endsAt`. One live at a time:
- *   if two overlap, the first one in the list wins.
- * - Never reuse an `id`: closing hides that id for good on that browser.
- *   Changing the copy of a live announcement? Give it a new id only if people
- *   who closed it should see it again.
+ * - Updates: something a user can now do. Lead with the action ("Follow
+ *   TryKai on TikTok", not "We've updated our socials").
+ * - In progress: only what is really being built and safe to say out loud.
+ *   Move it to Updates (new id) when it ships.
+ * - Bug fixes: one line a guest or host would notice. Internal fixes stay out.
+ * - Never reuse an `id`: closing the bar hides that id for good on a browser.
+ * - The bar's phone line (`short`, else `title`) must fit a 360px phone:
+ *   34 characters at most.
  *
  * Fields:
- *   id        unique, e.g. '2026-12-tiktok-profile'
- *   text      the line on tablets and desktops
- *   short     the line on phones (optional; falls back to `text`)
- *   icon      an Icon name, or 'tiktok' / 'instagram' (optional; defaults to 'sparkle')
- *   details   one or two sentences shown when the bar is tapped (optional)
- *   link      { to: '/settings', label: 'Edit profile' } for a TryKai page, or
- *             { href: 'https://…', label: '@trykai.sg' } for another site, which
- *             opens in a new tab (optional)
- *   startsAt  ISO time with +08:00; shown from then
- *   endsAt    ISO time with +08:00; hidden from then
- *   pages     path prefixes it shows on (optional; defaults to GUEST_PAGES).
- *             '/' means the home page only; ['*'] means every page.
- *   audience  'everyone' (default), 'signedIn', 'signedOut' or 'hosts'
- *
- * Example:
- *   {
- *     id: '2026-12-tiktok-profile',
- *     text: 'Add your TikTok to your profile',
- *     short: 'Add your TikTok',
- *     details: 'Guests can now open your TikTok from your profile, next to Instagram.',
- *     link: { to: '/settings', label: 'Edit profile' },
- *     startsAt: '2026-12-16T00:00:00+08:00',
- *     endsAt: '2027-01-06T00:00:00+08:00',
- *     audience: 'signedIn',
- *   }
+ *   id      unique, e.g. '2026-12-follow-tiktok'
+ *   kind    'update', 'inProgress' or 'fix'
+ *   date    'YYYY-MM-DD', Singapore day it shipped. Required for updates and
+ *           fixes; not shown before that day. In progress items have none.
+ *   title   one line
+ *   body    a sentence or two under the title (optional)
+ *   short   the bar's line on phones, updates only (optional)
+ *   icon    an Icon name, or 'tiktok' / 'instagram', for the bar (optional)
+ *   link    { to: '/settings', label: 'Edit profile' } for a TryKai page, or
+ *           { href: 'https://…', label: '@trykai.sg' } for another site,
+ *           opened in a new tab (optional; shown in the card)
  */
 export const ANNOUNCEMENTS = [
-  // Newest first. Leave past ones here for a while as a record, or delete them.
+  // Newest first within each kind. Prune old ones every so often.
   {
     id: '2026-12-follow-tiktok',
-    text: 'Follow TryKai on TikTok',
+    kind: 'update',
+    date: '2026-12-15',
+    title: 'Follow TryKai on TikTok',
     short: 'Follow us on TikTok',
+    body: 'New sessions, hosts and behind-the-scenes clips.',
     icon: 'tiktok',
     link: { href: TRYKAI_SOCIALS.tiktok, label: '@trykai.sg' },
-    startsAt: '2026-12-15T00:00:00+08:00',
-    endsAt: '2027-01-05T00:00:00+08:00',
+  },
+  {
+    id: '2026-12-promo-codes',
+    kind: 'update',
+    date: '2026-12-10',
+    title: 'Promo codes at checkout',
+    body: 'Got a code? Tap "Add a promo code" under the total and the discount comes off before you pay.',
+  },
+  {
+    id: 'in-progress-messages',
+    kind: 'inProgress',
+    title: 'Messages',
+    body: 'Ask a host a question before you book, and chat about your booking in one place.',
+  },
+  {
+    id: '2026-12-fix-tiktok-link',
+    kind: 'fix',
+    date: '2026-12-14',
+    title: 'TikTok links in our footer and emails now open the right account.',
+  },
+  {
+    id: '2026-12-fix-promo-abandoned',
+    kind: 'fix',
+    date: '2026-12-14',
+    title: 'A promo code from a checkout you left can be used again straight away.',
+  },
+  {
+    id: '2026-12-fix-login-checkout',
+    kind: 'fix',
+    date: '2026-12-10',
+    title: 'Logging in while booking keeps the time you picked and takes you back to checkout.',
   },
 ]
 
-/** Browse, listing and profile pages: where the launch banner used to show. */
-export const GUEST_PAGES = ['/', '/listings/', '/u/']
+export const SECTIONS = [
+  { kind: 'update', title: 'Updates' },
+  { kind: 'inProgress', title: 'In progress' },
+  { kind: 'fix', title: 'Bug fixes' },
+]
 
-export const AUDIENCES = ['everyone', 'signedIn', 'signedOut', 'hosts']
+/** How long the newest update stays in the bar. */
+export const PREVIEW_DAYS = 21
+/** Browse, listing and profile pages: where the bar shows. */
+export const PREVIEW_PAGES = ['/', '/listings/', '/u/']
+/** Footer and bar both open the card through this window event. */
+export const OPEN_WHATS_NEW_EVENT = 'trykai:open-whats-new'
 
+const KINDS = SECTIONS.map((section) => section.kind)
 const DISMISS_PREFIX = 'trykai:announcement-closed:'
+const DAY_MS = 86_400_000
 
 export function dismissKey(id) {
   return `${DISMISS_PREFIX}${id}`
 }
 
-export function showsOnPage(pages, pathname) {
-  const list = pages && pages.length ? pages : GUEST_PAGES
-  return list.some((page) => {
-    if (page === '*') return true
-    if (page === '/') return pathname === '/'
-    return pathname === page || pathname.startsWith(page)
-  })
+export function openWhatsNew() {
+  window.dispatchEvent(new Event(OPEN_WHATS_NEW_EVENT))
 }
 
-function isLive(item, now) {
-  const start = Date.parse(item.startsAt)
-  const end = Date.parse(item.endsAt)
-  if (Number.isNaN(start) || Number.isNaN(end)) return false
-  return now >= start && now < end
+export function showsPreviewOn(pathname) {
+  return PREVIEW_PAGES.some((page) => (page === '/' ? pathname === '/' : pathname.startsWith(page)))
 }
 
-/**
- * Whether this viewer may see it. `viewer` is { signedIn, isHost } with
- * `null` for a value still loading: an audience that depends on it waits,
- * so the bar never shows to the wrong person and then vanishes.
- */
-export function matchesAudience(audience = 'everyone', viewer = {}) {
-  const { signedIn = null, isHost = null } = viewer
-  switch (audience) {
-    case 'everyone':
-      return true
-    case 'signedIn':
-      return signedIn === true
-    case 'signedOut':
-      return signedIn === false
-    case 'hosts':
-      return signedIn === true && isHost === true
-    default:
-      return false
-  }
+/** Start of a Singapore day, in ms; NaN when not YYYY-MM-DD. */
+function dayStart(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return Number.NaN
+  return Date.parse(`${date}T00:00:00+08:00`)
 }
 
-/** True when this audience needs `isHost`, so the bar only reads it then. */
-export function needsHostCheck(audience) {
-  return audience === 'hosts'
+function isOut(item, now) {
+  if (item.kind === 'inProgress') return true
+  const start = dayStart(item.date)
+  return !Number.isNaN(start) && now >= start
+}
+
+/** "15 Dec", Singapore time. */
+export function shortDate(date) {
+  const start = dayStart(date)
+  if (Number.isNaN(start)) return ''
+  return new Date(start).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })
 }
 
 /**
- * The announcement to show, or null. `isClosed(id)` says whether this browser
- * closed it before. `ignoreAudience` finds the first one live on this page
- * for anybody, so the bar knows whether it needs to read the session.
+ * The card's sections, each { kind, title, items }, empty ones left out.
+ * Dated items are newest first; nothing dated after today shows.
  */
-export function pickAnnouncement({
-  announcements = ANNOUNCEMENTS,
-  pathname,
-  now = Date.now(),
-  viewer = {},
-  isClosed = () => false,
-  ignoreAudience = false,
-}) {
-  for (const item of announcements) {
-    if (!item?.id || !item.text || !isLive(item, now) || !showsOnPage(item.pages, pathname) || isClosed(item.id)) continue
-    if (ignoreAudience) return item
-    // Still loading who this is: wait rather than show a lower one first.
-    if (audienceUnknown(item.audience, viewer)) return null
-    if (matchesAudience(item.audience, viewer)) return item
-  }
-  return null
+export function whatsNewSections(announcements = ANNOUNCEMENTS, now = Date.now()) {
+  return SECTIONS.map((section) => ({
+    ...section,
+    items: announcements
+      .filter((item) => item?.id && item.title && item.kind === section.kind && isOut(item, now))
+      .sort((a, b) => (dayStart(b.date) || 0) - (dayStart(a.date) || 0)),
+  })).filter((section) => section.items.length > 0)
 }
 
-function audienceUnknown(audience = 'everyone', { signedIn = null, isHost = null } = {}) {
-  if (audience === 'everyone' || !AUDIENCES.includes(audience)) return false
-  if (signedIn === null) return true
-  return audience === 'hosts' && signedIn === true && isHost === null
+/** The update the bar previews, or null: the newest one out, for PREVIEW_DAYS, unless closed. */
+export function previewAnnouncement({ announcements = ANNOUNCEMENTS, pathname, now = Date.now(), isClosed = () => false }) {
+  if (!showsPreviewOn(pathname)) return null
+  const newest = whatsNewSections(announcements, now).find((section) => section.kind === 'update')?.items[0]
+  if (!newest) return null
+  if (now >= dayStart(newest.date) + PREVIEW_DAYS * DAY_MS) return null
+  return isClosed(newest.id) ? null : newest
 }
 
 /**
@@ -148,20 +157,18 @@ export function announcementProblems(announcements = ANNOUNCEMENTS) {
     if (!item?.id) problems.push(`${name}: missing id`)
     else if (seen.has(item.id)) problems.push(`${name}: id used twice`)
     seen.add(item?.id)
-    if (!item?.text) problems.push(`${name}: missing text`)
-    const start = Date.parse(item?.startsAt)
-    const end = Date.parse(item?.endsAt)
-    if (Number.isNaN(start)) problems.push(`${name}: startsAt is not a date`)
-    if (Number.isNaN(end)) problems.push(`${name}: endsAt is not a date`)
-    if (!Number.isNaN(start) && !Number.isNaN(end) && end <= start) problems.push(`${name}: endsAt is not after startsAt`)
-    if (item?.audience && !AUDIENCES.includes(item.audience)) problems.push(`${name}: unknown audience "${item.audience}"`)
+    if (!item?.title) problems.push(`${name}: missing title`)
+    if (!KINDS.includes(item?.kind)) problems.push(`${name}: kind must be one of ${KINDS.join(', ')}`)
+    if (item?.kind !== 'inProgress' && Number.isNaN(dayStart(item?.date))) problems.push(`${name}: date must be YYYY-MM-DD`)
     if (item?.link) {
       const { to, href, label } = item.link
       if (!label || Boolean(to) === Boolean(href)) problems.push(`${name}: link needs a label and one of to or href`)
       if (to && !to.startsWith('/')) problems.push(`${name}: link.to must be a path on TryKai`)
       if (href && !href.startsWith('https://')) problems.push(`${name}: link.href must be an https:// address`)
     }
-    if ((item?.short ?? item?.text ?? '').length > 34) problems.push(`${name}: phone line is over 34 characters; add a shorter "short"`)
+    if (item?.kind === 'update' && (item.short ?? item.title ?? '').length > 34) {
+      problems.push(`${name}: phone line is over 34 characters; add a shorter "short"`)
+    }
   })
   return problems
 }

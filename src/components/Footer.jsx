@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { TRYKAI_SOCIALS } from '../lib/socials'
+import { openWhatsNew } from '../lib/announcements'
 import { SocialGlyph } from './profile/ProfileBits'
 
 const COLUMNS = [
@@ -8,6 +9,7 @@ const COLUMNS = [
     links: [
       { label: 'Browse sessions', to: '/' },
       { label: 'Log in or sign up', to: '/login' },
+      { label: 'What\u2019s new', onClick: openWhatsNew },
     ],
   },
   {
@@ -68,11 +70,17 @@ export default function Footer() {
         {COLUMNS.map((column) => (
           <nav key={column.title} className="site-footer__column" aria-label={column.title}>
             <p className="site-footer__heading">{column.title}</p>
-            {column.links.map((link) => (
-              <Link key={link.label} to={link.to} className="site-footer__link">
-                {link.label}
-              </Link>
-            ))}
+            {column.links.map((link) =>
+              link.onClick ? (
+                <button key={link.label} type="button" className="site-footer__link site-footer__link--button" onClick={link.onClick}>
+                  {link.label}
+                </button>
+              ) : (
+                <Link key={link.label} to={link.to} className="site-footer__link">
+                  {link.label}
+                </Link>
+              ),
+            )}
           </nav>
         ))}
       </div>
