@@ -61,7 +61,7 @@ create index if not exists date_requests_guest_idx
   on public.date_requests (guest_id, updated_at desc);
 
 comment on table public.date_requests is
-  'Guest suggests up to 3 start times; the host accepts one (creating a session) or declines (00069).';
+  'Guest suggests up to 3 start times; the host accepts one (creating a session) or declines (00070).';
 
 alter table public.date_requests enable row level security;
 revoke all on table public.date_requests from public, anon, authenticated;

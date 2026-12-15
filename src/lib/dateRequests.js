@@ -1,5 +1,5 @@
 /**
- * Date requests (00069): a guest suggests up to 3 times, the host accepts one
+ * Date requests (00070): a guest suggests up to 3 times, the host accepts one
  * (which opens a session) or declines. Limits and words come from
  * _shared/dateRequests.ts so the page, the Edge Function and the
  * notifications cannot drift.

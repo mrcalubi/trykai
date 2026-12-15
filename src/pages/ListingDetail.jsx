@@ -1845,7 +1845,8 @@ export default function ListingDetail() {
                   />
                 </div>
                 <div className="session-day">{renderDaySessions()}</div>
-                {isOwnListing ? null : (
+                {/* Not while a ?book= return is about to open checkout. */}
+                {isOwnListing || pendingBook ? null : (
                   <DateRequestPanel
                     key={`${id}-dates`}
                     listingId={id}

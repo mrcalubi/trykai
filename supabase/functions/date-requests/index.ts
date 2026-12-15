@@ -1,4 +1,4 @@
-// POST from the listing page and Hosting (00069; DECISIONS.md, 16 December 2026).
+// POST from the listing page and Hosting (00070; DECISIONS.md, 16 December 2026).
 //
 //   { action: 'send', listing_id, options, group_size?, type_id?, location_id? }
 //     A signed-in guest suggests 1 to 3 start times. Creates or replaces their

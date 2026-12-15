@@ -2012,7 +2012,7 @@ describe('inbox preview text', () => {
   })
 })
 
-describe('date request emails (00069)', () => {
+describe('date request emails (00070)', () => {
   it('asks the host to accept or decline, naming the times, group, class and place', () => {
     expect(dateRequestHostSubject('Mei', 'Clay basics')).toBe('Mei asked for a date: Clay basics')
     expect(dateRequestHostSubject('', 'Clay basics')).toBe('A guest asked for a date: Clay basics')

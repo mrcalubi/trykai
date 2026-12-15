@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const migration = readFileSync(
-  resolve(import.meta.dirname, '../../supabase/migrations/00069_date_requests.sql'),
+  resolve(import.meta.dirname, '../../supabase/migrations/00070_date_requests.sql'),
   'utf8',
 )
 
@@ -13,7 +13,7 @@ function fn(name) {
   return migration.slice(start, migration.indexOf('$$;', start))
 }
 
-describe('00069 date requests', () => {
+describe('00070 date requests', () => {
   it('keeps the table away from clients, one pending request per guest per listing', () => {
     expect(migration).toMatch(/create table if not exists public\.date_requests/)
     expect(migration).toMatch(/check \(cardinality\(options\) between 1 and 3\)/)

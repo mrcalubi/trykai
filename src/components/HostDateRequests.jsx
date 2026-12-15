@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { hostRequestLine, requestTimeLabel } from '../lib/dateRequests'
 
 /**
- * Hosting: guests asking for a date on one listing (00069). Accept on a time
+ * Hosting: guests asking for a date on one listing (00070). Accept on a time
  * opens it as a session for everyone and tells the guest to book; Decline
  * tells them those times don't work.
  */

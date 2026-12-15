@@ -505,7 +505,7 @@ where r.status = 'pending'
 order by r.created_at;
 ```
 
-**Setup:** none by hand. Merging applies `00069_date_requests.sql` and deploys `date-requests`, on staging and then on production. Push needs the same VAPID secrets as messages; without them email and Telegram still go out.
+**Setup:** none by hand. Merging applies `00070_date_requests.sql` and deploys `date-requests`, on staging and then on production. Push needs the same VAPID secrets as messages; without them email and Telegram still go out.
 
 ## Production SQL
 

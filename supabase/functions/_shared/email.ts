@@ -1485,7 +1485,7 @@ export function dateOpenedGuestHtml(options: {
 }
 
 // ---------------------------------------------------------------------------
-// Date requests (00069): a guest suggests up to 3 times, the host answers.
+// Date requests (00070): a guest suggests up to 3 times, the host answers.
 // ---------------------------------------------------------------------------
 
 export function dateRequestHostSubject(guestName: string, listingTitle: string): string {

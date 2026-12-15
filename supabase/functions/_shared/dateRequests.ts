@@ -1,4 +1,4 @@
-// Date requests (00069; DECISIONS.md, 16 December 2026). A guest suggests up
+// Date requests (00070; DECISIONS.md, 16 December 2026). A guest suggests up
 // to 3 start times; the host accepts one, which opens a session, or declines.
 // Shared with the listing page and Hosting so the limits, the server and the
 // notifications agree.

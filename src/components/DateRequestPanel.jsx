@@ -19,7 +19,7 @@ import {
 import Button from './ui/Button'
 
 /**
- * A guest suggests up to 3 times to the host (00069). On a listing with no
+ * A guest suggests up to 3 times to the host (00070). On a listing with no
  * dates it fills the booking card; on one with dates it sits under the
  * calendar as "None of these work? Suggest a time". The host accepts one
  * (which opens it as a date for everyone) or declines, and the guest is told

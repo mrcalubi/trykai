@@ -265,7 +265,7 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
     const { data: interestRows } = await supabase.rpc('host_listing_interest')
     const interest = hostInterestById(interestRows)
     setInterestByListing(interest)
-    // 00069. Until it is applied the RPC errors and no requests show.
+    // 00070. Until it is applied the RPC errors and no requests show.
     const { data: requestRows } = await supabase.rpc('host_date_requests')
     setRequestsByListing(hostRequestsByListing(requestRows))
 
