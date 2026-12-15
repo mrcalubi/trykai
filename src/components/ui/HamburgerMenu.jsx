@@ -14,7 +14,7 @@ const LOGGED_OUT_ITEMS = [
 
 const HOST_BLURB = {
   'Become a host': 'Teach what you love, on your own schedule.',
-  'Host a session': 'Create a listing or add new dates.',
+  'Host a session': 'Create a listing.',
 }
 
 function loggedInItems({ isAdmin, verificationStatus, userId }) {
