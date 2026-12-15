@@ -493,6 +493,9 @@ export default function ListingDetail() {
   const pendingBook = bookParam(location.search)
   const resumedBookRef = useRef(false)
   const [resumeBookId, setResumeBookId] = useState(null)
+  // True from arriving with ?book= until checkout opens (or that time is
+  // gone). ?book= leaves the address straight away, so it can't say this.
+  const [resumingBook, setResumingBook] = useState(() => Boolean(pendingBook))
   useEffect(() => {
     if (!pendingBook || resumedBookRef.current || loading || !listing || !viewerId) return
     resumedBookRef.current = true
@@ -512,6 +515,8 @@ export default function ListingDetail() {
       } else if (lookupError) {
         // Still open it if that time shows up in the dates the page loads.
         setResumeBookId(pendingBook)
+      } else {
+        setResumingBook(false)
       }
     })
     // Runs once per arrival from log in.
@@ -525,6 +530,7 @@ export default function ListingDetail() {
     const bookId = resumeBookId
     void Promise.resolve().then(() => {
       setResumeBookId(null)
+      setResumingBook(false)
       const onThisListing =
         resumeMonthRows.some((row) => row.id === bookId) || (allSessions ?? []).some((row) => row.id === bookId)
       if (onThisListing) void handleBook(bookId)
@@ -1846,7 +1852,7 @@ export default function ListingDetail() {
                 </div>
                 <div className="session-day">{renderDaySessions()}</div>
                 {/* Not while a ?book= return is about to open checkout. */}
-                {isOwnListing || pendingBook ? null : (
+                {isOwnListing || pendingBook || resumingBook ? null : (
                   <DateRequestPanel
                     key={`${id}-dates`}
                     listingId={id}

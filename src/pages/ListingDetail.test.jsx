@@ -1723,6 +1723,14 @@ describe('ListingDetail booking', () => {
     expect(screen.queryByRole('button', { name: 'Send request' })).not.toBeInTheDocument()
   })
 
+  it('brings "Suggest a time" back when a ?book= return finds no such time', async () => {
+    givenSignedIn(makeAuthSession({ user: { id: 'user-1' } }))
+    renderPage('/listings/listing-1?book=gone-session')
+
+    expect(await screen.findByRole('button', { name: /None of these work\? Suggest a time/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Confirm and pay/i })).not.toBeInTheDocument()
+  })
+
   it('does not offer the host a date request on their own listing', async () => {
     givenSignedIn(makeAuthSession({ user: { id: 'host-1' } }))
     renderPage()
