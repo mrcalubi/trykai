@@ -33,7 +33,7 @@ export const ANNOUNCEMENTS = [
     id: '2026-12-suggest-a-time',
     date: '2026-12-16',
     title: 'Suggest a time that suits you',
-    short: 'Suggest a time to book',
+    short: 'Suggest a session time',
     body: 'No date that works? Suggest up to 3 times on a listing and we’ll ask the host. If they say yes, you can book it straight away.',
     icon: 'calendar',
     link: { to: '/', label: 'Find a session' },
