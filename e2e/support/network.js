@@ -7,6 +7,8 @@
  * flakiness from a third party being slow.
  */
 
+import { ANNOUNCEMENTS, dismissKey } from '../../src/lib/announcements'
+
 export const SUPABASE_URL = 'https://e2e.supabase.co'
 
 function tableName(url) {
@@ -106,7 +108,24 @@ export async function stubStripe(page) {
   )
 }
 
-export async function stubAllExternalCalls(page, tables, options) {
+export async function stubAllExternalCalls(page, tables, { showAnnouncements = false, ...options } = {}) {
+  if (!showAnnouncements) await hideAnnouncements(page)
   await stubStripe(page)
   await stubSupabase(page, tables, options)
+}
+
+/**
+ * Marks every What's new update as closed before the app loads, so the bar
+ * under the nav (and whatever its copy says, e.g. "book") never shows up in
+ * tests about something else. Pass `showAnnouncements: true` to test the bar.
+ */
+export async function hideAnnouncements(page) {
+  const keys = ANNOUNCEMENTS.map((item) => dismissKey(item.id))
+  await page.addInitScript((closed) => {
+    try {
+      for (const key of closed) window.localStorage.setItem(key, '1')
+    } catch {
+      // No storage: the bar shows, as it would for a real visitor.
+    }
+  }, keys)
 }
