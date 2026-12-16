@@ -530,7 +530,9 @@ describe('CreateListing price panel', () => {
 
     expect(screen.getByText('Guests pay')).toBeInTheDocument()
     expect(screen.queryByText('You get')).not.toBeInTheDocument()
-    expect(screen.queryByText(/host fee/)).not.toBeInTheDocument()
+    // No footnote; the ⓘ's hidden tip may still mention the fee for a group.
+    expect(screen.queryByText(/host fee/, { ignore: '.info-tip__line, script, style' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/After the 10% host fee/)).not.toBeInTheDocument()
   })
 })
 
