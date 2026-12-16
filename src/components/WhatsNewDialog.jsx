@@ -23,11 +23,11 @@ export function AnnouncementLink({ link, className, onClick, children }) {
 }
 
 /**
- * The What's new card: Updates, In progress, Bug fixes (src/lib/announcements.js).
+ * The What's new card: every update, newest first (src/lib/announcements.js).
  * A sheet on phones, a centred card from 768px. Escape, the close button and
  * a tap on the backdrop close it; focus stays inside while it is open.
  */
-export default function WhatsNewDialog({ sections, onClose }) {
+export default function WhatsNewDialog({ items, onClose }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
   const openerRef = useRef(null)
@@ -98,27 +98,22 @@ export default function WhatsNewDialog({ sections, onClose }) {
           </button>
         </div>
         <div className="confirm-dialog__sheet-body whats-new__body">
-          {sections.length === 0 ? <p className="whats-new__empty">Nothing new right now.</p> : null}
-          {sections.map((section) => (
-            <section key={section.kind} className={`whats-new__section whats-new__section--${section.kind}`}>
-              <h3 className="whats-new__heading">{section.title}</h3>
-              <ul className="whats-new__list">
-                {section.items.map((item) => (
-                  <li key={item.id} className="whats-new__item">
-                    {item.date ? <p className="whats-new__date">{shortDate(item.date)}</p> : null}
-                    <p className="whats-new__title">{item.title}</p>
-                    {item.body ? <p className="whats-new__text">{item.body}</p> : null}
-                    {item.link ? (
-                      <AnnouncementLink link={item.link} className="whats-new__link" onClick={item.link.to ? onClose : undefined}>
-                        {item.link.label}
-                        <Icon name="arrowRight" size={14} strokeWidth={2.4} />
-                      </AnnouncementLink>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          {items.length === 0 ? <p className="whats-new__empty">Nothing new right now.</p> : null}
+          <ul className="whats-new__list">
+            {items.map((item) => (
+              <li key={item.id} className="whats-new__item">
+                <p className="whats-new__date">{shortDate(item.date)}</p>
+                <p className="whats-new__title">{item.title}</p>
+                {item.body ? <p className="whats-new__text">{item.body}</p> : null}
+                {item.link ? (
+                  <AnnouncementLink link={item.link} className="whats-new__link" onClick={item.link.to ? onClose : undefined}>
+                    {item.link.label}
+                    <Icon name="arrowRight" size={14} strokeWidth={2.4} />
+                  </AnnouncementLink>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </div>
