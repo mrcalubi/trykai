@@ -6,12 +6,25 @@ import {
   bookingCutoffHours,
   bookingCutoffLabel,
 } from '../lib/bookingCutoff'
+import InfoTip from './ui/InfoTip'
 
 export function BookingCutoffFields({ value, onChange }) {
   const hours = bookingCutoffHours(value)
   return (
-    <fieldset className="wizard-fieldset booking-cutoff" aria-describedby="booking-cutoff-help">
-      <legend className="wizard-fieldset__legend">How much notice do you need?</legend>
+    <fieldset
+      className="wizard-fieldset booking-cutoff"
+      aria-labelledby="booking-cutoff-title"
+      aria-describedby="booking-cutoff-help"
+    >
+      <legend className="wizard-fieldset__legend booking-cutoff__legend">
+        <span id="booking-cutoff-title">How much notice do you need?</span>
+        <InfoTip label="How notice works" id="booking-cutoff-help">
+          <span className="info-tip__line">{bookingCutoffExample(hours)}</span>
+          <span className="info-tip__line info-tip__line--muted">
+            More notice gives you time to buy materials or prepare add-ons.
+          </span>
+        </InfoTip>
+      </legend>
       <p className="booking-cutoff__intro">
         Guests can book until this long before a session starts.
       </p>
@@ -31,10 +44,6 @@ export function BookingCutoffFields({ value, onChange }) {
             {bookingCutoffLabel(option)}
           </label>
         ))}
-      </div>
-      <div id="booking-cutoff-help" className="booking-cutoff__example" aria-live="polite">
-        <p>{bookingCutoffExample(hours)}</p>
-        <p className="hint">More notice gives you time to buy materials or prepare add-ons.</p>
       </div>
     </fieldset>
   )

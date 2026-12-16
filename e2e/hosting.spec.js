@@ -104,7 +104,7 @@ test.describe('host add sessions', () => {
 })
 
 test.describe('verified host create listing', () => {
-  test('Host a session from the menu lands on create listing and can submit', async ({ page }) => {
+  test('Host a session from the menu lands on create listing and can submit', async ({ page }, testInfo) => {
     await stubAllExternalCalls(
       page,
       {
@@ -214,7 +214,26 @@ test.describe('verified host create listing', () => {
 
     await expect(page.getByRole('heading', { name: 'Final touches' })).toBeVisible()
     await page.getByText('1 day', { exact: true }).click()
-    await expect(page.getByText(/the last booking is Friday at 7 pm/)).toBeVisible()
+    // Both tips sit behind an ⓘ: hidden until hovered with a mouse or tapped on a phone,
+    // and never wider than the screen.
+    const isPhone = testInfo.project.name === 'mobile-chrome'
+    const tips = [
+      [page.locator('.booking-cutoff .info-tip'), /the last booking is Friday at 7 pm/],
+      [page.locator('.date-requests-setting .info-tip'), /Accept a time on your Hosting page/],
+    ]
+    for (const [tip, text] of tips) {
+      const content = tip.getByText(text)
+      await expect(content).toBeHidden()
+      if (isPhone) await tip.getByRole('button').click()
+      else await tip.getByRole('button').hover()
+      await expect(content).toBeVisible()
+      const bubble = await tip.locator('.info-tip__bubble').boundingBox()
+      expect(bubble.x).toBeGreaterThanOrEqual(0)
+      expect(bubble.x + bubble.width).toBeLessThanOrEqual(page.viewportSize().width)
+      if (isPhone) await page.getByRole('heading', { name: 'Final touches' }).click()
+      else await page.mouse.move(0, 0)
+      await expect(content).toBeHidden()
+    }
     // All five notice chips sit on one row, even on a phone.
     const chips = page.locator('.booking-cutoff .choice-chip')
     await expect(chips).toHaveCount(5)
