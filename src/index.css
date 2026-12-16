@@ -5277,24 +5277,13 @@ body.lightbox-open {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.booking-cutoff__example {
-  margin-top: 12px;
-  padding: 12px 14px;
-  background: var(--sand);
-  border-radius: var(--radius);
-}
-
-.booking-cutoff__example p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--navy);
-}
-
-.booking-cutoff__example .hint {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--muted);
+/* The legend carries the ⓘ; its tip opens full width under the legend. */
+.booking-cutoff__legend {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
 }
 
 .checkout-host-note {
@@ -10021,8 +10010,17 @@ body:has(.edit-profile__bar) .site-footer {
   white-space: nowrap;
 }
 
-.price-panel__info {
+/* The ⓘ and its tip: one look for every tip in the app (InfoTip). The tip opens
+   full width under the nearest positioned ancestor, on hover with a mouse, on
+   keyboard focus, or pinned by a tap. */
+.info-tip {
+  display: inline-flex;
   flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.info-tip__button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -10036,37 +10034,95 @@ body:has(.edit-profile__bar) .site-footer {
   cursor: pointer;
 }
 
-.price-panel__info[aria-expanded='true'] {
-  color: var(--navy);
-  border-color: var(--navy);
+/* A 44px tap area around the 28px circle. */
+.info-tip__button::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
-.price-panel__popover {
+.info-tip__button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.info-tip__bubble {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
   right: 0;
-  z-index: 2;
+  z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   padding: 12px 14px;
+  font-family: var(--sans);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.45;
+  text-align: left;
   color: var(--navy);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s var(--ease), visibility 0s linear 0.15s;
 }
 
-.price-panel__popover p,
-.price-panel__popover ul {
-  margin: 0;
+@media (hover: hover) {
+  .info-tip:hover .info-tip__button {
+    color: var(--navy);
+    border-color: var(--navy);
+  }
+
+  .info-tip:hover .info-tip__bubble {
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 0s;
+  }
 }
 
-.price-panel__popover ul {
-  padding-left: 18px;
+.info-tip--open .info-tip__button {
+  color: var(--navy);
+  border-color: var(--navy);
+}
+
+.info-tip__button:focus-visible + .info-tip__bubble,
+.info-tip--open .info-tip__bubble {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+/* Escape hides it until the pointer or focus leaves. */
+.info-tip.info-tip--dismissed .info-tip__bubble {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.info-tip__line {
+  display: block;
+}
+
+.info-tip__line--muted {
+  color: var(--muted);
+}
+
+.info-tip__line--item {
+  padding-left: 12px;
+}
+
+.info-tip__line--item::before {
+  content: '·';
+  margin: 0 6px 0 -10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info-tip__bubble {
+    transition: none;
+  }
 }
 
 .wizard-row {
@@ -10500,13 +10556,34 @@ body:has(.edit-profile__bar) .site-footer {
 
 /* Create and Edit listing: the date requests switch and its tip (00071). */
 .date-requests-setting {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.date-requests-setting__tip {
-  margin: 0;
+.date-requests-setting__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Create listing's card: the ⓘ on its top-right corner, outside the label. */
+.date-requests-setting--card .toggle-card {
+  padding-right: 56px;
+}
+
+.date-requests-setting__info {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.date-requests-setting__info .info-tip__bubble {
+  top: calc(100% + 8px);
+  left: auto;
+  right: 0;
+  width: min(340px, calc(100vw - 48px));
 }
 
 /* Hosting: open requests on a listing, each time with its own Accept. */

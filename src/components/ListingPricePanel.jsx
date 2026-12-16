@@ -1,30 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
 import FormattedPrice from './FormattedPrice'
-import Icon from './ui/Icon'
+import InfoTip from './ui/InfoTip'
 import { GROUP_DISCOUNT_TIERS } from '../lib/pricing'
 import { formatCents } from '../lib/cancellationPolicy'
 
 export default function ListingPricePanel({ breakdown, groupSize }) {
-  const [open, setOpen] = useState(false)
-  const popoverId = useId()
-  const wrapRef = useRef(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    function onPointerDown(event) {
-      if (!wrapRef.current?.contains(event.target)) setOpen(false)
-    }
-    function onKey(event) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
   if (!breakdown) return null
 
   const spots = groupSize || breakdown.groupSize || 1
@@ -37,7 +16,7 @@ export default function ListingPricePanel({ breakdown, groupSize }) {
         : null
 
   return (
-    <div className="price-panel" aria-live="polite" ref={wrapRef}>
+    <div className="price-panel" aria-live="polite">
       <div className={`price-panel__figures${showYouGet ? '' : ' price-panel__figures--solo'}`}>
         <p className="price-panel__figure">
           <span className="price-panel__figure-label">Guests pay</span>
@@ -65,44 +44,31 @@ export default function ListingPricePanel({ breakdown, groupSize }) {
               <FormattedPrice cents={breakdown.fullSessionCents ?? breakdown.fullSessionHighCents} />
             </span>
           </p>
-          <button
-            type="button"
-            className="price-panel__info"
-            aria-label="How these numbers work"
-            aria-expanded={open}
-            aria-controls={popoverId}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <Icon name="info" size={16} />
-          </button>
-          {open ? (
-            <div id={popoverId} className="price-panel__popover" role="note">
-              {breakdown.groupPricing ? (
-                <>
-                  <p>If guests book together:</p>
-                  <ul>
-                    {GROUP_DISCOUNT_TIERS.map((tier) => (
-                      <li key={String(tier.guests)}>
-                        {tier.guests} guests: {tier.percent}% off the lesson
-                      </li>
-                    ))}
-                  </ul>
-                  <p>
-                    One group of {spots}: {formatCents(breakdown.togetherCents)} before any host
-                    fee.
-                  </p>
-                </>
-              ) : (
-                <p>Group discounts are off. Guests pay the same per person at every group size.</p>
-              )}
-              {breakdown.afterFeeCents != null ? (
-                <p>
-                  After the 10% host fee (from your 4th booking):{' '}
-                  {formatCents(breakdown.afterFeeCents)} per person.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          <InfoTip label="How these numbers work">
+            {breakdown.groupPricing ? (
+              <>
+                <span className="info-tip__line">If guests book together:</span>
+                {GROUP_DISCOUNT_TIERS.map((tier) => (
+                  <span key={String(tier.guests)} className="info-tip__line info-tip__line--item">
+                    {tier.guests} guests: {tier.percent}% off the lesson
+                  </span>
+                ))}
+                <span className="info-tip__line">
+                  One group of {spots}: {formatCents(breakdown.togetherCents)} before any host fee.
+                </span>
+              </>
+            ) : (
+              <span className="info-tip__line">
+                Group discounts are off. Guests pay the same per person at every group size.
+              </span>
+            )}
+            {breakdown.afterFeeCents != null ? (
+              <span className="info-tip__line">
+                After the 10% host fee (from your 4th booking):{' '}
+                {formatCents(breakdown.afterFeeCents)} per person.
+              </span>
+            ) : null}
+          </InfoTip>
         </div>
       ) : null}
 

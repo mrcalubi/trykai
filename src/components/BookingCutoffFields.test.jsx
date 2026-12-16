@@ -13,7 +13,13 @@ describe('BookingCutoffFields', () => {
   it('asks how much notice the host needs and spells out what it means', async () => {
     const onChange = vi.fn()
     const { user } = renderWithRouter(<BookingCutoffFields value={3} onChange={onChange} />)
-    expect(screen.getByRole('group', { name: 'How much notice do you need?' })).toBeInTheDocument()
+    const group = screen.getByRole('group', { name: 'How much notice do you need?' })
+    // The example sits behind an ⓘ by the question, and still describes the choice.
+    expect(screen.getByRole('button', { name: 'How notice works' })).toBeInTheDocument()
+    expect(group).toHaveAttribute('aria-describedby', 'booking-cutoff-help')
+    expect(document.getElementById('booking-cutoff-help')).toHaveTextContent(
+      'For a Saturday 7 pm session, the last booking is at 4 pm that day.More notice gives you time to buy materials or prepare add-ons.',
+    )
     expect(screen.getByLabelText('3 hr')).toBeChecked()
     expect(
       screen.getByText('For a Saturday 7 pm session, the last booking is at 4 pm that day.'),

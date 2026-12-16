@@ -1,18 +1,17 @@
-import Icon from './ui/Icon'
+import InfoTip from './ui/InfoTip'
 import { DATE_REQUESTS_SETTING } from '../lib/dateRequests'
 
 /**
- * Whether guests may suggest dates for this listing (00071), with a tip on
- * what happens when they do. `variant="switch"` matches Edit listing's rows;
- * the default card matches the Create listing wizard.
+ * Whether guests may suggest dates for this listing (00071), with an ⓘ that
+ * reveals what happens when they do. `variant="switch"` matches Edit listing's
+ * rows; the default card matches the Create listing wizard.
  */
 export default function DateRequestsToggle({ checked, onChange, variant = 'card' }) {
   const { title, hint, tip } = DATE_REQUESTS_SETTING
-  const tipBox = (
-    <p id="date-requests-tip" className="edit-tip date-requests-setting__tip">
-      <Icon name="sparkle" size={18} />
-      <span>{tip}</span>
-    </p>
+  const infoTip = (
+    <InfoTip label="How date requests work" id="date-requests-tip">
+      {tip}
+    </InfoTip>
   )
 
   if (variant === 'switch') {
@@ -20,8 +19,9 @@ export default function DateRequestsToggle({ checked, onChange, variant = 'card'
       <div className="edit-field date-requests-setting">
         <div className="edit-field__row">
           <div>
-            <p className="edit-field__label" id="date-requests-label">
-              {title}
+            <p className="edit-field__label date-requests-setting__label">
+              <span id="date-requests-label">{title}</span>
+              {infoTip}
             </p>
             <p className="edit-field__hint">{hint}</p>
           </div>
@@ -35,13 +35,14 @@ export default function DateRequestsToggle({ checked, onChange, variant = 'card'
             onChange={(event) => onChange(event.target.checked)}
           />
         </div>
-        {tipBox}
       </div>
     )
   }
 
+  // The ⓘ sits on the card's top-right corner, outside the label, so tapping it
+  // never ticks the box and its name never joins the checkbox's.
   return (
-    <div className="date-requests-setting">
+    <div className="date-requests-setting date-requests-setting--card">
       <label className="toggle-card">
         <input
           type="checkbox"
@@ -54,7 +55,7 @@ export default function DateRequestsToggle({ checked, onChange, variant = 'card'
           <span className="toggle-card__hint">{hint}</span>
         </span>
       </label>
-      {tipBox}
+      <span className="date-requests-setting__info">{infoTip}</span>
     </div>
   )
 }
