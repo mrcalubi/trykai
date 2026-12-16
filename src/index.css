@@ -11885,6 +11885,24 @@ body.extras-sheet-open {
   text-overflow: ellipsis;
 }
 
+.announcement-bar__dots {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.announcement-bar__dots i {
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+  opacity: 0.4;
+}
+
+.announcement-bar__dots i.is-on {
+  opacity: 1;
+}
+
 .announcement-bar__close {
   display: inline-flex;
   flex-shrink: 0;
@@ -11920,7 +11938,8 @@ body.extras-sheet-open {
     font-size: 13px;
   }
 
-  .announcement-bar__text--long {
+  .announcement-bar__text--long,
+  .announcement-bar__dots {
     display: none;
   }
 
@@ -11934,41 +11953,9 @@ body.extras-sheet-open {
 }
 
 /* What's new card (WhatsNewDialog): the sheet dialog, sized to its content
-   from 768px. Sections are Updates, In progress and Bug fixes. */
+   from 768px. One list of updates, newest first. */
 .whats-new__body {
   padding-top: 4px;
-}
-
-.whats-new__section {
-  margin-top: 20px;
-}
-
-.whats-new__heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.whats-new__heading::before {
-  width: 8px;
-  height: 8px;
-  content: '';
-  background: var(--coral);
-  border-radius: 50%;
-}
-
-.whats-new__section--inProgress .whats-new__heading::before {
-  background: var(--border-strong);
-}
-
-.whats-new__section--fix .whats-new__heading::before {
-  background: var(--success);
 }
 
 .whats-new__list {
@@ -11999,11 +11986,6 @@ body.extras-sheet-open {
   font-weight: 700;
   line-height: 1.4;
   color: var(--navy);
-}
-
-.whats-new__section--fix .whats-new__title {
-  font-size: 15px;
-  font-weight: 500;
 }
 
 .whats-new__text {

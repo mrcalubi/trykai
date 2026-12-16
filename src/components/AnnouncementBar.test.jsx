@@ -1,25 +1,35 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AnnouncementBar from './AnnouncementBar'
 import Footer from './Footer'
 
-const LIST = [
-  {
-    id: 'tiktok',
-    kind: 'update',
-    date: '2026-12-15',
-    title: 'Follow TryKai on TikTok',
-    short: 'Follow us on TikTok',
-    body: 'New sessions and hosts.',
-    icon: 'tiktok',
-    link: { href: 'https://www.tiktok.com/@trykai.sg', label: '@trykai.sg' },
-  },
-  { id: 'promo', kind: 'update', date: '2026-12-10', title: 'Promo codes', link: { to: '/settings', label: 'See' } },
-  { id: 'wip', kind: 'inProgress', title: 'Messages', body: 'Chat with your host.' },
-  { id: 'fix', kind: 'fix', date: '2026-12-14', title: 'TikTok links open the right account.' },
-]
+const TIKTOK = {
+  id: 'tiktok',
+  date: '2026-12-15',
+  title: 'Follow TryKai on TikTok',
+  short: 'Follow us on TikTok',
+  body: 'New sessions and hosts.',
+  icon: 'tiktok',
+  link: { href: 'https://www.tiktok.com/@trykai.sg', label: '@trykai.sg' },
+}
+const INSTAGRAM = {
+  id: 'instagram',
+  date: '2026-12-15',
+  title: 'Follow TryKai on Instagram',
+  short: 'Follow us on Instagram',
+  icon: 'instagram',
+  link: { href: 'https://www.instagram.com/trykai.sg/', label: '@trykai.sg' },
+}
+const PROMO = {
+  id: 'promo',
+  date: '2026-12-10',
+  title: 'Promo codes',
+  link: { to: '/settings', label: 'See' },
+  bar: false,
+}
+const LIST = [TIKTOK, INSTAGRAM, PROMO]
 
 // Node's own experimental localStorage hides jsdom's (see analytics.test.js).
 function memoryStorage() {
@@ -46,6 +56,11 @@ function renderAt(path, announcements = LIST, { footer = false } = {}) {
 }
 
 const bar = () => screen.queryByRole('complementary', { name: "What's new" })
+const opener = () => within(bar()).getByRole('button', { name: /What’s new/ })
+const tick = (ms) =>
+  act(async () => {
+    vi.advanceTimersByTime(ms)
+  })
 
 describe('AnnouncementBar', () => {
   let user
@@ -60,64 +75,98 @@ describe('AnnouncementBar', () => {
     vi.useRealTimers()
   })
 
-  it('previews the newest update with long and phone lines', () => {
+  it('shows the first update with its phone line, glyph and dots', () => {
     renderAt('/listings/abc')
-    expect(bar()).toBeInTheDocument()
-    expect(screen.getByText('Follow TryKai on TikTok')).toBeInTheDocument()
-    expect(screen.getByText('Follow us on TikTok')).toHaveClass('announcement-bar__text--short')
-    expect(within(bar()).getByRole('button', { name: /Follow TryKai on TikTok.*What’s new/ })).toHaveAttribute(
-      'aria-haspopup',
-      'dialog',
-    )
-    expect(document.querySelector('.announcement-bar .social-glyph')).not.toBeNull()
+    expect(within(bar()).getByText('Follow TryKai on TikTok')).toBeInTheDocument()
+    expect(within(bar()).getByText('Follow us on TikTok')).toHaveClass('announcement-bar__text--short')
+    expect(opener()).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(bar().querySelector('.social-glyph')).not.toBeNull()
+    expect(bar().querySelectorAll('.announcement-bar__dots i')).toHaveLength(2)
+    expect(screen.queryByText('Promo codes')).not.toBeInTheDocument()
   })
 
-  it('shows nothing on pages it is not for, or with no recent update', () => {
+  it('rotates between TikTok and Instagram every 5 seconds', async () => {
+    renderAt('/')
+    await tick(5000)
+    expect(within(bar()).getByText('Follow TryKai on Instagram')).toBeInTheDocument()
+    expect(within(bar()).queryByText('Follow TryKai on TikTok')).not.toBeInTheDocument()
+    expect(bar().querySelectorAll('.announcement-bar__dots i')[1]).toHaveClass('is-on')
+    await tick(5000)
+    expect(within(bar()).getByText('Follow TryKai on TikTok')).toBeInTheDocument()
+  })
+
+  it('pauses on hover and on keyboard focus', async () => {
+    renderAt('/')
+    fireEvent.mouseEnter(bar())
+    await tick(15_000)
+    expect(within(bar()).getByText('Follow TryKai on TikTok')).toBeInTheDocument()
+    fireEvent.mouseLeave(bar())
+    fireEvent.focus(opener())
+    await tick(15_000)
+    expect(within(bar()).getByText('Follow TryKai on TikTok')).toBeInTheDocument()
+    fireEvent.blur(opener())
+    await tick(5000)
+    expect(within(bar()).getByText('Follow TryKai on Instagram')).toBeInTheDocument()
+  })
+
+  it('does not rotate one update, and shows no dots', async () => {
+    renderAt('/', [TIKTOK])
+    expect(bar().querySelector('.announcement-bar__dots')).toBeNull()
+    await tick(10_000)
+    expect(within(bar()).getByText('Follow TryKai on TikTok')).toBeInTheDocument()
+  })
+
+  it('shows nothing on pages it is not for, or with no recent bar update', () => {
     const first = renderAt('/settings')
     expect(bar()).not.toBeInTheDocument()
     first.unmount()
-    renderAt('/', LIST.slice(2))
+    renderAt('/', [PROMO])
     expect(bar()).not.toBeInTheDocument()
   })
 
-  it('opens the card with Updates, In progress and Bug fixes', async () => {
+  it('opens the card with every update, newest first, and no other sections', async () => {
     renderAt('/')
-    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    await user.click(opener())
     const dialog = screen.getByRole('dialog', { name: 'What’s new' })
-    const headings = within(dialog).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Updates', 'In progress', 'Bug fixes'])
-    expect(within(dialog).getByText('15 Dec')).toBeInTheDocument()
-    expect(within(dialog).getByText('Chat with your host.')).toBeInTheDocument()
-    expect(within(dialog).getByText('TikTok links open the right account.')).toBeInTheDocument()
-    const tiktok = within(dialog).getByRole('link', { name: /@trykai\.sg.*opens in a new tab/ })
-    expect(tiktok).toHaveAttribute('href', 'https://www.tiktok.com/@trykai.sg')
-    expect(tiktok).toHaveAttribute('target', '_blank')
-    expect(tiktok).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(within(dialog).queryAllByRole('heading', { level: 3 })).toHaveLength(0)
+    const titles = [...dialog.querySelectorAll('.whats-new__title')].map((node) => node.textContent)
+    expect(titles).toEqual(['Follow TryKai on TikTok', 'Follow TryKai on Instagram', 'Promo codes'])
+    expect(within(dialog).getAllByText('15 Dec')).toHaveLength(2)
+    const instagram = within(dialog).getAllByRole('link', { name: /@trykai\.sg.*opens in a new tab/ })[1]
+    expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/trykai.sg/')
+    expect(instagram).toHaveAttribute('target', '_blank')
+    expect(instagram).toHaveAttribute('rel', 'noopener noreferrer')
     expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus()
     expect(document.body.style.overflow).toBe('hidden')
   })
 
+  it('does not rotate behind the open card', async () => {
+    renderAt('/')
+    await user.click(opener())
+    await tick(15_000)
+    expect(within(bar()).getByText('Follow TryKai on TikTok')).toBeInTheDocument()
+  })
+
   it('closes the card with Escape, the close button or the backdrop, and gives focus back', async () => {
     renderAt('/')
-    const opener = screen.getByRole('button', { name: /What’s new/ })
-    await user.click(opener)
+    await user.click(opener())
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(opener).toHaveFocus()
+    expect(opener()).toHaveFocus()
     expect(document.body.style.overflow).toBe('')
 
-    await user.click(opener)
+    await user.click(opener())
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await user.click(opener)
+    await user.click(opener())
     await user.click(document.querySelector('.confirm-dialog-backdrop'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('keeps Tab inside the card', async () => {
     renderAt('/')
-    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    await user.click(opener())
     const dialog = screen.getByRole('dialog')
     const close = within(dialog).getByRole('button', { name: 'Close' })
     const last = within(dialog).getByRole('link', { name: 'See' })
@@ -129,24 +178,25 @@ describe('AnnouncementBar', () => {
 
   it('follows a TryKai link and closes the card', async () => {
     renderAt('/')
-    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    await user.click(opener())
     await user.click(screen.getByRole('link', { name: 'See' }))
     expect(screen.getByText('Settings page')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('counts opening the card as seen: the bar stays for this visit, gone on the next', async () => {
+  it('counts opening the card as seen for both: the bar stays this visit, gone on the next', async () => {
     const first = renderAt('/')
-    await user.click(screen.getByRole('button', { name: /What’s new/ }))
+    await user.click(opener())
     await user.keyboard('{Escape}')
     expect(bar()).toBeInTheDocument()
     expect(window.localStorage.getItem('trykai:announcement-closed:tiktok')).toBe('1')
+    expect(window.localStorage.getItem('trykai:announcement-closed:instagram')).toBe('1')
     first.unmount()
     renderAt('/')
     expect(bar()).not.toBeInTheDocument()
   })
 
-  it('hides the preview for good with Close', async () => {
+  it('hides the whole bar for good with Close', async () => {
     const first = renderAt('/')
     await user.click(within(bar()).getByRole('button', { name: 'Close' }))
     expect(bar()).not.toBeInTheDocument()
@@ -167,7 +217,7 @@ describe('AnnouncementBar', () => {
     expect(bar()).not.toBeInTheDocument()
   })
 
-  it('opens the card from the footer on any page, even with no preview', async () => {
+  it('opens the card from the footer on any page, even with no bar', async () => {
     renderAt('/settings', LIST, { footer: true })
     expect(bar()).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'What’s new' }))
@@ -180,13 +230,11 @@ describe('AnnouncementBar', () => {
     expect(screen.getByText('Nothing new right now.')).toBeInTheDocument()
   })
 
-  it('previews a new update from its day in a tab left open', async () => {
+  it('adds a new update to the bar from its day in a tab left open', async () => {
     vi.setSystemTime(new Date('2026-12-24T23:59:30+08:00'))
-    renderAt('/', [...LIST, { id: 'xmas', kind: 'update', date: '2026-12-25', title: 'Christmas sessions' }])
-    expect(screen.getByText('Follow TryKai on TikTok')).toBeInTheDocument()
-    await act(async () => {
-      vi.advanceTimersByTime(60_000)
-    })
-    expect(screen.getAllByText('Christmas sessions')[0]).toBeInTheDocument()
+    renderAt('/', [{ id: 'xmas', date: '2026-12-25', title: 'Christmas sessions' }, TIKTOK])
+    expect(bar().querySelector('.announcement-bar__dots')).toBeNull()
+    await tick(60_000)
+    expect(bar().querySelectorAll('.announcement-bar__dots i')).toHaveLength(2)
   })
 })
