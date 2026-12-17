@@ -80,7 +80,9 @@ export function threadHref(kind, id) {
 export function closedLine(thread) {
   if (!thread) return null
   if (thread.role === 'admin') return 'You are reading this as an admin. Only the host and guests can reply.'
-  if (thread.kind === 'inquiry') return null
+  if (thread.kind === 'inquiry') {
+    return thread.status === 'closed' ? 'This question closed after 30 days without messages.' : null
+  }
   if (thread.status === 'open') return null
   if (thread.status === 'none') return 'Messages open once the booking is confirmed.'
   if (thread.booking?.status === 'cancelled') return 'This booking was cancelled, so the conversation has closed.'
@@ -166,7 +168,8 @@ export async function sendMessage({ kind, threadId, body, imagePath = null }) {
       : { action: 'send', booking_id: threadId, body, image_path: imagePath }
   const { data, error, code } = await callMessages(request)
   if (error) return { error, code }
-  return { message: data.message }
+  // A question sent after the guest booked lands in the booking conversation (00073).
+  return { message: data.message, bookingId: data.booking_id ?? null }
 }
 
 /** A first question to a host (reuses your conversation for that listing). */
@@ -178,7 +181,7 @@ export async function askHost({ listingId, body, imagePath = null }) {
     image_path: imagePath,
   })
   if (error) return { error, code }
-  return { inquiryId: data.inquiry_id, message: data.message }
+  return { inquiryId: data.inquiry_id ?? null, bookingId: data.booking_id ?? null, message: data.message }
 }
 
 /** Compresses and uploads one photo to your folder; returns its path. */

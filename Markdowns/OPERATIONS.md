@@ -451,6 +451,8 @@ Hosts and the guests on a booking can message each other at `/messages` (DECISIO
 
 **Questions before booking and photos** need nothing switched on (`00065`).
 
+**A guest asked questions, then booked:** the questions show at the top of the booking conversation for the host and that guest (not friends on the booking), and the inbox shows one conversation (DECISIONS.md, 18 December 2026). A question with no messages for 30 days closes; the guest can ask again from the listing. `00073`, applied by the deploy on merge; then run `supabase/tests/questions_join_booking_check.sql` on staging (begin/rollback).
+
 ## Turning on notifications on phones and browsers (optional)
 
 1. Generate a key pair once, on your own computer: `npx web-push generate-vapid-keys`. Keep the private key secret; never paste it in chat.
@@ -570,6 +572,7 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 | `00059` (listing locations) | Not applied | Not applied | **Apply on staging, then run `supabase/tests/listing_locations_check.sql` (begin/rollback); production before merging the release that adds the Locations editor.** Needs `00050` and `00056`. Gives every listing one location from its own area, address and directions, and every session that location; nothing visible changes. Replaces `add_listing_session` (adds an optional `p_location_id`; old calls still work), `reject_overlapping_session`, `edit_open_session`, `apply_host_session_hold`, `listing_address` and `listing_arrival_instructions`, and adds a 6-argument `host_booked_overlap`. Stops at `set not null` if a session has no listing (none should). |
 | `00060` (listing locations, guests) | Not applied | Not applied | **Apply after `00059`, then run `supabase/tests/listing_locations_guests_check.sql` (begin/rollback); production before merging the release with the guest location picker.** Redefines `join_preview` (the invite shows the booked place's area), `companion_booking` and `my_companion_bookings` (sessions carry `location_id`). Same signatures and grants. |
 
+| `00073` (questions join the booking conversation) | Not applied | Not applied | Applied by the deploy on merge. Needs `00064` to `00067`. Adds `listing_inquiries.opened_at` (filled from `created_at`) and six service-role helpers; replaces `booking_thread`, `inquiry_thread`, `inquiry_start_info`, `send_inquiry_message` and `my_message_threads`. Safe to run twice. Then run `supabase/tests/questions_join_booking_check.sql` on staging (begin/rollback). |
 | `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
 
 Earlier migrations are assumed applied on both, since these build on them.

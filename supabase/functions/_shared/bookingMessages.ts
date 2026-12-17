@@ -23,6 +23,7 @@ export const SEND_ERROR_MESSAGES: Record<string, string> = {
   own_listing: "You can't ask yourself a question.",
   not_bookable: "This listing isn't taking questions right now.",
   too_many_new: "You've asked a lot of hosts today. Try again tomorrow, or reply in a conversation you've started.",
+  booked: "You've booked this, so the conversation carries on in your booking.",
   contact_before_booking: CONTACT_BEFORE_BOOKING,
 }
 
@@ -250,6 +251,7 @@ function cleanId(value: unknown): string | null {
  * send:      { booking_id, body, image_path? }            -> { message }
  * broadcast: { session_id, body }                         -> { sent, skipped }  (host only)
  * ask:       { inquiry_id | listing_id, body, image_path? } -> { inquiry_id, message }
+ *            or, once the guest has booked that listing,      -> { booking_id, message }
  * report:    { message_id, reason? }                      -> { ok: true }
  */
 export async function handleMessageAction(options: {
@@ -268,15 +270,12 @@ export async function handleMessageAction(options: {
     replyDomain: env.replyDomain,
   }
 
-  if (request.action === 'send') {
-    const bookingId = cleanId(request.booking_id)
-    if (!bookingId) return fail(400, 'booking_id is required')
-    const body = typeof request.body === 'string' ? request.body : ''
+  async function sendInBooking(bookingId: string, body: string, imagePath: string | null): Promise<ActionResult> {
     const { data, error } = await admin.rpc('send_booking_message', {
       p_booking_id: bookingId,
       p_sender_id: userId,
       p_body: body,
-      p_image_path: cleanPhotoPath(request.image_path),
+      p_image_path: imagePath,
     })
     if (error) return fail(500, "Couldn't send that. Try again.")
     const result = (data ?? {}) as { ok?: boolean; error?: string; message?: Record<string, unknown> }
@@ -288,6 +287,13 @@ export async function handleMessageAction(options: {
       return await notifyThread({ admin, context, senderId: userId, senderName, body: String(result.message?.body ?? body), ...notifyEnv })
     })()
     return { status: 200, body: { message: result.message }, background }
+  }
+
+  if (request.action === 'send') {
+    const bookingId = cleanId(request.booking_id)
+    if (!bookingId) return fail(400, 'booking_id is required')
+    const body = typeof request.body === 'string' ? request.body : ''
+    return await sendInBooking(bookingId, body, cleanPhotoPath(request.image_path))
   }
 
   if (request.action === 'broadcast') {
@@ -345,20 +351,37 @@ export async function handleMessageAction(options: {
     const listingId = cleanId(request.listing_id)
     if (!inquiryId && !listingId) return fail(400, 'inquiry_id or listing_id is required')
     const body = typeof request.body === 'string' ? request.body : ''
+    const imagePath = cleanPhotoPath(request.image_path)
+    // Once the guest has booked this listing, their questions carry on in the
+    // booking conversation (00073), where contact details are fine.
+    const { data: joined } = await admin.rpc('question_booking_for', {
+      p_inquiry_id: inquiryId,
+      p_listing_id: inquiryId ? null : listingId,
+      p_user_id: userId,
+    })
+    if (typeof joined === 'string' && cleanId(joined)) {
+      const sent = await sendInBooking(joined, body, imagePath)
+      return sent.status === 200 ? { ...sent, body: { ...sent.body, booking_id: joined } } : sent
+    }
     if (sharesContact(body)) return fail(400, CONTACT_BEFORE_BOOKING, 'contact_before_booking')
     const { data, error } = await admin.rpc('send_inquiry_message', {
       p_inquiry_id: inquiryId,
       p_listing_id: inquiryId ? null : listingId,
       p_sender_id: userId,
       p_body: body,
-      p_image_path: cleanPhotoPath(request.image_path),
+      p_image_path: imagePath,
     })
     if (error) return fail(500, "Couldn't send that. Try again.")
     const result = (data ?? {}) as {
       ok?: boolean
       error?: string
       inquiry_id?: string
+      booking_id?: string
       message?: Record<string, unknown>
+    }
+    if (result.error === 'booked' && result.booking_id) {
+      // Booked between the check above and sending: point them at the booking.
+      return { status: 409, body: { error: sendErrorMessage('booked'), code: 'booked', booking_id: result.booking_id } }
     }
     if (!result.ok || !result.inquiry_id) return fail(400, sendErrorMessage(result.error), result.error ?? 'failed')
     const threadId = result.inquiry_id
