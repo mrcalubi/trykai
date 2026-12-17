@@ -147,7 +147,7 @@ export default function TopNav({
                 aria-label={unreadMessages > 0 ? `Messages, ${unreadMessages} unread` : 'Messages'}
                 onClick={handleMenuClose}
               >
-                <Icon name="chat" size={22} />
+                <Icon name="chat" size={20} />
                 {unreadMessages > 0 ? (
                   <span className="ui-topnav__badge" aria-hidden="true">
                     {unreadMessages > 9 ? '9+' : unreadMessages}
