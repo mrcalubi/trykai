@@ -9576,8 +9576,14 @@ body:has(.edit-profile__bar) .site-footer {
   justify-self: start;
   width: 44px;
   height: 44px;
+  padding: 0;
   color: var(--navy);
+  /* Also used on <button>s (What's new, Host terms, Can't make it?): without
+     these the browser's grey fill and outset border show half-shaded. */
+  background: transparent;
+  border: 0;
   border-radius: 50%;
+  cursor: pointer;
 }
 
 .wizard__close:hover {
