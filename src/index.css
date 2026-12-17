@@ -16360,6 +16360,25 @@ body.add-dates-open {
   list-style: none;
 }
 
+/* "Questions before booking" / "Booking confirmed" (00073). */
+.thread__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.thread__divider::before,
+.thread__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .thread-msg {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
