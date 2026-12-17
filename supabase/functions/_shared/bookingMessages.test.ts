@@ -224,7 +224,8 @@ describe('questions before booking', () => {
       env,
     })
     expect(contact.body).toMatchObject({ code: 'contact_before_booking' })
-    expect(admin.rpc).not.toHaveBeenCalled()
+    // Only the look-up for a booking it joined; nothing is sent.
+    expect(admin.rpcCalls.map((call) => call.fn)).toEqual(['question_booking_for'])
   })
 
   it('asks a first question, with a photo, and notifies the host', async () => {
@@ -243,7 +244,11 @@ describe('questions before booking', () => {
       env,
     })
     expect(result).toMatchObject({ status: 200, body: { inquiry_id: INQUIRY } })
-    expect(admin.rpcCalls[0].args).toEqual({
+    expect(admin.rpcCalls[0]).toEqual({
+      fn: 'question_booking_for',
+      args: { p_inquiry_id: null, p_listing_id: LISTING, p_user_id: 'ash' },
+    })
+    expect(admin.rpcCalls[1].args).toEqual({
       p_inquiry_id: null,
       p_listing_id: LISTING,
       p_sender_id: 'ash',
@@ -251,7 +256,7 @@ describe('questions before booking', () => {
       p_image_path: path,
     })
     expect(await result.background).toBe(0)
-    expect(admin.rpcCalls[1]).toEqual({ fn: 'claim_inquiry_recipients', args: { p_inquiry_id: INQUIRY, p_sender_id: 'ash' } })
+    expect(admin.rpcCalls[2]).toEqual({ fn: 'claim_inquiry_recipients', args: { p_inquiry_id: INQUIRY, p_sender_id: 'ash' } })
   })
 
   it('replies in a conversation and drops odd photo paths', async () => {
@@ -262,8 +267,59 @@ describe('questions before booking', () => {
       request: { action: 'ask', inquiry_id: INQUIRY, listing_id: LISTING, body: 'Yes!', image_path: '../etc/passwd' },
       env,
     })
-    expect(admin.rpcCalls[0].args).toMatchObject({ p_inquiry_id: INQUIRY, p_listing_id: null, p_image_path: null })
+    expect(admin.rpcCalls[0].args).toEqual({ p_inquiry_id: INQUIRY, p_listing_id: null, p_user_id: 'hana' })
+    expect(admin.rpcCalls[1].args).toMatchObject({ p_inquiry_id: INQUIRY, p_listing_id: null, p_image_path: null })
     expect(await result.background).toBe(0)
+  })
+
+  it('sends into the booking once the guest has booked, where contact details are fine', async () => {
+    const admin = fakeAdmin({
+      tables: { bookings: { id: BOOKING, sessions: { starts_at: '2026-12-19T06:00:00Z', listings: { title: 'Pottery' } } } },
+      rpc: (fn) =>
+        fn === 'question_booking_for'
+          ? { data: BOOKING, error: null }
+          : fn === 'send_booking_message'
+            ? { data: { ok: true, message: { id: 'm2', body: 'My number is 9123 4567' } }, error: null }
+            : { data: [], error: null },
+    })
+    const result = await handleMessageAction({
+      admin,
+      userId: 'ash',
+      request: { action: 'ask', inquiry_id: INQUIRY, body: 'My number is 9123 4567' },
+      env,
+    })
+    expect(result).toMatchObject({ status: 200, body: { booking_id: BOOKING, message: { id: 'm2' } } })
+    expect(admin.rpcCalls[1]).toEqual({
+      fn: 'send_booking_message',
+      args: { p_booking_id: BOOKING, p_sender_id: 'ash', p_body: 'My number is 9123 4567', p_image_path: null },
+    })
+    expect(admin.rpcCalls.some((call) => call.fn === 'send_inquiry_message')).toBe(false)
+    expect(await result.background).toBe(0)
+    expect(admin.rpcCalls[2].fn).toBe('claim_message_recipients')
+  })
+
+  it('passes on a refusal from the booking it joined', async () => {
+    const admin = fakeAdmin({
+      rpc: (fn) =>
+        fn === 'question_booking_for' ? { data: BOOKING, error: null } : { data: { error: 'rate_limited' }, error: null },
+    })
+    const result = await handleMessageAction({ admin, userId: 'ash', request: { action: 'ask', inquiry_id: INQUIRY, body: 'hi' }, env })
+    expect(result).toMatchObject({ status: 400, body: { code: 'rate_limited' } })
+    expect(result.body).not.toHaveProperty('booking_id')
+  })
+
+  it('points to the booking when it was booked while sending', async () => {
+    const admin = fakeAdmin({
+      rpc: (fn) =>
+        fn === 'send_inquiry_message'
+          ? { data: { error: 'booked', booking_id: BOOKING }, error: null }
+          : { data: null, error: null },
+    })
+    const result = await handleMessageAction({ admin, userId: 'ash', request: { action: 'ask', listing_id: LISTING, body: 'hi' }, env })
+    expect(result).toEqual({
+      status: 409,
+      body: { error: sendErrorMessage('booked'), code: 'booked', booking_id: BOOKING },
+    })
   })
 
   it('explains refusals and failures', async () => {

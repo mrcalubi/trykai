@@ -26,7 +26,13 @@ export default function AskHostPage() {
         setInfo({})
         return
       }
-      if (result.info.inquiry_id) {
+      // Booked this listing: questions carry on in the booking conversation (00073).
+      if (result.info.booking_id) {
+        navigate(threadHref('booking', result.info.booking_id), { replace: true })
+        return
+      }
+      // An open conversation: go there. A closed one (30 quiet days): ask again here.
+      if (result.info.inquiry_id && result.info.inquiry_open !== false) {
         navigate(threadHref('inquiry', result.info.inquiry_id), { replace: true })
         return
       }
@@ -55,7 +61,10 @@ export default function AskHostPage() {
       setError(result.error)
       return
     }
-    navigate(threadHref('inquiry', result.inquiryId), { replace: true })
+    navigate(
+      result.bookingId ? threadHref('booking', result.bookingId) : threadHref('inquiry', result.inquiryId),
+      { replace: true },
+    )
   }
 
   let unavailable = loadError
@@ -73,6 +82,12 @@ export default function AskHostPage() {
         <form className="ask-host" onSubmit={send}>
           <h1 className="thread-page__title">Ask {info.host_name} a question</h1>
           <p className="thread-page__sub">{info.listing_title}</p>
+          {info.inquiry_id ? (
+            <p className="session-message__hint">
+              Your last question closed after 30 days without messages. Ask again and {info.host_name} sees the
+              earlier messages too.
+            </p>
+          ) : null}
           <div className="thread-composer__quick" aria-label="Question ideas">
             {STARTERS.map((line) => (
               <button key={line} type="button" className="chip" onClick={() => setDraft(line)}>
