@@ -64,12 +64,27 @@ test('the top bar shows unread messages and the inbox opens the conversation', a
   await signIn(page)
   const icon = page.getByRole('link', { name: 'Messages, 1 unread' })
   await expect(icon).toBeVisible()
+  // Messages, profile and menu are the same circle, side by side.
+  const sizes = []
+  for (const control of [
+    icon,
+    page.locator('.ui-topnav__account'),
+    page.getByRole('button', { name: 'Open menu' }),
+  ]) {
+    const box = await control.boundingBox()
+    sizes.push([Math.round(box.width), Math.round(box.height), Math.round(box.y + box.height / 2)])
+  }
+  expect(sizes[1]).toEqual(sizes[0])
+  expect(sizes[2]).toEqual(sizes[0])
   await icon.click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Messages' })).toBeVisible()
   await page.getByRole('link', { name: /Mei Ling/ }).click()
   await expect(page).toHaveURL(/\/messages\/booking-1$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Mei Ling' })).toBeVisible()
+  // One way back: the conversation's own "Messages" link, no global back arrow.
+  await expect(page.getByRole('link', { name: 'Messages', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0)
 })
 
 test('a guest sends a message, and long links never widen the page', async ({ page }) => {

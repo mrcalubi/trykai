@@ -37,6 +37,17 @@ describe('BackButton', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
   })
 
+  it('is hidden in a conversation and on Ask a question, which have their own back link', () => {
+    for (const route of ['/messages/booking-1', '/messages/ask/inquiry-1', '/messages/ask']) {
+      const { unmount } = renderApp(route)
+      expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
+      unmount()
+    }
+    // The inbox has no back link of its own, so it keeps this one.
+    renderApp('/messages')
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+  })
+
   it('is a compact circled SVG chevron aligned to the listing column', () => {
     renderApp('/listings/listing-1')
     const back = screen.getByRole('button', { name: 'Back' })

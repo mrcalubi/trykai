@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -58,6 +60,25 @@ describe('TopNav', () => {
     const face = accountFace().querySelector('.ui-avatar')
     expect(face).toHaveStyle({ width: '100%', height: '100%' })
     expect(face.getAttribute('style') ?? '').not.toMatch(/36px/)
+  })
+
+  it('draws messages, profile and menu as the same 44px circle', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../../index.css'), 'utf8')
+    const rule = (selector) => {
+      const start = css.indexOf(`\n${selector} {`)
+      return start < 0 ? '' : css.slice(start, css.indexOf('}', start))
+    }
+    const value = (selector, prop) =>
+      rule(selector).match(new RegExp(`[\\s;{]${prop}:\\s*([^;]+);`))?.[1]
+    for (const selector of ['.ui-topnav__messages', '.ui-topnav__account', '.ui-topnav__menu']) {
+      expect(value(selector, 'width')).toBe('44px')
+      expect(value(selector, 'height')).toBe('44px')
+      expect(value(selector, 'border-radius')).toBe('50%')
+    }
+    // Messages is drawn like the menu button beside it.
+    for (const prop of ['background', 'border']) {
+      expect(value('.ui-topnav__messages', prop)).toBe(value('.ui-topnav__menu', prop))
+    }
   })
 
   it('opens and closes the hamburger menu from the icon', async () => {
