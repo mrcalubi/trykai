@@ -6,13 +6,6 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["vite", "--mode", "staging", "--port", "5173", "--strictPort"],
       "port": 5173
-    },
-    {
-      "name": "web-staging-messages",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "--mode", "staging", "--port", "5174", "--strictPort"],
-      "env": { "VITE_MESSAGES_ENABLED": "true" },
-      "port": 5174
     }
   ]
 }

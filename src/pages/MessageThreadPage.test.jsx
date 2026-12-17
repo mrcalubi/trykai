@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import MessageThreadPage from './MessageThreadPage'
@@ -318,103 +318,6 @@ describe('MessageThreadPage', () => {
         }),
       )
       expect(await screen.findByRole('button', { name: 'Add a photo' })).toBeInTheDocument()
-    })
-
-    it('shows the questions asked before booking above the booking messages', async () => {
-      givenThread(
-        makeThread({
-          kind: 'booking',
-          earlier: [
-            { id: 'e1', sender_id: 'ben', body: 'Is it OK for beginners?', created_at: '2026-12-10T10:00:00Z', reported: false },
-            { id: 'e2', sender_id: 'hana', body: 'Yes, totally!', created_at: '2026-12-10T11:00:00Z', reported: false },
-          ],
-        }),
-      )
-      supabase.functions.invoke.mockResolvedValue({ data: { ok: true }, error: null })
-      const { user } = renderPage()
-
-      expect(await screen.findByText('Questions before booking')).toBeInTheDocument()
-      const order = [...document.querySelectorAll('.thread__list > li')].map((item) =>
-        item.classList.contains('thread__divider') ? item.textContent : item.querySelector('.thread-msg__body')?.textContent,
-      )
-      expect(order).toEqual([
-        'Questions before booking',
-        'Is it OK for beginners?',
-        'Yes, totally!',
-        'Booking confirmed',
-        'See you at 2!',
-        'Great, thanks',
-      ])
-
-      // Reporting an earlier message marks it, like any other.
-      const earlierReply = screen.getByText('Yes, totally!').closest('li')
-      await user.click(within(earlierReply).getByRole('button', { name: 'Report' }))
-      await user.click(within(earlierReply).getByRole('button', { name: 'Send report' }))
-      expect(await within(earlierReply).findByText('Reported. The TryKai team will take a look.')).toBeInTheDocument()
-    })
-
-    it('shows earlier questions instead of "No messages yet" on a new booking', async () => {
-      givenThread(
-        makeThread({
-          kind: 'booking',
-          messages: [],
-          earlier: [{ id: 'e1', sender_id: 'ben', body: 'Can I bring a friend?', created_at: '2026-12-10T10:00:00Z' }],
-        }),
-      )
-      renderPage()
-      expect(await screen.findByText('Can I bring a friend?')).toBeInTheDocument()
-      expect(screen.getByText('Booking confirmed')).toBeInTheDocument()
-      expect(screen.queryByText(/No messages yet/)).not.toBeInTheDocument()
-    })
-
-    it('opens the booking conversation when a question has joined a booking', async () => {
-      supabase.rpc.mockImplementation(async (name) =>
-        name === 'inquiry_thread'
-          ? { data: inquiryThread({ booking_id: 'b1' }), error: null }
-          : name === 'booking_thread'
-            ? { data: makeThread(), error: null }
-            : { data: null, error: null },
-      )
-      renderPage('/messages/ask/q1')
-
-      expect(await screen.findByText('See you at 2!')).toBeInTheDocument()
-      expect(supabase.rpc).toHaveBeenCalledWith('booking_thread', { p_booking_id: 'b1' })
-    })
-
-    it('moves to the booking when a question is sent after booking', async () => {
-      supabase.rpc.mockImplementation(async (name) =>
-        name === 'inquiry_thread'
-          ? { data: inquiryThread(), error: null }
-          : name === 'booking_thread'
-            ? { data: makeThread(), error: null }
-            : { data: null, error: null },
-      )
-      supabase.functions.invoke.mockResolvedValue({
-        data: { booking_id: 'b1', message: { id: 'm9', sender_id: 'ash', body: 'See you then', created_at: NOW.toISOString() } },
-        error: null,
-      })
-      const { user } = renderPage('/messages/ask/q1')
-
-      await user.type(await screen.findByLabelText('Message'), 'See you then')
-      await user.click(screen.getByRole('button', { name: 'Send' }))
-      expect(await screen.findByText('See you at 2!')).toBeInTheDocument()
-      expect(supabase.rpc).toHaveBeenCalledWith('booking_thread', { p_booking_id: 'b1' })
-    })
-
-    it('closes a question after 30 quiet days and offers to ask again', async () => {
-      givenInquiry(inquiryThread({ status: 'closed' }))
-      const { unmount } = renderPage('/messages/ask/q1')
-
-      expect(await screen.findByText(/This question closed after 30 days without messages/)).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Ask again' })).toHaveAttribute('href', '/messages/ask?listing=l1')
-      expect(screen.queryByLabelText('Message')).not.toBeInTheDocument()
-      unmount()
-
-      // The host sees it closed, with nothing to ask.
-      givenInquiry(inquiryThread({ status: 'closed', me: 'hana', role: 'host' }))
-      renderPage('/messages/ask/q1')
-      expect(await screen.findByText(/This question closed/)).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Ask again' })).not.toBeInTheDocument()
     })
 
     it('explains a photo that will not work, and can remove a picked one', async () => {

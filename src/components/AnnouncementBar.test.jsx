@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -238,13 +236,5 @@ describe('AnnouncementBar', () => {
     expect(bar().querySelector('.announcement-bar__dots')).toBeNull()
     await tick(60_000)
     expect(bar().querySelectorAll('.announcement-bar__dots i')).toHaveLength(2)
-  })
-
-  it('draws the card’s close button as a plain round icon, not a grey outset browser button', () => {
-    const css = readFileSync(resolve(import.meta.dirname, '../index.css'), 'utf8')
-    const rule = css.match(/\.wizard__close \{([^}]*)\}/)[1]
-    expect(rule).toMatch(/background: transparent;/)
-    expect(rule).toMatch(/border: 0;/)
-    expect(rule).toMatch(/padding: 0;/)
   })
 })

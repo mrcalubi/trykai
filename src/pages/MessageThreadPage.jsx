@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { IMAGE_ACCEPT } from '../lib/reviewPhotos'
 import Button from '../components/ui/Button'
 import Icon from '../components/ui/Icon'
@@ -15,7 +15,6 @@ import {
   formatSessionWhen,
   loadThread,
   messagePhotoUrl,
-  threadHref,
   notifyMessagesRead,
   otherPartyLabel,
   quickReplies,
@@ -102,59 +101,43 @@ function ReportControl({ message, onReported }) {
 
 function MessageList({ thread, onReported }) {
   const messages = thread.messages ?? []
-  // Questions asked before booking (00073), shown to the host and whoever asked them.
-  const earlier = thread.kind !== 'inquiry' && Array.isArray(thread.earlier) ? thread.earlier : []
-  if (messages.length === 0 && earlier.length === 0) {
+  if (messages.length === 0) {
     return (
       <p className="thread__empty">
         No messages yet. Say hi, ask a question, or let them know if you&apos;re running late.
       </p>
     )
   }
-
-  function renderMessage(message, index, list) {
-    const mine = message.sender_id === thread.me
-    const previous = list[index - 1]
-    const showName = !previous || previous.sender_id !== message.sender_id
-    const role = senderRole(thread, message.sender_id)
-    return (
-      <li key={message.id} className={`thread-msg${mine ? ' thread-msg--mine' : ''}`}>
-        {showName ? (
-          <p className="thread-msg__name">
-            {senderName(thread, message.sender_id)}
-            {role === 'host' && !mine ? <span className="thread-msg__role">Host</span> : null}
-          </p>
-        ) : null}
-        <div className="thread-msg__bubble">
-          {message.image_path ? <MessagePhoto path={message.image_path} /> : null}
-          {message.body ? <p className="thread-msg__body">{message.body}</p> : null}
-        </div>
-        <p className="thread-msg__meta">
-          <time dateTime={message.created_at}>{formatMessageTime(message.created_at)}</time>
-          {message.broadcast ? ' · Sent to everyone on this session' : ''}
-        </p>
-        {!mine && thread.role !== 'admin' ? <ReportControl message={message} onReported={onReported} /> : null}
-        {mine || thread.role === 'admin' ? (
-          message.reported ? <p className="thread-msg__reported">Reported</p> : null
-        ) : null}
-      </li>
-    )
-  }
-
   return (
     <ol className="thread__list">
-      {earlier.length ? (
-        <li className="thread__divider">
-          <span>Questions before booking</span>
-        </li>
-      ) : null}
-      {earlier.map(renderMessage)}
-      {earlier.length ? (
-        <li className="thread__divider">
-          <span>Booking confirmed</span>
-        </li>
-      ) : null}
-      {messages.map(renderMessage)}
+      {messages.map((message, index) => {
+        const mine = message.sender_id === thread.me
+        const previous = messages[index - 1]
+        const showName = !previous || previous.sender_id !== message.sender_id
+        const role = senderRole(thread, message.sender_id)
+        return (
+          <li key={message.id} className={`thread-msg${mine ? ' thread-msg--mine' : ''}`}>
+            {showName ? (
+              <p className="thread-msg__name">
+                {senderName(thread, message.sender_id)}
+                {role === 'host' && !mine ? <span className="thread-msg__role">Host</span> : null}
+              </p>
+            ) : null}
+            <div className="thread-msg__bubble">
+              {message.image_path ? <MessagePhoto path={message.image_path} /> : null}
+              {message.body ? <p className="thread-msg__body">{message.body}</p> : null}
+            </div>
+            <p className="thread-msg__meta">
+              <time dateTime={message.created_at}>{formatMessageTime(message.created_at)}</time>
+              {message.broadcast ? ' · Sent to everyone on this session' : ''}
+            </p>
+            {!mine && thread.role !== 'admin' ? <ReportControl message={message} onReported={onReported} /> : null}
+            {mine || thread.role === 'admin' ? (
+              message.reported ? <p className="thread-msg__reported">Reported</p> : null
+            ) : null}
+          </li>
+        )
+      })}
     </ol>
   )
 }
@@ -191,7 +174,7 @@ function Composer({ thread, onSent }) {
     }
     setDraft('')
     setPhoto(null)
-    onSent(result.message, result.bookingId)
+    onSent(result.message)
   }
 
   async function pickPhoto(event) {
@@ -305,7 +288,6 @@ function Composer({ thread, onSent }) {
  */
 export default function MessageThreadPage({ kind = 'booking' }) {
   const { bookingId, inquiryId } = useParams()
-  const navigate = useNavigate()
   const threadKey = kind === 'inquiry' ? inquiryId : bookingId
   const [thread, setThread] = useState(null)
   const [error, setError] = useState('')
@@ -325,11 +307,6 @@ export default function MessageThreadPage({ kind = 'booking' }) {
       return
     }
     setError('')
-    // A question conversation that joined a booking carries on there (00073).
-    if (result.thread.kind === 'inquiry' && result.thread.booking_id) {
-      navigate(threadHref('booking', result.thread.booking_id), { replace: true })
-      return
-    }
     setThread(result.thread)
     setLoading(false)
     const count = result.thread.messages?.length ?? 0
@@ -337,7 +314,7 @@ export default function MessageThreadPage({ kind = 'booking' }) {
       seenCount.current = count
       notifyMessagesRead()
     }
-  }, [kind, threadKey, navigate])
+  }, [kind, threadKey])
 
   useEffect(() => {
     let timer = null
@@ -364,11 +341,7 @@ export default function MessageThreadPage({ kind = 'booking' }) {
     if (messageCount) endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [messageCount])
 
-  function handleSent(message, movedToBooking) {
-    if (movedToBooking && thread?.kind === 'inquiry') {
-      navigate(threadHref('booking', movedToBooking), { replace: true })
-      return
-    }
+  function handleSent(message) {
     setThread((current) =>
       current && !current.messages.some((item) => item.id === message.id)
         ? { ...current, messages: [...current.messages, message] }
@@ -377,9 +350,13 @@ export default function MessageThreadPage({ kind = 'booking' }) {
   }
 
   function handleReported(messageId) {
-    const mark = (list) => list?.map((item) => (item.id === messageId ? { ...item, reported: true } : item))
     setThread((current) =>
-      current ? { ...current, messages: mark(current.messages), earlier: mark(current.earlier) } : current,
+      current
+        ? {
+            ...current,
+            messages: current.messages.map((item) => (item.id === messageId ? { ...item, reported: true } : item)),
+          }
+        : current,
     )
   }
 
@@ -435,19 +412,7 @@ export default function MessageThreadPage({ kind = 'booking' }) {
       {error ? <p className="error-message">{error}</p> : null}
       <MessageList thread={thread} onReported={handleReported} />
 
-      {closed ? (
-        <p className="thread-page__closed">
-          {closed}
-          {inquiry && thread.status === 'closed' && thread.role === 'asker' ? (
-            <>
-              {' '}
-              <Link to={`/messages/ask?listing=${encodeURIComponent(inquiry.listing_id)}`}>Ask again</Link>
-            </>
-          ) : null}
-        </p>
-      ) : (
-        <Composer thread={thread} onSent={handleSent} />
-      )}
+      {closed ? <p className="thread-page__closed">{closed}</p> : <Composer thread={thread} onSent={handleSent} />}
       <div ref={endRef} />
       <p className="thread-page__hint">
         {inquiry

@@ -1,8 +1,7 @@
-import { messagesEnabled } from './features'
 import { TRYKAI_SOCIALS } from './socials'
 
 /**
- * What's new (DECISIONS.md, 15 to 18 December 2026). One list of updates.
+ * What's new (DECISIONS.md, 15 and 16 December 2026). One list of updates.
  * Recent ones rotate in the bar under the nav for PREVIEW_DAYS; tapping the
  * bar, or "What's new" in the footer, opens the card with all of them. Add an
  * entry and deploy; no migration.
@@ -27,22 +26,9 @@ import { TRYKAI_SOCIALS } from './socials'
  *          { href: 'https://…', label: '@trykai.sg' } for another site,
  *          opened in a new tab (optional; shown in the card)
  *   bar    false to keep it out of the bar (optional; defaults to true)
- *   needs  a feature switch it depends on, e.g. 'messages' (optional): the
- *          update shows only where that switch is on (src/lib/features.js),
- *          so it goes live with the feature. Set `date` to launch day when
- *          switching it on in production, or the bar's 21 days may be over.
  */
 export const ANNOUNCEMENTS = [
   // Newest first. Prune old ones every so often.
-  {
-    id: '2026-12-messages',
-    date: '2026-12-18',
-    title: 'Message your host',
-    body: 'Ask a host a question before you book, then keep chatting about your booking in the same conversation. Tap the chat icon at the top to see your messages.',
-    icon: 'chat',
-    link: { to: '/messages', label: 'Open Messages' },
-    needs: 'messages',
-  },
   {
     id: '2026-12-suggest-a-time',
     date: '2026-12-16',
@@ -88,9 +74,6 @@ export const PREVIEW_PAGES = ['/', '/listings/', '/u/']
 /** Footer and bar both open the card through this window event. */
 export const OPEN_WHATS_NEW_EVENT = 'trykai:open-whats-new'
 
-/** Feature switches an update can depend on (`needs`). */
-export const FEATURES = { messages: messagesEnabled }
-
 const DISMISS_PREFIX = 'trykai:announcement-closed:'
 const DAY_MS = 86_400_000
 
@@ -119,32 +102,17 @@ export function shortDate(date) {
   return new Date(start).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })
 }
 
-/** Whether the feature an update `needs` is switched on here (true when it needs none). */
-export function featureOn(needs, features = FEATURES) {
-  if (!needs) return true
-  return Boolean(features[needs]?.())
-}
-
-/**
- * The card: every update that is out and whose feature is on, newest first
- * (same day keeps list order).
- */
-export function whatsNewItems(announcements = ANNOUNCEMENTS, now = Date.now(), features = FEATURES) {
+/** The card: every update that is out, newest first (same day keeps list order). */
+export function whatsNewItems(announcements = ANNOUNCEMENTS, now = Date.now()) {
   return announcements
-    .filter((item) => item?.id && item.title && now >= dayStart(item.date) && featureOn(item.needs, features))
+    .filter((item) => item?.id && item.title && now >= dayStart(item.date))
     .sort((a, b) => dayStart(b.date) - dayStart(a.date))
 }
 
 /** The updates the bar rotates through: out, in the bar, under PREVIEW_DAYS old, not closed. */
-export function previewAnnouncements({
-  announcements = ANNOUNCEMENTS,
-  pathname,
-  now = Date.now(),
-  isClosed = () => false,
-  features = FEATURES,
-}) {
+export function previewAnnouncements({ announcements = ANNOUNCEMENTS, pathname, now = Date.now(), isClosed = () => false }) {
   if (!showsPreviewOn(pathname)) return []
-  return whatsNewItems(announcements, now, features).filter(
+  return whatsNewItems(announcements, now).filter(
     (item) => item.bar !== false && now < dayStart(item.date) + PREVIEW_DAYS * DAY_MS && !isClosed(item.id),
   )
 }
@@ -168,9 +136,6 @@ export function announcementProblems(announcements = ANNOUNCEMENTS) {
       if (!label || Boolean(to) === Boolean(href)) problems.push(`${name}: link needs a label and one of to or href`)
       if (to && !to.startsWith('/')) problems.push(`${name}: link.to must be a path on TryKai`)
       if (href && !href.startsWith('https://')) problems.push(`${name}: link.href must be an https:// address`)
-    }
-    if (item?.needs && !(item.needs in FEATURES)) {
-      problems.push(`${name}: needs must be one of ${Object.keys(FEATURES).join(', ')}`)
     }
     if ((item?.short ?? item?.title ?? '').length > 34) {
       problems.push(`${name}: phone line is over 34 characters; add a shorter "short"`)
