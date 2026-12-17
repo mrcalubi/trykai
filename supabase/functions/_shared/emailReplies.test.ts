@@ -181,29 +181,9 @@ describe('handleInboundEmail', () => {
       rpc: (fn) => (fn === 'send_inquiry_message' ? { data: { ok: true }, error: null } : { data: [], error: null }),
     })
     expect(await handleInboundEmail({ admin, event: event(), env: env(emailFetch({ text: null, html: '<p>Yes please</p>' })) })).toBe('posted')
-    expect(admin.rpcCalls[0]).toEqual({
-      fn: 'question_booking_for',
-      args: { p_inquiry_id: BOOKING, p_listing_id: null, p_user_id: expect.any(String) },
-    })
-    expect(admin.rpcCalls[1].args).toMatchObject({ p_inquiry_id: BOOKING, p_body: 'Yes please' })
+    expect(admin.rpcCalls[0].args).toMatchObject({ p_inquiry_id: BOOKING, p_body: 'Yes please' })
     const blocked = fakeAdmin({ tables: tables('inquiry') })
     expect(await handleInboundEmail({ admin: blocked, event: event(), env: env(emailFetch({ text: 'whatsapp 91234567' })) })).toBe('contact_blocked')
-  })
-
-  it('posts a reply to a question email into the booking once the guest has booked', async () => {
-    const JOINED = '30000000-0000-0000-0000-000000000099'
-    const admin = fakeAdmin({
-      tables: tables('inquiry'),
-      rpc: (fn) =>
-        fn === 'question_booking_for'
-          ? { data: JOINED, error: null }
-          : fn === 'send_booking_message'
-            ? { data: { ok: true }, error: null }
-            : { data: [], error: null },
-    })
-    expect(await handleInboundEmail({ admin, event: event(), env: env(emailFetch({ text: 'whatsapp 91234567' })) })).toBe('posted')
-    expect(admin.rpcCalls[1]).toMatchObject({ fn: 'send_booking_message', args: { p_booking_id: JOINED } })
-    expect(admin.rpcCalls.some((call) => call.fn === 'send_inquiry_message')).toBe(false)
   })
 
   it('records fetch failures, empty replies and refusals', async () => {

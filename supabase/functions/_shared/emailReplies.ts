@@ -173,34 +173,19 @@ export async function handleInboundEmail(options: {
 
   const body = stripQuotedReply(text).slice(0, MESSAGE_MAX_LENGTH)
   if (!body) return await finish('empty')
-
-  // A reply to a question email after the guest booked goes to the booking (00073).
-  let kind = row.kind
-  let threadId = row.thread_id
-  if (kind === 'inquiry') {
-    const { data: joined } = await admin.rpc('question_booking_for', {
-      p_inquiry_id: threadId,
-      p_listing_id: null,
-      p_user_id: row.user_id,
-    })
-    if (typeof joined === 'string' && joined) {
-      kind = 'booking'
-      threadId = joined
-    }
-  }
-  if (kind === 'inquiry' && sharesContact(body)) return await finish('contact_blocked')
+  if (row.kind === 'inquiry' && sharesContact(body)) return await finish('contact_blocked')
 
   const { data: sent, error } =
-    kind === 'inquiry'
+    row.kind === 'inquiry'
       ? await admin.rpc('send_inquiry_message', {
-          p_inquiry_id: threadId,
+          p_inquiry_id: row.thread_id,
           p_listing_id: null,
           p_sender_id: row.user_id,
           p_body: body,
           p_image_path: null,
         })
       : await admin.rpc('send_booking_message', {
-          p_booking_id: threadId,
+          p_booking_id: row.thread_id,
           p_sender_id: row.user_id,
           p_body: body,
           p_image_path: null,
@@ -209,7 +194,9 @@ export async function handleInboundEmail(options: {
   if (error || !result.ok) return await finish(`refused:${error ? 'db' : (result.error ?? 'unknown')}`)
 
   const context =
-    kind === 'inquiry' ? await loadInquiryContext(admin, threadId) : await loadThreadContext(admin, threadId)
+    row.kind === 'inquiry'
+      ? await loadInquiryContext(admin, row.thread_id)
+      : await loadThreadContext(admin, row.thread_id)
   if (context) {
     await notifyThread({
       admin,

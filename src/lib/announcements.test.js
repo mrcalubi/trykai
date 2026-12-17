@@ -3,7 +3,6 @@ import {
   ANNOUNCEMENTS,
   announcementProblems,
   dismissKey,
-  featureOn,
   OPEN_WHATS_NEW_EVENT,
   openWhatsNew,
   previewAnnouncements,
@@ -31,15 +30,9 @@ describe('announcements', () => {
     expect(announcementProblems(ANNOUNCEMENTS)).toEqual([])
   })
 
-  it('rotates Messages (where it is on), date requests, TikTok and Instagram in the bar today', () => {
-    const today = Date.parse('2026-12-18T12:00:00+08:00')
-    expect(ids(previewAnnouncements({ pathname: '/', now: today, features: { messages: () => false } }))).toEqual([
-      '2026-12-suggest-a-time',
-      '2026-12-follow-tiktok',
-      '2026-12-follow-instagram',
-    ])
-    expect(ids(previewAnnouncements({ pathname: '/', now: today, features: { messages: () => true } }))).toEqual([
-      '2026-12-messages',
+  it('rotates date requests, TikTok and Instagram in the bar today', () => {
+    const today = Date.parse('2026-12-17T12:00:00+08:00')
+    expect(ids(previewAnnouncements({ pathname: '/', now: today }))).toEqual([
       '2026-12-suggest-a-time',
       '2026-12-follow-tiktok',
       '2026-12-follow-instagram',
@@ -109,7 +102,6 @@ describe('announcements', () => {
       update({ id: 'http', link: { href: 'http://example.com', label: 'Go' } }),
       update({ id: 'long', title: 'This line is much too long to fit on a small phone' }),
       update({ id: 'short-ok', title: 'This line is much too long to fit on a small phone', short: 'Fits' }),
-      update({ id: 'needs', needs: 'video-calls' }),
     ])
     expect(problems).toEqual([
       'dup: id used twice',
@@ -122,28 +114,7 @@ describe('announcements', () => {
       'both: link needs a label and one of to or href',
       'http: link.href must be an https:// address',
       'long: phone line is over 34 characters; add a shorter "short"',
-      'needs: needs must be one of messages',
     ])
-  })
-
-  it('shows an update that needs a feature only where that switch is on', () => {
-    const list = [update({ id: 'chat', date: '2026-12-18', needs: 'messages' }), update({ id: 'plain' })]
-    const off = { messages: () => false }
-    const on = { messages: () => true }
-    expect(ids(whatsNewItems(list, NOW, off))).toEqual(['plain'])
-    expect(ids(whatsNewItems(list, NOW, on))).toEqual(['chat', 'plain'])
-    expect(ids(previewAnnouncements({ announcements: list, pathname: '/', now: NOW, features: off }))).toEqual(['plain'])
-    expect(featureOn(undefined, off)).toBe(true)
-    expect(featureOn('messages', on)).toBe(true)
-    expect(featureOn('unknown', on)).toBe(false)
-  })
-
-  it('follows the real messages switch by default', () => {
-    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
-    expect(featureOn('messages')).toBe(false)
-    vi.stubEnv('VITE_MESSAGES_ENABLED', 'true')
-    expect(featureOn('messages')).toBe(true)
-    vi.unstubAllEnvs()
   })
 
   it('keeps one closed flag per id', () => {
