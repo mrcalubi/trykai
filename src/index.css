@@ -536,9 +536,10 @@ a {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  width: 36px;
-  height: 36px;
-  --avatar-font: 14px;
+  /* The same 44px circle as the messages and menu buttons beside it. */
+  width: 44px;
+  height: 44px;
+  --avatar-font: 16px;
   color: var(--text-h);
   background: var(--primary-bg);
   border: 1px solid var(--border);
@@ -16191,21 +16192,30 @@ body.add-dates-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* The same circle as the menu button: surface, border, 44px. */
   width: 44px;
   height: 44px;
-  color: var(--navy);
-  border-radius: 999px;
+  color: var(--text-h);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
-.ui-topnav__messages:hover,
+.ui-topnav__messages:hover {
+  border-color: var(--navy);
+  box-shadow: var(--shadow-sm);
+}
+
 .ui-topnav__messages:focus-visible {
-  background: var(--navy-light);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .ui-topnav__badge {
   position: absolute;
-  top: 4px;
-  right: 2px;
+  top: -4px;
+  right: -4px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;

@@ -20,6 +20,15 @@ function historyHasPreviousPage() {
   return (window.history.state?.idx ?? 0) > 0
 }
 
+/**
+ * Pages with their own back link in the page ("‹ Messages" in a conversation,
+ * back to the listing on Ask a question): a second, global back would be a
+ * double arrow. The Messages inbox itself keeps the global one.
+ */
+function pageHasOwnBack(pathname) {
+  return pathname.startsWith('/messages/')
+}
+
 function pageBackClassName(pathname) {
   if (pathname.startsWith('/listings/') || pathname.startsWith('/u/')) {
     return 'page-back page-back--detail'
@@ -71,7 +80,7 @@ export default function BackButton() {
     seenLocation.current = true
   }, [location.key])
 
-  if (location.pathname === '/') return null
+  if (location.pathname === '/' || pageHasOwnBack(location.pathname)) return null
 
   function handleClick() {
     if (navigatedInApp || historyHasPreviousPage()) {
