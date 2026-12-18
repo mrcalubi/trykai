@@ -93,6 +93,8 @@ describe('thread labels', () => {
     expect(closedLine({ ...thread, status: 'none' })).toMatch(/confirmed/)
     expect(closedLine({ ...thread, status: 'closed', booking: { status: 'cancelled' } })).toMatch(/cancelled/)
     expect(closedLine({ ...thread, status: 'closed' })).toMatch(/3 days/)
+    expect(closedLine({ kind: 'inquiry', role: 'asker', status: 'open' })).toBeNull()
+    expect(closedLine({ kind: 'inquiry', role: 'asker', status: 'closed' })).toMatch(/30 days/)
   })
 
   it('names the other people and senders', () => {
@@ -153,7 +155,7 @@ describe('loading', () => {
 describe('actions', () => {
   it('sends, messages a session and reports through the edge function', async () => {
     supabase.functions.invoke.mockResolvedValueOnce({ data: { message: { id: 'm1' } }, error: null })
-    expect(await sendMessage({ kind: 'booking', threadId: 'b1', body: 'hi' })).toEqual({ message: { id: 'm1' } })
+    expect(await sendMessage({ kind: 'booking', threadId: 'b1', body: 'hi' })).toEqual({ message: { id: 'm1' }, bookingId: null })
     expect(supabase.functions.invoke).toHaveBeenLastCalledWith('booking-messages', {
       body: { action: 'send', booking_id: 'b1', body: 'hi', image_path: null },
       headers: { Authorization: 'Bearer tok' },
@@ -165,7 +167,7 @@ describe('actions', () => {
       headers: { Authorization: 'Bearer tok' },
     })
     supabase.functions.invoke.mockResolvedValueOnce({ data: { inquiry_id: 'q2', message: { id: 'm3' } }, error: null })
-    expect(await askHost({ listingId: 'l1', body: 'Beginners?' })).toEqual({ inquiryId: 'q2', message: { id: 'm3' } })
+    expect(await askHost({ listingId: 'l1', body: 'Beginners?' })).toEqual({ inquiryId: 'q2', bookingId: null, message: { id: 'm3' } })
     supabase.functions.invoke.mockResolvedValueOnce({ data: { sent: 2, skipped: '1' }, error: null })
     expect(await messageSession('s1', 'late')).toEqual({ sent: 2, skipped: 1 })
     supabase.functions.invoke.mockResolvedValueOnce({ data: {}, error: null })
