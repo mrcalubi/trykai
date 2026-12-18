@@ -9577,8 +9577,14 @@ body:has(.edit-profile__bar) .site-footer {
   justify-self: start;
   width: 44px;
   height: 44px;
+  padding: 0;
   color: var(--navy);
+  /* Also used on <button>s (What's new, Host terms, Can't make it?): without
+     these the browser's grey fill and outset border show half-shaded. */
+  background: transparent;
+  border: 0;
   border-radius: 50%;
+  cursor: pointer;
 }
 
 .wizard__close:hover {
@@ -16368,6 +16374,25 @@ body.add-dates-open {
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
+}
+
+/* "Questions before booking" / "Booking confirmed" (00073). */
+.thread__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.thread__divider::before,
+.thread__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
 }
 
 .thread-msg {

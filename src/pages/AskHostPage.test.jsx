@@ -12,6 +12,7 @@ function renderPage(route = '/messages/ask?listing=l1') {
     <Routes>
       <Route path="/messages/ask" element={<AskHostPage />} />
       <Route path="/messages/ask/:id" element={<p>conversation page</p>} />
+      <Route path="/messages/:bookingId" element={<p>booking conversation</p>} />
     </Routes>,
     { route, outlivesNavigation: true },
   )
@@ -70,6 +71,42 @@ describe('AskHostPage', () => {
     givenInfo({ listing_id: 'l1', can_ask: true, inquiry_id: 'q9' })
     renderPage()
     expect(await screen.findByText('conversation page')).toBeInTheDocument()
+  })
+
+  it('goes to the booking conversation once you have booked', async () => {
+    givenInfo({ listing_id: 'l1', can_ask: true, inquiry_id: 'q9', inquiry_open: true, booking_id: 'b1' })
+    renderPage()
+    expect(await screen.findByText('booking conversation')).toBeInTheDocument()
+  })
+
+  it('offers to ask again when your earlier question closed', async () => {
+    givenInfo({
+      listing_id: 'l1',
+      listing_title: 'Pottery',
+      host_name: 'Hana',
+      can_ask: true,
+      own_listing: false,
+      inquiry_id: 'q9',
+      inquiry_open: false,
+      booking_id: null,
+    })
+    supabase.functions.invoke.mockResolvedValue({ data: { inquiry_id: 'q9', message: { id: 'm1' } }, error: null })
+    const { user } = renderPage()
+
+    expect(await screen.findByText(/Your last question closed after 30 days/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Your question'), 'Back again!')
+    await user.click(screen.getByRole('button', { name: 'Send question' }))
+    expect(await screen.findByText('conversation page')).toBeInTheDocument()
+  })
+
+  it('opens the booking when the question went there', async () => {
+    givenInfo({ listing_id: 'l1', listing_title: 'Pottery', host_name: 'Hana', can_ask: true, own_listing: false })
+    supabase.functions.invoke.mockResolvedValue({ data: { booking_id: 'b1', message: { id: 'm1' } }, error: null })
+    const { user } = renderPage()
+
+    await user.type(await screen.findByLabelText('Your question'), 'Parking?')
+    await user.click(screen.getByRole('button', { name: 'Send question' }))
+    expect(await screen.findByText('booking conversation')).toBeInTheDocument()
   })
 
   it('explains when you cannot ask', async () => {
