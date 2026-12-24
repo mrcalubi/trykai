@@ -441,9 +441,9 @@ Admins with Telegram connected (Settings → Connect Telegram) get a message eac
 
 ## Booking messages
 
-Hosts and the guests on a booking can message each other at `/messages` (DECISIONS.md, 12 December 2026). It ships with `00064_booking_messages.sql` (applied on merge) and the `booking-messages` function, but stays hidden until switched on (DECISIONS.md, 14 December 2026).
+Hosts and the guests on a booking can message each other at `/messages` (DECISIONS.md, 12 December 2026). It ships with `00064_booking_messages.sql` (applied on merge) and the `booking-messages` function, behind a switch (DECISIONS.md, 14 December 2026) that is on everywhere since 22 December.
 
-**Switch messages on or off:** Vercel → Environment Variables → `VITE_MESSAGES_ENABLED` = `true` (on) or delete it (off), for that environment only, then redeploy. Staging has it on; production stays off until launch. Nothing else changes: conversations already written stay in the database and come back when it is switched on again.
+**Switch messages on or off:** Vercel → Environment Variables → `VITE_MESSAGES_ENABLED` = `true` (on) or delete it (off), for that environment only, then redeploy. Staging has it on, and production since 22 December 2026. Nothing else changes: conversations already written stay in the database and come back when it is switched on again.
 
 **A message gets reported:** admins who connected Telegram get "Message reported by …" with a **Read the thread** button. It opens the conversation read-only (admins can't post). Follow SAFETY_RESPONSE_PROTOCOL.md for anything about safety; for a dispute, use the guest dispute refund steps below.
 

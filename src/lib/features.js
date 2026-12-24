@@ -3,8 +3,8 @@
  * (DECISIONS.md, 14 December 2026).
  *
  * Messages (booking threads, questions before booking, push notifications) are
- * on only where VITE_MESSAGES_ENABLED is "true": staging and local work set it,
- * production leaves it unset until messages launch. The database tables and
+ * on only where VITE_MESSAGES_ENABLED is "true": local work, staging
+ * and, since 22 December 2026, production all set it. The database tables and
  * edge functions ship either way; this only hides every way into them.
  */
 
