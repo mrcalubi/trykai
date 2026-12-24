@@ -425,7 +425,7 @@ Deliberately held as buffer. If everything is on track, use it for final polish,
 
 **Both dashboards show the "PRODUCTION" label.** It is not a guide. The ref in the URL is. The runbooks below are written against staging; for production, swap in `bovqdzfewsrgvjkegpzz`.
 
-Who does what: Caleb applies migrations and sets secrets. Claude and Cursor never hold a Supabase access token, and nobody pastes secrets into chat. `SUPABASE_ACCESS_TOKEN` lives only in GitHub Actions secrets.
+Who does what: CI applies migrations on merge (Migration deploys, below). Caleb sets secrets. Claude and Cursor never hold a Supabase access token, and nobody pastes secrets into chat. `SUPABASE_ACCESS_TOKEN` lives only in GitHub Actions secrets.
 
 ## Nudges: who is waiting, and bumping hosts
 
@@ -511,12 +511,11 @@ order by r.created_at;
 
 ## Production SQL
 
-Every migration, and any other SQL that writes on production.
+For one-off SQL that writes on production. Not for migrations: both environments apply those on merge, and a pasted migration would run a second time (Migration deploys, below).
 
-1. **Apply on staging first.** Open the SQL Editor, confirm the URL contains `hzgybclfvpuxkmytdoos`, run the migration, test the flows it touches.
+1. **Run it on staging first.** Open the SQL Editor, confirm the URL contains `hzgybclfvpuxkmytdoos`, run the SQL, test the flows it touches.
 2. **Check production has a recent backup.** Production dashboard, Database, Backups: the latest daily backup should be from the last 24 hours. If there is none (still on the Free plan, or the backup failed), stop and do not run the SQL.
-3. **Apply on production in the same sitting.** Confirm the URL contains `bovqdzfewsrgvjkegpzz`, then run.
-4. **Record it.** Update the migration table below.
+3. **Run it on production in the same sitting.** Confirm the URL contains `bovqdzfewsrgvjkegpzz`, then run.
 
 A manual dump gives a restore point from the minute before a risky change, newer than the daily backup. It is optional and needs Docker Desktop and the production database password, so it is for whoever has those set up (Rui Heng): `npx supabase link --project-ref bovqdzfewsrgvjkegpzz`, then `npx supabase db dump -f prod-schema.sql` and `npx supabase db dump --data-only -f prod-data.sql`, run outside the repo folder. Dumps hold users' personal data: never commit them (`.gitignore` blocks `prod-*.sql`) and never upload them to chat.
 
@@ -543,6 +542,8 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 - **Numbers must still be unique and increasing.** `db push` refuses a migration numbered below one that is already applied.
 
 ## Migration state
+
+*History, from when migrations were applied by hand. Do not follow "apply before merging" notes in this table: CI applies migrations on merge now. To see what a database has, read the latest deploy job summary in GitHub Actions.*
 
 | Migrations | Staging | Production | Checked |
 |---|---|---|---|
