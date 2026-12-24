@@ -435,6 +435,8 @@ Admins with Telegram connected (Settings → Connect Telegram) get a message eac
 
 **Who booked what:** `/admin/bookings` on the site (signed in as an admin; "Bookings" in the menu). Upcoming classes, or latest bookings including cancellations. No SQL needed.
 
+**Tagging guests:** `/admin/bookings`, **Guests**. Tap Team, Know them or Don't know them; tap it again to undo. People to tag are at the top, likely organic bookings first. Tag someone as "Don't know them" only when none of the three founders know them. The count at the top is confirmed organic bookings. After applying `00074`, `supabase/tests/guest_growth_check.sql` checks the rules (it undoes itself).
+
 **New-booking alerts:** every confirmed booking emails `ADMIN_NOTIFY_EMAIL`. For an instant phone alert as well, each admin connects Telegram once in **Settings** (the same TryKai bot hosts use). Admins who never connect get email only. Deploy after merging: `supabase functions deploy admin-bookings` and `supabase functions deploy stripe-webhook` on staging, then production.
 
 ## Booking messages
@@ -574,6 +576,7 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 | `00060` (listing locations, guests) | Not applied | Not applied | **Apply after `00059`, then run `supabase/tests/listing_locations_guests_check.sql` (begin/rollback); production before merging the release with the guest location picker.** Redefines `join_preview` (the invite shows the booked place's area), `companion_booking` and `my_companion_bookings` (sessions carry `location_id`). Same signatures and grants. |
 
 | `00073` (questions join the booking conversation) | Not applied | Not applied | Applied by the deploy on merge. Needs `00064` to `00067`. Adds `listing_inquiries.opened_at` (filled from `created_at`) and six service-role helpers; replaces `booking_thread`, `inquiry_thread`, `inquiry_start_info`, `send_inquiry_message` and `my_message_threads`. Safe to run twice. Then run `supabase/tests/questions_join_booking_check.sql` on staging (begin/rollback). |
+| `00074` (guest tags and growth labels) | Not applied | Not applied | Applied by the deploy on merge. Additive: `guest_growth`, `should_ask_heard_about()`, `answer_heard_about()`, `booking_growth_labels`. Until it is applied the question does not show and the Guests tab shows an error. Then run `supabase/tests/guest_growth_check.sql` (begin/rollback). |
 | `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
 
 Earlier migrations are assumed applied on both, since these build on them.

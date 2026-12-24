@@ -5,10 +5,12 @@ import { edgeFunctionErrorMessage } from '../lib/edgeFunctionError'
 import { formatCents } from '../lib/cancellationPolicy'
 import { formatDuration } from '../lib/duration'
 import PageLoader from '../components/PageLoader'
+import AdminGuests from '../components/AdminGuests'
 
 const VIEWS = [
   { key: 'upcoming', label: 'Upcoming classes' },
   { key: 'recent', label: 'Latest bookings' },
+  { key: 'guests', label: 'Guests' },
 ]
 
 function formatWhen(iso) {
@@ -38,7 +40,8 @@ function statusLine(booking) {
 
 /**
  * Every confirmed or cancelled booking, for the team: who booked which class,
- * for when, with whom. Read only; refunds and holds stay in OPERATIONS.md.
+ * for when, with whom. Refunds and holds stay in OPERATIONS.md. The Guests view
+ * is where the team tags the people it knows (AdminGuests).
  */
 export default function AdminBookings() {
   const [data, setData] = useState({ upcoming: [], recent: [] })
@@ -100,14 +103,18 @@ export default function AdminBookings() {
             {option.label}
           </button>
         ))}
-        <button type="button" className="chip" onClick={load} disabled={loading}>
-          Refresh
-        </button>
+        {view !== 'guests' && (
+          <button type="button" className="chip" onClick={load} disabled={loading}>
+            Refresh
+          </button>
+        )}
       </div>
 
-      {error && <p className="error-message">{error}</p>}
+      {error && view !== 'guests' && <p className="error-message">{error}</p>}
 
-      {loading ? (
+      {view === 'guests' ? (
+        <AdminGuests />
+      ) : loading ? (
         <PageLoader />
       ) : rows.length === 0 ? (
         <p className="empty-state">
