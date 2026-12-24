@@ -2778,6 +2778,22 @@ describe('Dashboard post-payment status', () => {
     ).toBeInTheDocument()
   })
 
+  it('asks how they heard about us once the booking is confirmed', async () => {
+    givenRpc(async (name) => ({ data: name === 'should_ask_heard_about' ? true : null, error: null }))
+    givenData({ bookings: [makeBooking()] })
+    supabase.__on('bookings', 'select', (call) =>
+      call.single ? { data: { status: 'confirmed' }, error: null } : { data: [], error: null }
+    )
+    renderReturningFromPayment()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'A friend' }))
+    expect(supabase.rpc).toHaveBeenCalledWith('answer_heard_about', {
+      p_booking_id: 'booking-1',
+      p_answer: 'friend',
+    })
+    expect(screen.getByText('Booking confirmed! Your payment was successful.')).toBeInTheDocument()
+  })
+
   it('sends booking_paid only once the webhook has confirmed the booking', async () => {
     givenData({ bookings: [makeBooking()] })
     supabase.__on('bookings', 'select', (call) =>

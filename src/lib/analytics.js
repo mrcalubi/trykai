@@ -17,9 +17,13 @@
  *   *.posthog.com, so a direct connection would miss many real visitors.
  * - posthog-js is loaded after first paint, so it costs nothing up front.
  *
+ * - Devices the team uses are left out: opening any admin page marks the
+ *   device (teamDevice.js) and nothing is sent from it again.
+ *
  * `track()` never throws and never waits; call it and move on.
  */
 import { firstTouchProperties, rememberFirstTouch } from './attribution'
+import { isTeamDevice } from './teamDevice'
 
 /** The ~10 events we send. Anything else is a typo. */
 export const EVENTS = Object.freeze({
@@ -96,8 +100,9 @@ export function cleanUrl(value, origin = globalThis.location?.origin) {
   return `${isPathOnly ? '' : url.origin}${path}${query ? `?${query}` : ''}`
 }
 
-/** PostHog before_send hook: clean every URL-shaped property. */
+/** PostHog before_send hook: drop team devices, clean every URL-shaped property. */
 export function cleanEvent(event) {
+  if (isTeamDevice()) return null
   if (!event?.properties) return event
   const properties = { ...event.properties }
   for (const name of URL_PROPERTIES) {

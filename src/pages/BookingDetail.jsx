@@ -66,6 +66,7 @@ import MyHiddenReview from '../components/MyHiddenReview'
 import { companionSeats } from '../lib/companions'
 import { sessionEndAt } from '../lib/reviewGate'
 import WhosComing from '../components/WhosComing'
+import HeardAbout from '../components/HeardAbout'
 import { EVENTS, track } from '../lib/analytics'
 import { isMissingSessionTypes, sessionTypeNamesById } from '../lib/sessionTypes'
 import { isMissingListingLocations, loadPublicLocations, loadRevealedPlaces } from '../lib/listingLocations'
@@ -825,6 +826,8 @@ export default function BookingDetail() {
       </Link>
 
       {note ? <p className="hint">{note}</p> : null}
+
+      {canManage && !isCompanion ? <HeardAbout bookingId={booking.id} /> : null}
 
       <div className="booking-page__grid">
         <div className="booking-page__main">

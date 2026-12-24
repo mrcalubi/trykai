@@ -8,7 +8,7 @@ Peer to peer skill and experience marketplace for Singapore. Anyone with a skill
 
 ## Current status
 
-*Updated 19 October 2026. This block is updated at every Saturday scrum. Everything else in these documents changes when a decision or an implementation status changes. Full state: HANDOVER.md.*
+*Out of date: this block was last updated on 19 October 2026, before launch. TryKai launched on 1 December 2026. For the current state, use the status section at the top of HANDOVER.md, not the table below. This block is meant to be updated at every Saturday scrum.*
 
 | | |
 |---|---|
@@ -49,7 +49,7 @@ Peer to peer skill and experience marketplace for Singapore. Anyone with a skill
 | **DESIGN.md** | Visual identity. Component library lives in-repo at `/style-guide`; browse Card, Settings Button/Input, and Login Input are wired into live pages. |
 | **FOUNDERS_AGREEMENT.md** | The signed record of equity, profit sharing, roles, and how disputes between founders are handled. |
 | **SAFETY_RESPONSE_PROTOCOL.md** | Internal process behind the public promise to suspend on a credible safety report. Drafted 23 August, not yet ratified. |
-| **HANDOVER.md** | Session handover. Current copy is 19 October 2026. Read it first in a new chat. |
+| **HANDOVER.md** | Session handover. Read its status section first in a new code chat. |
 
 Published website content, kept separate because it is public facing:
 `cancellation-policy.md`, `refund-policy.md`, `dispute-policy.md`
@@ -78,10 +78,10 @@ These files drifted badly once already, because the same fact was written in thr
 ## Working with AI on this project
 
 Claude acts as architect and, from 19 October, as builder: Claude Code in the TryKai Project chat attaches `mrcalubi/trykai`, branches from `staging`, runs lint and tests, and opens a PR into `staging`. It never pushes to `staging` or `main`.
-Caleb is product owner: testing, direction, review, merging, final call. Caleb applies migrations and sets secrets; no AI tool holds a Supabase access token or sees a secret.
+Caleb is product owner: testing, direction, review, merging, final call. Migrations apply automatically when a PR merges. Caleb sets secrets; no AI tool holds a Supabase access token or sees a secret.
 Cursor is used for small edits when credits allow.
 
-Start every build session, Claude or Cursor, with: *"Read ENGINEERING.md and DECISIONS.md first, then..."* For Cursor: one scope per prompt, name the branch, end with "Report anything unmapped".
+Claude Code reads `CLAUDE.md` at the repo root by itself. Start a build session with the goal, why it matters, what must not change, and what "done" looks like, then have the tool search ENGINEERING.md and DECISIONS.md for the matching sections. Do not ask for either to be read whole: together they are about 400 KB. For Cursor: one scope per prompt, name the branch, end with "Report anything unmapped".
 
 ---
 

@@ -2,7 +2,7 @@ export default function Privacy() {
   return (
     <div className="page page--narrow policy-page">
       <h1>Privacy Policy</h1>
-      <p className="policy-page__updated">Last updated: 12 December 2026</p>
+      <p className="policy-page__updated">Last updated: 24 December 2026</p>
 
       <p>
         This policy explains how TryKai collects, uses, shares and protects your
@@ -118,6 +118,18 @@ export default function Privacy() {
                 if you agreed. Every such email has a one-tap unsubscribe link,
                 and you can turn them off in Settings at any time. Booking
                 emails and reminders are not affected
+              </td>
+            </tr>
+            <tr>
+              <td>
+                How you found TryKai: the link you first came from, and your
+                answer if you give one
+              </td>
+              <td>When you visit and when you book</td>
+              <td>
+                To see which channels bring guests. We also note whether a guest
+                is someone our team knows, so our own friends are not counted as
+                new guests
               </td>
             </tr>
             <tr>

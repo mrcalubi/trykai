@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import PageLoader from './PageLoader'
+import { markTeamDevice } from '../lib/teamDevice'
 
 /**
  * Gate for the internal review routes. `is_admin` has no client SELECT grant,
@@ -18,7 +19,10 @@ export default function RequireAdmin({ children }) {
       const { data, error } = await supabase.rpc('my_verification')
       if (cancelled) return
       const row = Array.isArray(data) ? data[0] : data
-      setState(!error && row?.is_admin ? 'allowed' : 'denied')
+      const allowed = !error && Boolean(row?.is_admin)
+      // The team's own visits are not counted from here on.
+      if (allowed) markTeamDevice()
+      setState(allowed ? 'allowed' : 'denied')
     }
 
     void checkAdmin()
