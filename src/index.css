@@ -12543,6 +12543,21 @@ body.extras-sheet-open {
   color: var(--muted);
 }
 
+.welcome-default {
+  display: grid;
+  gap: 6px;
+}
+
+.welcome-default__text {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--navy);
+  background: var(--coral-soft);
+  border-radius: 12px;
+}
+
 .edit-field__row {
   display: flex;
   align-items: center;

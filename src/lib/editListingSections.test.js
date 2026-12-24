@@ -40,6 +40,7 @@ describe('edit listing sections', () => {
       'notice',
       'requests',
       'location',
+      'welcome',
       'photos',
       'provided',
       'bring',

@@ -5,7 +5,7 @@
 import { bookingMessageHtml, bookingMessageSubject, sendResendEmail } from './email.ts'
 import { notifyUserTelegram, telegramNewMessage } from './telegram.ts'
 import { sendTelegramToAdmins } from './adminTelegram.ts'
-import { CONTACT_BEFORE_BOOKING, sharesContact } from './messageRules.ts'
+import { CONTACT_BEFORE_BOOKING, PHOTO_BEFORE_BOOKING, sharesContact } from './messageRules.ts'
 import { type PushSender, sendPushToUser } from './webPush.ts'
 
 export const MESSAGE_MAX_LENGTH = 1000
@@ -250,8 +250,9 @@ function cleanId(value: unknown): string | null {
 /**
  * send:      { booking_id, body, image_path? }            -> { message }
  * broadcast: { session_id, body }                         -> { sent, skipped }  (host only)
- * ask:       { inquiry_id | listing_id, body, image_path? } -> { inquiry_id, message }
+ * ask:       { inquiry_id | listing_id, body }            -> { inquiry_id, message }
  *            or, once the guest has booked that listing,      -> { booking_id, message }
+ *            (image_path? only then: a photo can hide a phone number)
  * report:    { message_id, reason? }                      -> { ok: true }
  */
 export async function handleMessageAction(options: {
@@ -364,12 +365,12 @@ export async function handleMessageAction(options: {
       return sent.status === 200 ? { ...sent, body: { ...sent.body, booking_id: joined } } : sent
     }
     if (sharesContact(body)) return fail(400, CONTACT_BEFORE_BOOKING, 'contact_before_booking')
+    if (imagePath) return fail(400, PHOTO_BEFORE_BOOKING, 'photo_before_booking')
     const { data, error } = await admin.rpc('send_inquiry_message', {
       p_inquiry_id: inquiryId,
       p_listing_id: inquiryId ? null : listingId,
       p_sender_id: userId,
       p_body: body,
-      p_image_path: imagePath,
     })
     if (error) return fail(500, "Couldn't send that. Try again.")
     const result = (data ?? {}) as {
