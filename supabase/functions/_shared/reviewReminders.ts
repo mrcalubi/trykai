@@ -61,7 +61,7 @@ export function reviewReminderEmail(
     if (!row.booking_id) return null
     return {
       to,
-      subject: reviewPromptGuestSubject(row.other_name, reminder),
+      subject: reviewPromptGuestSubject(row.other_name, title, reminder),
       replyTo: GUEST_REPLY_TO,
       html: reviewPromptGuestHtml({
         guestName: row.recipient_name,

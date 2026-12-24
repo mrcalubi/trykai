@@ -691,10 +691,10 @@ export function bookingConfirmedHostHtml(options: {
     ? `${siteUrl}/u/${encodeURIComponent(options.hostId)}?tab=hosting`
     : `${siteUrl}/hosting`
   const guest = nameOr(options.guestName, 'Someone')
-  const day = formatSessionDay(options.sessionStartsAt || '')
+  const hostName = (options.hostName || '').trim()
+  const people = Math.max(1, Number(options.guestsCount) || 1)
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
     ${options.hostPayoutCents > 0 ? `<p style="margin:0 0 4px;font-size:14px;color:${EMAIL_COLORS.muted};">You'll receive</p>
     <p style="margin:0 0 20px;font-family:${DISPLAY_STACK};font-size:32px;line-height:36px;font-weight:800;color:${EMAIL_COLORS.navy};">${escapeHtml(formatCents(options.hostPayoutCents))}</p>` : `<p style="margin:0 0 20px;">${hostPayoutLine(options.hostPayoutCents)}</p>`}
     ${detailRows([
@@ -713,10 +713,8 @@ export function bookingConfirmedHostHtml(options: {
     siteUrl,
     `${dayAndTime(options.sessionStartsAt || '') || options.sessionDate}. ${guestCountLabel(options.guestsCount)}. ${hostPayoutLine(options.hostPayoutCents)}.`,
     {
-      title: `${guest} booked your class!`,
-      line: day
-        ? `Of everything they could do on ${day}, they picked ${options.listingTitle}.`
-        : `They picked ${options.listingTitle}.`,
+      title: hostName ? `Congratulations, ${hostName}!` : 'Congratulations!',
+      line: `${guest} just booked ${options.listingTitle}${people > 1 ? ` for ${people} people` : ''}.`,
     },
   )
 }
@@ -991,6 +989,53 @@ export function listingChangesHtml(options: {
   )
 }
 
+/**
+ * Review emails each have their own shape, so a second one never looks like
+ * the first sent again: stars to tap (guest, after class), sentences to finish
+ * (guest, last days), a thank-you letter (host, first class), a guest list
+ * (host, after class), a date and names (host, last days), a sealed card
+ * (the other side has reviewed) and a quote (the host replied).
+ */
+function starRow(href: (rating: number) => string): string {
+  const cells = [1, 2, 3, 4, 5]
+    .map(
+      (n) => `<td align="center" style="padding:0 4px;"><a href="${escapeHtml(href(n))}" title="${n} star${n === 1 ? '' : 's'}" style="display:block;padding:8px 0;text-decoration:none;color:${EMAIL_COLORS.coral};font-size:38px;line-height:40px;">&#9734;<span style="display:block;font-size:13px;line-height:18px;color:${EMAIL_COLORS.muted};">${n}</span></a></td>`,
+    )
+    .join('')
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;table-layout:fixed;"><tr>${cells}</tr></table>`
+}
+
+/** Someone's review, still hidden. The bars stand in for words nobody can read yet. */
+function sealedReview(from: string, deadline: string): string {
+  const bar = (width: string) =>
+    `<div style="height:12px;width:${width};margin:0 0 10px;border-radius:6px;background:${EMAIL_COLORS.border};font-size:0;line-height:0;">&nbsp;</div>`
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr>
+      <td style="padding:20px;background:${EMAIL_COLORS.cream};border:2px dashed ${EMAIL_COLORS.coral};border-radius:16px;">
+        <p style="margin:0 0 16px;font-weight:700;">&#128274; From ${escapeHtml(from)}</p>
+        ${bar('92%')}${bar('78%')}${bar('46%')}
+        <p style="margin:16px 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">Opens as soon as you post yours, or on ${escapeHtml(deadline)}.</p>
+      </td>
+    </tr></table>`
+}
+
+function closingDate(deadline: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr>
+      <td style="padding:14px 20px;background:${EMAIL_COLORS.coralSoft};border-radius:12px;">
+        <span style="display:block;font-size:13px;line-height:18px;color:${EMAIL_COLORS.navy};">Reviews close</span>
+        <span style="display:block;font-family:${DISPLAY_STACK};font-size:24px;line-height:30px;font-weight:800;color:${EMAIL_COLORS.navy};">${escapeHtml(deadline)}</span>
+      </td>
+    </tr></table>`
+}
+
+function guestList(names: string[]): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">${names
+    .map(
+      (name) =>
+        `<tr><td style="padding:12px 0;border-bottom:1px solid ${EMAIL_COLORS.border};font-weight:700;">${escapeHtml(name)}</td></tr>`,
+    )
+    .join('')}</table>`
+}
+
 export function reviewNudgeHostSubject(guestName: string): string {
   return `👀 ${nameOr(guestName, 'A guest')} wrote about your class`
 }
@@ -1007,13 +1052,13 @@ export function reviewNudgeHostHtml(options: {
   const guest = options.guestName.trim() || 'your guest'
   const hostingHref = `${base}/u/${encodeURIComponent(options.hostId)}?tab=hosting`
   return wrapEmail(
-    `<p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    <p style="margin:0 0 16px;">Review ${escapeHtml(guest)} by ${escapeHtml(options.deadline)} to see what they said about ${escapeHtml(options.listingTitle)}. Both reviews go live together.</p>
-    ${primaryButton(hostingHref, `Review ${guest}`)}
+    `${emailHeading(`${guest} wrote about your class`)}
+    <p style="margin:0 0 20px;">There's a review of ${escapeHtml(options.listingTitle)} waiting for you.</p>
+    ${sealedReview(guest, options.deadline)}
+    ${primaryButton(hostingHref, `Review ${guest} to open it`)}
     ${emailSignOff('take-care')}`,
     base,
-    `Review them by ${options.deadline} and you'll both see what was said.`,
-    { title: `${guest} wrote about your class`, line: 'Want to read it?' },
+    `Post a review of ${guest} and theirs opens right away.`,
   )
 }
 
@@ -1031,13 +1076,13 @@ export function reviewNudgeGuestHtml(options: {
   const base = emailSiteUrl(options.siteUrl)
   const host = options.hostName.trim() || 'your host'
   return wrapEmail(
-    `<p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    <p style="margin:0 0 16px;">Leave your review by ${escapeHtml(options.deadline)} to see it. Both go live together.</p>
-    ${primaryButton(`${base}/bookings/${encodeURIComponent(options.bookingId)}#review`, 'Leave your review')}
+    `${emailHeading(`${host} wrote about you`)}
+    <p style="margin:0 0 20px;">There's a note from your class waiting for you.</p>
+    ${sealedReview(host, options.deadline)}
+    ${primaryButton(`${base}/bookings/${encodeURIComponent(options.bookingId)}#review`, 'Post mine and open it')}
     ${emailSignOff('take-care')}`,
     base,
-    `Leave your review by ${options.deadline} to read it.`,
-    { title: `${host} wrote about you`, line: 'Want to read it?' },
+    'Post your review of the class and theirs opens right away.',
   )
 }
 
@@ -1056,10 +1101,10 @@ export function reviewReplyGuestHtml(options: {
   const base = emailSiteUrl(options.siteUrl)
   const host = options.hostName.trim() || 'Your host'
   return wrapEmail(
-    `${emailHeading(reviewReplyGuestSubject(host))}
-    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    <p style="margin:0 0 16px;">${escapeHtml(host)} replied to your review of <strong>${escapeHtml(options.listingTitle)}</strong>:</p>
-    ${quoteBlock(options.reply)}
+    `<p style="margin:0 0 8px;font-family:${DISPLAY_STACK};font-size:56px;line-height:40px;font-weight:800;color:${EMAIL_COLORS.coral};">&ldquo;</p>
+    <p style="margin:0 0 16px;font-size:20px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(options.reply)}</p>
+    <p style="margin:0 0 4px;font-weight:700;">${escapeHtml(host)}</p>
+    <p style="margin:0 0 8px;font-size:14px;color:${EMAIL_COLORS.muted};">Replying to your review of ${escapeHtml(options.listingTitle)}</p>
     ${primaryButton(`${base}/listings/${encodeURIComponent(options.listingId)}#reviews`, 'See the reply')}
     ${emailSignOff('take-care')}`,
     base,
@@ -2132,9 +2177,12 @@ export async function sendCompanionEmails(options: {
 // close on day 7). Short, one button.
 // ---------------------------------------------------------------------------
 
-export function reviewPromptGuestSubject(hostName: string | null | undefined, reminder: boolean): string {
-  const host = nameOr(hostName, 'your host')
-  return reminder ? `⏳ Last call to review ${host}` : `So, how was it with ${host}?`
+export function reviewPromptGuestSubject(
+  hostName: string | null | undefined,
+  listingTitle: string,
+  reminder: boolean,
+): string {
+  return reminder ? `One line about ${listingTitle}?` : `So, how was it with ${nameOr(hostName, 'your host')}?`
 }
 
 export function reviewPromptGuestHtml(options: {
@@ -2147,23 +2195,38 @@ export function reviewPromptGuestHtml(options: {
   siteUrl?: string
 }): string {
   const siteUrl = emailSiteUrl(options.siteUrl)
-  const host = (options.hostName || '').trim() || 'your host'
-  const line = options.reminder
-    ? `Reviews for ${escapeHtml(options.listingTitle)} close ${escapeHtml(options.deadline)}. A line or two is plenty.`
-    : `We hope you had a good time. Tell the next person what ${escapeHtml(options.listingTitle)} was like, by ${escapeHtml(options.deadline)}. A few words from you can help ${escapeHtml(host)} fill the next class.`
+  const host = nameOr(options.hostName, 'your host')
+  const booking = `${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}`
+  if (options.reminder) {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
+    <p style="margin:0 0 12px;">Not sure what to write about ${escapeHtml(options.listingTitle)}? Finish one of these:</p>
+    ${['"My favourite part was..."', '"I didn\'t expect..."', '"I\'d tell a friend that..."']
+      .map(
+        (line) =>
+          `<p style="margin:0 0 10px;padding:12px 16px;border-left:4px solid ${EMAIL_COLORS.coral};background:${EMAIL_COLORS.cream};">${escapeHtml(line)}</p>`,
+      )
+      .join('')}
+    ${primaryButton(`${booking}#review`, 'Write my line')}
+    <p style="margin:16px 0 0;">Reviews close ${escapeHtml(options.deadline)}. This is the last time we'll ask.</p>
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `One sentence is enough. Reviews close ${options.deadline}.`,
+    )
+  }
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    <p style="margin:0 0 16px;">${line}</p>
-    ${primaryButton(`${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}#review`, 'Leave a review')}
-    ${options.reminder ? '' : `<p style="margin:16px 0 8px;">Up for another one? <a href="${siteUrl}" style="${LINK_STYLE}">See what's coming up</a></p>`}
+    <p style="margin:0 0 16px;text-align:center;">Tap a star to start your review.</p>
+    ${starRow((rating) => `${booking}?rating=${rating}#review`)}
+    <p style="margin:0 0 20px;text-align:center;font-size:14px;color:${EMAIL_COLORS.muted};">You can change it before you post.</p>
+    <p style="margin:0;">What you write helps the next person decide, and it shows on the listing. Reviews close ${escapeHtml(options.deadline)}.</p>
     ${emailSignOff('take-care')}
     `,
     siteUrl,
-    options.reminder
-      ? `Reviews close ${options.deadline}. A line or two is plenty.`
-      : `Tell the next person what ${options.listingTitle} was like. A line or two is plenty.`,
-    { title: options.reminder ? `Last call to review ${host}` : 'So, how was it?', line: `${options.listingTitle} with ${host}` },
+    'Tap a star to start. It takes about a minute.',
+    { title: 'So, how was it?', line: `${options.listingTitle} with ${host}` },
   )
 }
 
@@ -2173,7 +2236,7 @@ export function reviewPromptHostSubject(
   reminder: boolean,
   firstClass = false,
 ): string {
-  if (reminder) return `⏳ Last call to review ${people.length === 1 ? nameOr(people[0], 'your guest') : 'your guests'}`
+  if (reminder) return `A quick word about ${people.length === 1 ? nameOr(people[0], 'your guest') : 'your guests'}?`
   return firstClass ? '🎉 You taught your first TryKai class!' : `👏 That's a wrap on ${listingTitle}!`
 }
 
@@ -2189,36 +2252,53 @@ export function reviewPromptHostHtml(options: {
 }): string {
   const siteUrl = emailSiteUrl(options.siteUrl)
   const names = (options.people ?? []).map((name) => String(name || '').trim()).filter(Boolean)
-  const list = names.length
-    ? `<ul style="margin:0 0 16px;padding-left:20px;">${names
-        .map((name) => `<li style="margin:0 0 4px;">${escapeHtml(name)}</li>`)
-        .join('')}</ul>`
-    : ''
   const who = shortNameList(names) || 'your guests'
-  const firstClass = Boolean(options.firstClass) && !options.reminder
-  const intro = options.reminder
-    ? `Still to review from ${escapeHtml(options.listingTitle)}, before reviews close ${escapeHtml(options.deadline)}:`
-    : firstClass
-      ? `You put yourself out there and taught something you know. Thank you for trusting us with it. How did it feel? Reply and tell us, we'd love to hear.</p><p style="margin:0 0 12px;">When you have a minute, leave a few words for:`
-      : `Thank you for teaching ${escapeHtml(options.listingTitle)}. When you have a minute, leave a few words for:`
+  const button = primaryButton(`${siteUrl}/hosting`, names.length === 1 ? 'Review your guest' : 'Review your guests')
+  const howItShows = `<p style="margin:16px 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">Your words show on their profiles. Stars stay private.</p>`
+
+  if (options.reminder) {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    ${closingDate(options.deadline)}
+    <p style="margin:0;">Still to review from ${escapeHtml(options.listingTitle)}: <strong>${escapeHtml(names.join(', ') || who)}</strong>. A sentence each is plenty.</p>
+    ${button}
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `Reviews for ${options.listingTitle} close ${options.deadline}. A sentence is plenty.`,
+    )
+  }
+
+  if (options.firstClass) {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    <p style="margin:0 0 16px;">You put yourself out there and taught something you know. That takes guts the first time.</p>
+    <p style="margin:0 0 16px;">Thank you for trusting us with it.</p>
+    <p style="margin:0 0 24px;">How did it feel? Anything we could make easier? Reply to this email. We read every reply.</p>
+    <p style="margin:0;padding-top:20px;border-top:1px solid ${EMAIL_COLORS.border};">When you have a minute, leave a few words for ${escapeHtml(who)}. Reviews close ${escapeHtml(options.deadline)}.</p>
+    ${button}
+    ${howItShows}
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `Thank you for sharing ${options.listingTitle} with us. We'd love to hear how it felt.`,
+      { title: 'You did it!', line: `Your first TryKai class: ${options.listingTitle}` },
+    )
+  }
+
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    <p style="margin:0 0 12px;">${intro}</p>
-    ${list}
-    ${options.reminder ? '' : `<p style="margin:0 0 16px;">Your words show on their profiles; stars stay private. Reviews close ${escapeHtml(options.deadline)}.</p>`}
-    ${primaryButton(`${siteUrl}/hosting`, names.length === 1 ? 'Review your guest' : 'Review your guests')}
+    <p style="margin:0 0 16px;">Thank you for teaching ${escapeHtml(options.listingTitle)}. How were your guests?</p>
+    ${guestList(names)}
+    ${button}
+    ${howItShows}
+    <p style="margin:8px 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">Reviews close ${escapeHtml(options.deadline)}.</p>
     ${emailSignOff('take-care')}
     `,
     siteUrl,
-    options.reminder
-      ? `Reviews for ${options.listingTitle} close ${options.deadline}.`
-      : firstClass
-        ? `Thank you for sharing ${options.listingTitle} with us. We'd love to hear how it felt.`
-        : `Thank you for teaching ${options.listingTitle}. Leave a few words for ${who}?`,
-    {
-      title: options.reminder ? 'Last call for reviews' : firstClass ? 'You did it!' : "That's a wrap!",
-      line: firstClass ? `Your first TryKai class: ${options.listingTitle}` : options.listingTitle,
-    },
+    `Thank you for teaching. Leave a few words for ${who}?`,
+    { title: "That's a wrap!", line: options.listingTitle },
   )
 }

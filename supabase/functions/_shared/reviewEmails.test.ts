@@ -71,7 +71,7 @@ describe('review-emails rules', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1)
     expect(sendEmail.mock.calls[0][0].to).toBe('mei@example.com')
     expect(sendEmail.mock.calls[0][0].subject).toBe('👀 Sam wrote about your class')
-    expect(sendEmail.mock.calls[0][0].html).toContain('Review Sam by')
+    expect(sendEmail.mock.calls[0][0].html).toContain('Review Sam to open it')
     expect(sendEmail.mock.calls[0][0].html).toContain('/u/host-1?tab=hosting')
 
     const second = await sendReviewFollowUpEmails({

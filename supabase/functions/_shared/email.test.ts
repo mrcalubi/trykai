@@ -685,9 +685,9 @@ describe('booking confirmation emails', () => {
       guestsCount: 1,
       hostPayoutCents: 8500,
     })
-    expect(html).toContain('Hi Mei Ling,')
+    expect(html).toContain('Congratulations, Mei Ling!</h1>')
     expect(hasDetail(html, 'Booking reference', 'A1B2C3D4')).toBe(true)
-    expect(html).toContain('Sarah booked your class!</h1>')
+    expect(html).toContain('Sarah just booked Latte art.</p>')
     expect(html).toContain('Latte art')
     expect(html).toContain(formatSessionDate(SESSION_STARTS))
     expect(hasDetail(html, 'Who', 'Sarah, 1 guest')).toBe(true)
@@ -1996,8 +1996,10 @@ describe('two-way review emails', () => {
       listingTitle: 'Latte art',
       deadline: 'Tue, 10 Nov',
     })
-    expect(html).toContain('Hi Mei,')
-    expect(html).toContain('Review Sam by Tue, 10 Nov to see what they said about Latte art. Both reviews go live together.')
+    expect(html).toContain('a review of Latte art waiting for you')
+    // Reviews open by themselves after 7 days, so the email must not say otherwise.
+    expect(html).toContain('Opens as soon as you post yours, or on Tue, 10 Nov.')
+    expect(html).toContain('Review Sam to open it')
     expect(html).toContain('https://trykai.sg/u/host-1?tab=hosting')
     expect(html).toContain('Take care,')
   })
@@ -2011,7 +2013,7 @@ describe('two-way review emails', () => {
       bookingId: 'booking-1',
       deadline: 'Tue, 10 Nov',
     })
-    expect(html).toContain('Leave your review by Tue, 10 Nov to see it.')
+    expect(html).toContain('Opens as soon as you post yours, or on Tue, 10 Nov.')
     expect(html).toContain('https://trykai.sg/bookings/booking-1#review')
   })
 

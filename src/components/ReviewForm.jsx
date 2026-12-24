@@ -45,9 +45,10 @@ export default function ReviewForm({
   review = null,
   hostName,
   onRevealed,
+  initialRating = 0,
 }) {
   const editing = Boolean(review?.id)
-  const [rating, setRating] = useState(() => (editing ? Number(review.rating) || 0 : 0))
+  const [rating, setRating] = useState(() => (editing ? Number(review.rating) || 0 : initialRating))
   const [comment, setComment] = useState(() => (editing ? review.comment ?? '' : ''))
   const [privateNote, setPrivateNote] = useState('')
   const [photos, setPhotos] = useState(() => (editing ? existingPhotos(review) : []))
