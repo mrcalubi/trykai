@@ -1154,7 +1154,7 @@ limit 10;
 ---
 
 
-**Review prompts and reminders (`00051`).** The same hourly run also emails guests and hosts after a session ends: about 2 hours after, then a reminder from day 5 if they still have not reviewed (reviews close on day 7). Hosts get one email per session listing everyone they have not reviewed, friends who took a seat included. Nothing to set up beyond applying `00051`. To see what has gone out:
+**Review prompts and reminders (`00051`).** The same hourly run also emails guests and hosts after a session ends: about 2 hours after (held until 9:17am if that falls between 9pm and 9am), then a reminder from day 5 if they still have not reviewed (reviews close on day 7). Hosts get one email per session listing everyone they have not reviewed, friends who took a seat included. Nothing to set up beyond applying `00051`. To see what has gone out:
 
 ```sql
 select b.id, b.review_prompt_sent_at, b.review_nudge_sent_at,

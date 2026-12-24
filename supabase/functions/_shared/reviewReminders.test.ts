@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   isEarliestSession,
   isMissingFunction,
+  isReviewQuietTime,
   reviewReminderEmail,
   sendReviewReminders,
   type ReviewReminderRow,
@@ -225,6 +226,23 @@ describe('sendReviewReminders', () => {
   })
 })
 
+describe('quiet hours', () => {
+  const at = (sgt: string) => Date.parse(`2026-12-26T${sgt}:00+08:00`)
+
+  it('runs from 9pm to 9am in Singapore', () => {
+    expect(['21:00', '23:17', '00:17', '08:59'].map((time) => isReviewQuietTime(at(time)))).toEqual([true, true, true, true])
+    expect(['09:00', '09:17', '14:00', '20:59'].map((time) => isReviewQuietTime(at(time)))).toEqual([false, false, false, false])
+  })
+
+  it('claims nothing overnight, so the morning run still finds it', async () => {
+    const rpc = vi.fn(async () => ({ data: [], error: null }))
+    await sendReviewReminders({ rpc }, { apiKey: 're', cap: 10, nowMs: at('23:17') })
+    expect(rpc).not.toHaveBeenCalled()
+    await sendReviewReminders({ rpc }, { apiKey: 're', cap: 10, nowMs: at('09:17') })
+    expect(rpc).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('send-reminders wiring', () => {
   const source = readFileSync(resolve(import.meta.dirname, '../send-reminders/index.ts'), 'utf8')
 
@@ -234,6 +252,7 @@ describe('send-reminders wiring', () => {
     expect(reviewAt).toBeGreaterThan(-1)
     expect(reviewAt).toBeLessThan(sessionsAt)
     expect(source.slice(source.lastIndexOf('try {', reviewAt), reviewAt)).toMatch(/try \{\s*reviewSummary =/)
+    expect(source).toMatch(/cap: REMINDER_EMAIL_CAP,\s*nowMs,/)
     expect(source).toMatch(/let emailsLeft = REMINDER_EMAIL_CAP - reviewSummary\.review_emails_sent/)
   })
 

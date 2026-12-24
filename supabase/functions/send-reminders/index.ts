@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
         apiKey,
         siteUrl,
         cap: REMINDER_EMAIL_CAP,
+        nowMs,
         // A host's first class gets a thank-you of its own.
         isFirstClass: (row) => isFirstHeldSession(admin, row.session_id),
         // Host review prompts also go to Telegram (00052).
