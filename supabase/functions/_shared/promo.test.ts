@@ -4,6 +4,7 @@ import {
   normalisePromoCode,
   PROMO_UNAVAILABLE_MESSAGES,
   promoClaimUnavailable,
+  promoState,
   PROMO_CHECKOUT_HOLD_MINUTES,
   parseNewPromo,
   promoDiscountCents,
@@ -195,6 +196,20 @@ describe('promo use counts', () => {
 
   it('handles no uses', () => {
     expect(promoUseCounts(null, 'me', now)).toEqual({ usesSoFar: 0, usesByThisUser: 0 })
+  })
+})
+
+describe('promoState', () => {
+  const base = { active: true, starts_at: null, ends_at: null, max_uses: null }
+  const at = Date.parse('2026-12-24T00:00:00Z')
+
+  it('names the reason a code is not live', () => {
+    expect(promoState(base, 5, at)).toBe('live')
+    expect(promoState({ ...base, active: false }, 0, at)).toBe('paused')
+    expect(promoState({ ...base, starts_at: '2026-12-25T00:00:00Z' }, 0, at)).toBe('scheduled')
+    expect(promoState({ ...base, ends_at: '2026-12-23T00:00:00Z', active: false }, 0, at)).toBe('ended')
+    expect(promoState({ ...base, max_uses: 5 }, 5, at)).toBe('used_up')
+    expect(promoState({ ...base, active: false, deleted_at: '2026-12-01T00:00:00Z' }, 0, at)).toBe('deleted')
   })
 })
 

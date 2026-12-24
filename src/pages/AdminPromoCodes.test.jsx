@@ -139,7 +139,7 @@ describe('AdminPromoCodes', () => {
 
     await user.type(screen.getByLabelText('Code'), 'XMAS')
     await user.type(screen.getByLabelText('Amount off (S$)'), '1')
-    await user.type(screen.getByLabelText('Ends'), '2026-12-26T23:59')
+    await user.type(screen.getByLabelText('Ends (Singapore time)'), '2026-12-26T23:59')
     await user.click(screen.getByRole('button', { name: 'Create code' }))
     expect(await screen.findByText('That code already exists.')).toBeInTheDocument()
   })
@@ -159,5 +159,75 @@ describe('AdminPromoCodes', () => {
     renderPage()
     await user.click(await screen.findByRole('button', { name: 'Resume' }))
     expect(await screen.findByText('Could not update')).toBeInTheDocument()
+  })
+
+  it('edits a code in Singapore time, keeping its name and type', async () => {
+    const update = vi.fn(() => ({ data: { code: makeCode() }, error: null }))
+    givenAdmin({ list: () => ({ data: { codes: [makeCode()] }, error: null }), update })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.getByText('Edit XMAS')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Code')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ends (Singapore time)')).toHaveValue('2026-12-26T23:59')
+
+    await user.clear(screen.getByLabelText('Amount off (S$)'))
+    await user.type(screen.getByLabelText('Amount off (S$)'), '2')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'code-1', amount_off_cents: 200, ends_at: '2026-12-26T15:59:00.000Z' }),
+    )
+    expect(await screen.findByText('New code')).toBeInTheDocument()
+  })
+
+  it('leaves editing without saving', async () => {
+    givenAdmin({ list: () => ({ data: { codes: [makeCode()] }, error: null }) })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByLabelText('Amount off (S$)')).toHaveValue(null)
+  })
+
+  it('asks before deleting, and can bring a deleted code back', async () => {
+    const remove = vi.fn(() => ({ data: { ok: true, kept: true }, error: null }))
+    const restore = vi.fn(() => ({ data: { ok: true }, error: null }))
+    let deleted = false
+    givenAdmin({
+      list: () => ({
+        data: { codes: [makeCode(deleted ? { active: false, deleted_at: '2026-12-24T00:00:00.000Z' } : {})] },
+        error: null,
+      }),
+      delete: (body) => {
+        deleted = true
+        return remove(body)
+      },
+      restore,
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Keep it' }))
+    expect(remove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(remove).toHaveBeenCalledWith({ action: 'delete', id: 'code-1' })
+
+    await user.click(await screen.findByRole('button', { name: 'Show deleted codes (1)' }))
+    expect(screen.getByText(/XMAS · S\$1\.50 off · Deleted/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Restore' }))
+    expect(restore).toHaveBeenCalledWith({ action: 'restore', id: 'code-1' })
+  })
+
+  it('warns when a new code has no end date or total', async () => {
+    givenAdmin({ list: () => ({ data: { codes: [] }, error: null }) })
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(await screen.findByLabelText('Amount off (S$)'), '2')
+    expect(screen.getByText(/runs until you pause it/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Total uses (optional)'), '20')
+    expect(screen.queryByText(/runs until you pause it/)).not.toBeInTheDocument()
   })
 })
