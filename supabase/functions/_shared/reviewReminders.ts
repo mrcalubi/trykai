@@ -49,6 +49,7 @@ export function isMissingFunction(error: { message?: string; code?: string } | n
 export function reviewReminderEmail(
   row: ReviewReminderRow,
   siteUrl?: string,
+  firstClass = false,
 ): { to: string; subject: string; html: string; replyTo?: string } | null {
   const to = row.recipient_email
   const title = (row.listing_title || '').trim()
@@ -60,7 +61,7 @@ export function reviewReminderEmail(
     if (!row.booking_id) return null
     return {
       to,
-      subject: reviewPromptGuestSubject(title, reminder),
+      subject: reviewPromptGuestSubject(row.other_name, reminder),
       replyTo: GUEST_REPLY_TO,
       html: reviewPromptGuestHtml({
         guestName: row.recipient_name,
@@ -78,13 +79,14 @@ export function reviewReminderEmail(
   if (people.length === 0) return null
   return {
     to,
-    subject: reviewPromptHostSubject(title, reminder),
+    subject: reviewPromptHostSubject(title, people, reminder, firstClass),
     html: reviewPromptHostHtml({
       hostName: row.recipient_name,
       listingTitle: title,
       people,
       deadline,
       reminder,
+      firstClass,
       siteUrl,
     }),
   }
@@ -99,6 +101,8 @@ export async function sendReviewReminders(
     send?: typeof sendResendEmail
     /** Host Telegram copy (00052), called after a host email. Must not throw. */
     onHostSent?: (row: ReviewReminderRow) => Promise<unknown>
+    /** Whether this session was the host's first with a booking. */
+    isFirstClass?: (row: ReviewReminderRow) => Promise<boolean>
   },
 ): Promise<ReviewReminderSummary> {
   const summary: ReviewReminderSummary = {
@@ -119,7 +123,15 @@ export async function sendReviewReminders(
   }
 
   for (const row of (Array.isArray(data) ? data : []) as ReviewReminderRow[]) {
-    const email = reviewReminderEmail(row, options.siteUrl)
+    let firstClass = false
+    if (row.kind === 'host_prompt' && options.isFirstClass) {
+      try {
+        firstClass = await options.isFirstClass(row)
+      } catch (err) {
+        console.error('first class check failed', err instanceof Error ? err.message : err)
+      }
+    }
+    const email = reviewReminderEmail(row, options.siteUrl, firstClass)
     if (!email) {
       summary.review_emails_failed += 1
       continue

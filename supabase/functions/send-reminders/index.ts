@@ -89,15 +89,17 @@ Deno.serve(async (req) => {
         apiKey,
         siteUrl,
         cap: REMINDER_EMAIL_CAP,
+        // A host's first class gets a thank-you of its own.
+        isFirstClass: async (row) => {
+          const hostId = await sessionHostId(admin, row.session_id)
+          if (!hostId) return false
+          const { data: held } = await admin.rpc('host_sessions_held', { p_host_id: hostId })
+          return held === 1
+        },
         // Host review prompts also go to Telegram (00052).
         onHostSent: async (row) => {
-          const { data: sessionRow } = await admin
-            .from('sessions')
-            .select('listings ( host_id )')
-            .eq('id', row.session_id)
-            .maybeSingle()
-          const hostId = asRecord(asRecord(sessionRow)?.listings)?.host_id
-          if (typeof hostId !== 'string' || !row.deadline) return
+          const hostId = await sessionHostId(admin, row.session_id)
+          if (!hostId || !row.deadline) return
           await notifyUserTelegram(admin, hostId, telegramReviewPrompt({
             listingTitle: row.listing_title || 'your session',
             names: Array.isArray(row.people) ? row.people : [],
@@ -137,6 +139,7 @@ Deno.serve(async (req) => {
           arrival_instructions,
           whats_provided,
           what_to_bring,
+          photo_urls,
           users:host_id (
             email,
             display_name,
@@ -164,6 +167,7 @@ Deno.serve(async (req) => {
           full_address,
           whats_provided,
           what_to_bring,
+          photo_urls,
           users:host_id (
             email,
             display_name,
@@ -286,6 +290,7 @@ Deno.serve(async (req) => {
             : null,
           hostName: publicDisplayName(host) || 'your host',
           bookingId: row.id,
+          photoUrl: Array.isArray(listing?.photo_urls) ? (listing.photo_urls as string[])[0] : null,
           siteUrl,
         }),
       })
@@ -402,3 +407,17 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: message }, 500)
   }
 })
+
+async function sessionHostId(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  sessionId: string,
+): Promise<string | null> {
+  const { data } = await admin
+    .from('sessions')
+    .select('listings ( host_id )')
+    .eq('id', sessionId)
+    .maybeSingle()
+  const hostId = asRecord(asRecord(data)?.listings)?.host_id
+  return typeof hostId === 'string' ? hostId : null
+}

@@ -185,7 +185,7 @@ async function send(admin: Client, callerId: string | undefined, request: SendRe
           await sendResendEmail({
             apiKey: Deno.env.get('RESEND_API_KEY'),
             to: host.email,
-            subject: dateRequestHostSubject(guestName, listing.title),
+            subject: dateRequestHostSubject(guestName),
             html: dateRequestHostHtml({
               hostName,
               guestName,
@@ -298,7 +298,7 @@ async function answer(
               replyTo: GUEST_REPLY_TO,
               subject: accepting
                 ? dateRequestAcceptedGuestSubject(hostName, timeLabel)
-                : dateRequestDeclinedGuestSubject(hostName, title),
+                : dateRequestDeclinedGuestSubject(hostName),
               html: accepting
                 ? dateRequestAcceptedGuestHtml({
                     guestName: publicDisplayName(guest),

@@ -39,19 +39,18 @@ describe('review reminder emails', () => {
   it('asks the guest how it went, with a link to the review and the closing day', () => {
     const email = reviewReminderEmail(row(), 'https://trykai.sg')!
     expect(email.to).toBe('kai@trykai.test')
-    expect(email.subject).toBe('How was DJ Basics?')
+    expect(email.subject).toBe('So, how was it with Aakash?')
     expect(email.replyTo).toBe('hello@trykai.sg')
     expect(email.html).toContain('Hi Kai,')
-    expect(email.html).toContain('How was it with Aakash?')
-    expect(email.html).toContain('Leave a review by Fri, 13 Nov')
+    expect(email.html).toContain('DJ Basics with Aakash')
+    expect(email.html).toContain('by Fri, 13 Nov')
     expect(email.html).toContain('https://trykai.sg/bookings/booking-1#review')
   })
 
   it('reminds the guest two days before reviews close', () => {
     const email = reviewReminderEmail(row({ kind: 'guest_nudge' }), 'https://trykai.sg')!
-    expect(email.subject).toBe('2 days left to review DJ Basics')
-    expect(email.html).toContain('Your review closes Fri, 13 Nov')
-    expect(email.html).toContain('Aakash is waiting to hear how DJ Basics went.')
+    expect(email.subject).toBe('⏳ Last call to review Aakash')
+    expect(email.html).toContain('Reviews for DJ Basics close Fri, 13 Nov.')
   })
 
   it('lists the guests a host has not reviewed, friends included', () => {
@@ -67,9 +66,9 @@ describe('review reminder emails', () => {
       'https://trykai.sg',
     )!
     expect(email.to).toBe('aakash@trykai.test')
-    expect(email.subject).toBe('Review your guests from DJ Basics')
+    expect(email.subject).toBe("👏 That's a wrap on DJ Basics!")
     expect(email.replyTo).toBeUndefined()
-    expect(email.html).toContain('How were your guests?')
+    expect(email.html).toContain('Thank you for teaching DJ Basics.')
     expect(email.html).toContain('<li style="margin:0 0 4px;">Kai</li>')
     expect(email.html).toContain('<li style="margin:0 0 4px;">Airica</li>')
     expect(email.html).toContain('Reviews close Fri, 13 Nov.')
@@ -77,13 +76,24 @@ describe('review reminder emails', () => {
     expect(email.html).toContain('Review your guests')
   })
 
+  it('thanks a host for their first class, and only then', () => {
+    const host = row({ kind: 'host_prompt', booking_id: null, recipient_name: 'Aakash', people: ['Kai'] })
+    const first = reviewReminderEmail(host, 'https://trykai.sg', true)!
+    expect(first.subject).toBe('🎉 You taught your first TryKai class!')
+    expect(first.html).toContain('You did it!')
+    expect(first.html).toContain("Reply and tell us, we'd love to hear.")
+    expect(first.html).toContain('Review your guest<')
+    const nudge = reviewReminderEmail({ ...host, kind: 'host_nudge' }, 'https://trykai.sg', true)!
+    expect(nudge.html).not.toContain('You did it!')
+  })
+
   it('reminds the host, singular button for one guest', () => {
     const email = reviewReminderEmail(
       row({ kind: 'host_nudge', booking_id: null, recipient_name: 'Aakash', people: ['Kai'] }),
       'https://trykai.sg',
     )!
-    expect(email.subject).toBe('2 days left to review your guests')
-    expect(email.html).toContain('Reviews close Fri, 13 Nov')
+    expect(email.subject).toBe('⏳ Last call to review Kai')
+    expect(email.html).toContain('reviews close Fri, 13 Nov:')
     expect(email.html).toContain('Review your guest<')
   })
 
@@ -116,8 +126,8 @@ describe('review reminder emails', () => {
       reminder: true,
     })
     expect(host).not.toContain('<img src=x>')
-    expect(reviewPromptGuestSubject('X', false)).toBe('How was X?')
-    expect(reviewPromptHostSubject('X', true)).toBe('2 days left to review your guests')
+    expect(reviewPromptGuestSubject('', false)).toBe('So, how was it with your host?')
+    expect(reviewPromptHostSubject('X', ['A', 'B'], true)).toBe('⏳ Last call to review your guests')
   })
 })
 

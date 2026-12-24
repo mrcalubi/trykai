@@ -77,8 +77,8 @@ describe('copy helpers', () => {
   })
 
   it('builds the email and Telegram for a new message', () => {
-    expect(bookingMessageSubject('Hana', 'Pottery')).toBe('Hana sent you a message about Pottery')
-    expect(bookingMessageSubject('  ', 'Pottery')).toBe('Someone sent you a message about Pottery')
+    expect(bookingMessageSubject('Hana')).toBe('💬 Hana sent you a message')
+    expect(bookingMessageSubject('  ')).toBe('💬 Someone sent you a message')
     const html = bookingMessageHtml({
       siteUrl: 'https://trykai.sg',
       recipientName: 'Ben',
@@ -160,7 +160,7 @@ describe('notifyThread', () => {
     expect(urls.filter((url) => url.includes('resend.com'))).toHaveLength(2)
     expect(urls.filter((url) => url.includes('api.telegram.org'))).toHaveLength(2)
     const email = JSON.parse(String(fetchImpl.mock.calls.find((call) => String(call[0]).includes('resend'))?.[1]?.body))
-    expect(email.subject).toBe('Someone sent you a message about Pottery')
+    expect(email.subject).toBe('💬 Someone sent you a message')
   })
 
   it('also pushes to browsers when push is on', async () => {

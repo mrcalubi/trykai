@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
       await sendResendEmail({
         apiKey,
         to: guest.email,
-        subject: dateOpenedGuestSubject(hostName, listing.title),
+        subject: dateOpenedGuestSubject(listing.title),
         replyTo: GUEST_REPLY_TO,
         html: dateOpenedGuestHtml({
           guestName: publicDisplayName(guest),
