@@ -294,17 +294,39 @@ describe('MessageThreadPage', () => {
       expect(supabase.functions.invoke).not.toHaveBeenCalled()
     })
 
-    it('sends a photo on its own in a question thread', async () => {
+    it('has no photo button before booking', async () => {
       givenInquiry(inquiryThread({ messages: [] }))
+      renderPage('/messages/ask/q1')
+      await screen.findByText(/No messages yet/)
+      expect(screen.queryByLabelText('Choose a photo')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add a photo' })).not.toBeInTheDocument()
+    })
+
+    it('labels the automatic welcome, which cannot be reported', async () => {
+      givenThread(
+        makeThread({
+          messages: [
+            { id: 'w1', sender_id: 'hana', body: 'Hi Ben!', created_at: '2026-12-18T10:00:00Z', welcome: 'auto' },
+          ],
+        }),
+      )
+      renderPage()
+      expect(await screen.findByText('Hi Ben!')).toBeInTheDocument()
+      expect(screen.getByText(/Automatic welcome/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Report' })).not.toBeInTheDocument()
+    })
+
+    it('sends a photo on its own once booked', async () => {
+      givenThread(makeThread({ messages: [] }))
       supabase.auth.getSession.mockResolvedValue({
-        data: { session: { access_token: 'tok', user: { id: 'ash' } } },
+        data: { session: { access_token: 'tok', user: { id: 'ben' } } },
         error: null,
       })
       supabase.functions.invoke.mockResolvedValue({
-        data: { message: { id: 'm2', sender_id: 'ash', body: '', image_path: 'ash/x.jpg', created_at: NOW.toISOString() } },
+        data: { message: { id: 'm2', sender_id: 'ben', body: '', image_path: 'ben/x.jpg', created_at: NOW.toISOString() } },
         error: null,
       })
-      const { user } = renderPage('/messages/ask/q1')
+      const { user } = renderPage()
 
       await screen.findByText(/No messages yet/)
       await user.upload(screen.getByLabelText('Choose a photo'), new File(['x'], 'cup.jpg', { type: 'image/jpeg' }))
@@ -313,7 +335,7 @@ describe('MessageThreadPage', () => {
 
       await waitFor(() =>
         expect(supabase.functions.invoke).toHaveBeenCalledWith('booking-messages', {
-          body: { action: 'ask', inquiry_id: 'q1', body: '', image_path: expect.stringMatching(/^ash\/.+\.jpg$/) },
+          body: { action: 'send', booking_id: 'b1', body: '', image_path: expect.stringMatching(/^ben\/.+\.jpg$/) },
           headers: { Authorization: 'Bearer tok' },
         }),
       )

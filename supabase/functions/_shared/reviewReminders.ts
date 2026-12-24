@@ -46,9 +46,20 @@ export function isMissingFunction(error: { message?: string; code?: string } | n
   return error.code === 'PGRST202' || /claim_review_reminders/.test(error.message ?? '')
 }
 
+/** Two classes at the same time: the lower id counts as first, so only one does. */
+export function isEarliestSession(
+  session: { id: string; starts_at: string },
+  other: { id: string; starts_at: string } | null,
+): boolean {
+  if (!other) return true
+  const gap = Date.parse(other.starts_at) - Date.parse(session.starts_at)
+  return gap === 0 ? session.id < other.id : gap > 0
+}
+
 export function reviewReminderEmail(
   row: ReviewReminderRow,
   siteUrl?: string,
+  firstClass = false,
 ): { to: string; subject: string; html: string; replyTo?: string } | null {
   const to = row.recipient_email
   const title = (row.listing_title || '').trim()
@@ -60,7 +71,7 @@ export function reviewReminderEmail(
     if (!row.booking_id) return null
     return {
       to,
-      subject: reviewPromptGuestSubject(title, reminder),
+      subject: reviewPromptGuestSubject(row.other_name, title, reminder),
       replyTo: GUEST_REPLY_TO,
       html: reviewPromptGuestHtml({
         guestName: row.recipient_name,
@@ -78,16 +89,23 @@ export function reviewReminderEmail(
   if (people.length === 0) return null
   return {
     to,
-    subject: reviewPromptHostSubject(title, reminder),
+    subject: reviewPromptHostSubject(title, people, reminder, firstClass),
     html: reviewPromptHostHtml({
       hostName: row.recipient_name,
       listingTitle: title,
       people,
       deadline,
       reminder,
+      firstClass,
       siteUrl,
     }),
   }
+}
+
+/** 9pm to 9am in Singapore (UTC+8, no daylight saving). */
+export function isReviewQuietTime(nowMs: number): boolean {
+  const hour = (new Date(nowMs).getUTCHours() + 8) % 24
+  return hour >= 21 || hour < 9
 }
 
 export async function sendReviewReminders(
@@ -96,9 +114,13 @@ export async function sendReviewReminders(
     apiKey: string | undefined
     siteUrl?: string
     cap: number
+    /** When given, nothing is claimed or sent from 9pm to 9am; the first run after 9am picks it up. */
+    nowMs?: number
     send?: typeof sendResendEmail
     /** Host Telegram copy (00052), called after a host email. Must not throw. */
     onHostSent?: (row: ReviewReminderRow) => Promise<unknown>
+    /** Whether this session was the host's first with a booking. */
+    isFirstClass?: (row: ReviewReminderRow) => Promise<boolean>
   },
 ): Promise<ReviewReminderSummary> {
   const summary: ReviewReminderSummary = {
@@ -107,6 +129,7 @@ export async function sendReviewReminders(
     review_reminders_skipped: false,
   }
   if (options.cap <= 0) return summary
+  if (options.nowMs !== undefined && isReviewQuietTime(options.nowMs)) return summary
   const send = options.send ?? sendResendEmail
 
   const { data, error } = await admin.rpc('claim_review_reminders', { p_limit: options.cap })
@@ -119,7 +142,15 @@ export async function sendReviewReminders(
   }
 
   for (const row of (Array.isArray(data) ? data : []) as ReviewReminderRow[]) {
-    const email = reviewReminderEmail(row, options.siteUrl)
+    let firstClass = false
+    if (row.kind === 'host_prompt' && options.isFirstClass) {
+      try {
+        firstClass = await options.isFirstClass(row)
+      } catch (err) {
+        console.error('first class check failed', err instanceof Error ? err.message : err)
+      }
+    }
+    const email = reviewReminderEmail(row, options.siteUrl, firstClass)
     if (!email) {
       summary.review_emails_failed += 1
       continue

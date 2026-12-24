@@ -8,5 +8,6 @@ export {
   promoDiscountCents,
   promoFeeRoomCents,
   promoRequestedCents,
+  promoState,
   withPromo,
 } from '../../supabase/functions/_shared/promo.ts'

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   PREHEADER_PADDING,
@@ -450,11 +451,8 @@ describe('guest count and session day', () => {
   })
 
   it('builds the guest confirmation subject with one exclamation mark', () => {
-    expect(bookingConfirmedGuestSubject('Latte art', SESSION_STARTS)).toBe(
-      "You're in! Latte art on Fri, 28 Aug",
-    )
-    expect(bookingConfirmedGuestSubject('Latte art', 'bad')).toBe("You're in! Latte art")
-    expect((bookingConfirmedGuestSubject('Latte art', SESSION_STARTS).match(/!/g) ?? []).length).toBe(1)
+    expect(bookingConfirmedGuestSubject('Latte art')).toBe("🎉 You're in! Latte art")
+    expect((bookingConfirmedGuestSubject('Latte art').match(/!/g) ?? []).length).toBe(1)
   })
 
   it('prefixes the host subject when the booking is within 24 hours of the start', () => {
@@ -462,20 +460,20 @@ describe('guest count and session day', () => {
     const bookedToday = '2026-10-31T01:00:00.000Z'
     const tomorrowStart = '2026-10-31T16:00:00.000Z'
     const bookedTonight = '2026-10-31T02:00:00.000Z'
-    expect(hostBookingUrgencyPrefix(todayStart, bookedToday)).toBe('Booking for today:')
-    expect(hostBookingUrgencyPrefix(tomorrowStart, bookedTonight)).toBe('Booking for tomorrow:')
+    expect(hostBookingUrgencyPrefix(todayStart, bookedToday)).toBe('Today:')
+    expect(hostBookingUrgencyPrefix(tomorrowStart, bookedTonight)).toBe('Tomorrow:')
     expect(hostBookingUrgencyPrefix(tomorrowStart, '2026-10-29T16:00:00.000Z')).toBe('')
     expect(hostBookingUrgencyPrefix('bad', bookedToday)).toBe('')
     expect(hostBookingUrgencyPrefix(todayStart, 'bad')).toBe('')
     expect(hostBookingUrgencyPrefix(todayStart, bookedToday.replace('2026', '2027'))).toBe('')
-    expect(bookingConfirmedHostSubject('Latte art', todayStart, bookedToday)).toBe(
-      'Booking for today: "Latte art"',
+    expect(bookingConfirmedHostSubject('Sarah', 'Latte art', todayStart, bookedToday)).toBe(
+      'Today: Sarah booked Latte art!',
     )
-    expect(bookingConfirmedHostSubject('Latte art', tomorrowStart, bookedTonight)).toBe(
-      'Booking for tomorrow: "Latte art"',
+    expect(bookingConfirmedHostSubject('Sarah', 'Latte art', tomorrowStart, bookedTonight)).toBe(
+      'Tomorrow: Sarah booked Latte art!',
     )
-    expect(bookingConfirmedHostSubject('Latte art', SESSION_STARTS, '2026-08-01T00:00:00.000Z')).toBe(
-      'New booking for "Latte art"',
+    expect(bookingConfirmedHostSubject('Sarah', 'Latte art', SESSION_STARTS, '2026-08-01T00:00:00.000Z')).toBe(
+      '🎉 Sarah booked Latte art!',
     )
   })
 })
@@ -531,14 +529,14 @@ describe('refund timing copy', () => {
         listingTitle: 'Latte art',
         refundAmountCents: 5100,
       }),
-    ).toBe('Booking cancelled: Latte art · $51 refund')
+    ).toBe('Your $51 refund is on its way')
     expect(
       bookingCancelledGuestSubject({
         cancelledBy: 'guest',
         listingTitle: 'Latte art',
         refundAmountCents: 0,
       }),
-    ).toBe('Booking cancelled: Latte art')
+    ).toBe('Your booking is cancelled: Latte art')
     expect(
       bookingCancelledGuestSubject({
         cancelledBy: 'host',
@@ -560,11 +558,11 @@ describe('refund timing copy', () => {
 describe('booking confirmation emails', () => {
   it('is a guest receipt: greeting, host opening, reference, details, calendar, quiet policy', () => {
     const html = guestReceipt()
-    expect(html).toContain('Hi caleb2,')
-    expect(html).toContain("You're booked with Mei Ling. Here's everything you need.")
-    expect(hasDetail(html, 'Booking reference', 'A1B2C3D4')).toBe(true)
-    expect(hasDetail(html, 'Date and time', formatSessionDate(SESSION_STARTS))).toBe(true)
-    expect(hasDetail(html, 'Duration', '1.5 hr')).toBe(true)
+    expect(html).toContain('You&#39;re in, caleb2!</h1>')
+    expect(html).toContain('Latte art with Mei Ling')
+    expect(html).toContain('Booking reference A1B2C3D4')
+    expect(hasDetail(html, 'When', formatSessionDate(SESSION_STARTS))).toBe(true)
+    expect(hasDetail(html, 'How long', '1.5 hr')).toBe(true)
     expect(hasDetail(html, 'Address', '12 Club Street, Singapore 069410')).toBe(true)
     expect(hasDetail(html, 'Guests', '4 guests')).toBe(true)
     expect(hasDetail(html, "What&#39;s provided", 'Apron, Coffee beans')).toBe(true)
@@ -586,16 +584,16 @@ describe('booking confirmation emails', () => {
     expect(html).toContain('Cancellation policy')
     expect(html).toContain('Add to Google Calendar')
     expect(html).toContain('dates=20260828T110000Z/20260828T123000Z')
-    expect(html.replace('<!DOCTYPE html>', '')).not.toContain('!')
+    expect(html.replace('<!DOCTYPE html>', '').match(/!/g)).toHaveLength(1)
     expect(html).toContain('href="https://trykai.sg/bookings/booking-1"')
-    expect(html).toContain('View booking')
-    expect(html).toContain("Questions? Reply to this email and we'll help.")
+    expect(html).toContain('See my booking')
+    expect(html).toContain('Reply to this email and one of us will help.')
+    // The class comes first and the money last.
+    expect(html.indexOf('Total paid')).toBeGreaterThan(html.indexOf('See my booking'))
     expect(html).toContain('Move or cancel your booking')
     expect(html).not.toContain('Questions for your host')
-    expect(html).toContain('Browse more experiences')
     expect(html).toContain('See you there,')
     expect(html).toContain('The TryKai team')
-    expect(html.match(/href="https:\/\/trykai\.sg"/g)?.length).toBe(1)
     expect(html).toContain('TryKai')
     expect(html).toContain('UEN 53526159D')
     expect(html).toContain('https://trykai.sg/terms')
@@ -616,8 +614,8 @@ describe('booking confirmation emails', () => {
       fullAddress: '',
       whatsProvided: [],
     })
-    expect(html).toContain("You're booked with your host. Here's everything you need.")
-    expect(html).not.toContain('>Duration<')
+    expect(html).toContain('Latte art with your host')
+    expect(html).not.toContain('>How long<')
     expect(html).not.toContain('>Address<')
     expect(html).not.toContain('>What&#39;s provided<')
   })
@@ -667,9 +665,9 @@ describe('booking confirmation emails', () => {
     expect(html).toContain('&lt;svg&gt;')
   })
 
-  it('falls back to Hi, when the guest has no display name', () => {
-    expect(guestReceipt({ guestName: '' })).toContain('Hi,')
-    expect(guestReceipt({ guestName: '  ' })).toContain('Hi,')
+  it('drops the name from the headline when the guest has no display name', () => {
+    expect(guestReceipt({ guestName: '' })).toContain('>You&#39;re in!</h1>')
+    expect(guestReceipt({ guestName: '  ' })).toContain('>You&#39;re in!</h1>')
   })
 
   it('omits the calendar link when the session start is missing', () => {
@@ -687,19 +685,19 @@ describe('booking confirmation emails', () => {
       guestsCount: 1,
       hostPayoutCents: 8500,
     })
-    expect(html).toContain('Hi Mei Ling,')
-    expect(html).toContain('Booking reference:</strong> A1B2C3D4')
-    expect(html).toContain('Sarah')
+    expect(html).toContain('Congratulations, Mei Ling!</h1>')
+    expect(hasDetail(html, 'Booking reference', 'A1B2C3D4')).toBe(true)
+    expect(html).toContain('Sarah just booked Latte art.</p>')
     expect(html).toContain('Latte art')
     expect(html).toContain(formatSessionDate(SESSION_STARTS))
-    expect(html).toContain('Guests:</strong> 1 guest')
-    expect(html).toContain("You'll receive $85")
-    expect(html).toContain('See you there,')
+    expect(hasDetail(html, 'Who', 'Sarah, 1 guest')).toBe(true)
+    expect(html).toMatch(/You'll receive<\/p>\s*<p[^>]*>\$85<\/p>/)
+    expect(html).toContain('Take care,')
     expect(html).toContain('The TryKai team')
     expect(html).toContain('UEN 53526159D')
     expect(html).not.toMatch(/booking fee|platform fee|host fee/i)
     expect(html).not.toMatch(/Total paid|Refund amount|Refund method/i)
-    expect(html).toContain('View in Hosting')
+    expect(html).toContain('See the booking')
     expect(html).toContain('https://trykai.sg/hosting')
   })
 
@@ -714,7 +712,7 @@ describe('booking confirmation emails', () => {
       hostPayoutCents: 8500,
       hostId: 'host-1',
     })
-    expect(html).toContain('View in Hosting')
+    expect(html).toContain('See the booking')
     expect(html).toContain('https://trykai.sg/u/host-1?tab=hosting')
   })
 
@@ -735,7 +733,7 @@ describe('booking confirmation emails', () => {
       guestFirstName: 'Sarah',
     })
     expect(html).toContain('Add-ons to prepare: Premium blooms × 1, Gift wrap and card × 2.')
-    expect(html).toContain('Note from Sarah: For Alex')
+    expect(html).toMatch(/Note from Sarah:<\/p><p[^>]*>For Alex<\/p>/)
   })
 
   it('shows How to find it on the guest confirmation when the host wrote it', () => {
@@ -878,10 +876,10 @@ describe('formatCents', () => {
 describe('reschedule emails', () => {
   it('tells the guest the new date and the host what to prepare', () => {
     expect(bookingMovedGuestSubject('10 Nov 2026, 2:00 pm')).toBe(
-      "You've moved your booking to 10 Nov 2026, 2:00 pm",
+      "You're all set for 10 Nov 2026, 2:00 pm",
     )
-    expect(bookingMovedHostSubject('Kai', '3 Nov 2026, 2:00 pm', '10 Nov 2026, 2:00 pm')).toBe(
-      'Kai moved their booking from 3 Nov 2026, 2:00 pm to 10 Nov 2026, 2:00 pm',
+    expect(bookingMovedHostSubject('Kai', '10 Nov 2026, 2:00 pm')).toBe(
+      'Kai is now coming on 10 Nov 2026, 2:00 pm',
     )
     const guest = bookingMovedGuestHtml({
       guestName: 'Kai',
@@ -889,7 +887,7 @@ describe('reschedule emails', () => {
       sessionDate: '10 Nov 2026, 2:00 pm',
       bookingId: 'booking-1',
     })
-    expect(guest).toContain('You&#39;ve moved your booking to 10 Nov 2026, 2:00 pm')
+    expect(guest).toContain('You&#39;re all set</h1>')
     expect(guest).toContain('Latte art is now on 10 Nov 2026, 2:00 pm')
     expect(guest).toContain('href="https://trykai.sg/bookings/booking-1"')
     const host = bookingMovedHostHtml({
@@ -952,7 +950,7 @@ describe('cancellation emails', () => {
     expect(html).toContain('Guests:</strong> 2 guests')
     expect(html).toContain('Find another time with Mei Ling')
     expect(html).toContain('href="https://trykai.sg/listings/listing-1"')
-    expect(html).toContain('Browse other experiences')
+    expect(html).toContain('See what else is on')
     expect(html).toContain('Take care,')
     expect(html).toContain('The TryKai team')
     expect(html).toContain('UEN 53526159D')
@@ -989,7 +987,7 @@ describe('cancellation emails', () => {
     expect(html).toContain('Date and time:</strong> 28 Aug 2026, 7:00 pm')
     expect(html).toContain("See Mei Ling&#39;s other sessions")
     expect(html).toContain('href="https://trykai.sg/listings/listing-1"')
-    expect(html).toContain('Browse other experiences')
+    expect(html).toContain('See what else is on')
     expect(html).toContain('Take care,')
     expect(html).not.toContain('Find something similar')
   })
@@ -1119,7 +1117,7 @@ describe('cancellation emails', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
       to: 'guest@trykai.sg',
-      subject: 'Booking cancelled: Latte art',
+      subject: 'Your booking is cancelled: Latte art',
       reply_to: 'hello@trykai.sg',
     })
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).html).toContain("Sorry you can't make it")
@@ -1128,7 +1126,7 @@ describe('cancellation emails', () => {
     )
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
       to: 'host@trykai.sg',
-      subject: 'A guest cancelled "Latte art"',
+      subject: 'caleb2 cancelled for 28 Aug 2026, 7:00 pm',
     })
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).not.toHaveProperty('reply_to')
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).html).toContain('A1B2C3D4')
@@ -1156,7 +1154,7 @@ describe('cancellation emails', () => {
       hostPayoutCents: 0,
     })
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).subject).toBe(
-      'Booking cancelled: Latte art · $51 refund',
+      'Your $51 refund is on its way',
     )
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).html).toContain(
       'Card refunds usually take 5 to 10 business days to appear.',
@@ -1424,6 +1422,38 @@ describe('complaint emails', () => {
   })
 })
 
+describe('phone notifications', () => {
+  // A phone shows the sender, about 35 characters of subject, then the preview.
+  const source = readFileSync('supabase/functions/_shared/email.ts', 'utf8')
+
+  it('gives every guest and host email its own preview line', () => {
+    const missing = [...source.matchAll(/`,\n {4}(?:siteUrl|base|DEFAULT_SITE_URL),\n {2}\)/g)].map(
+      (match) => [...source.slice(0, match.index).matchAll(/function (\w+)\(/g)].at(-1)?.[1],
+    )
+    // Goes to the team's own inbox.
+    expect(missing).toEqual(['reviewPrivateNoteOpsHtml'])
+  })
+
+  it('puts the news before the class name, so a long name is what gets cut', () => {
+    const long = 'Make your own chunky knitted blanket and matching cushion'
+    for (const [subject, news] of [
+      [bookingConfirmedGuestSubject(long), "You're in!"],
+      [bookingConfirmedHostSubject('Sarah', long, SESSION_STARTS, '2026-08-01T00:00:00.000Z'), 'Sarah booked'],
+      [guestSessionReminderSubject(long, SESSION_STARTS, '2026-08-27T12:00:00.000Z'), 'See you tomorrow!'],
+      [hostSessionReminderSubject(long, 3, SESSION_STARTS, '2026-08-27T12:00:00.000Z'), '3 people are coming tomorrow'],
+      [dateOpenedGuestSubject(long), "It's open!"],
+      [listingApprovedSubject(long), "You're live!"],
+    ]) {
+      expect(subject.slice(0, 35)).toContain(news)
+    }
+  })
+
+  it('only shows a class photo from a secure address', () => {
+    expect(guestReceipt({ photoUrl: 'https://img.test/a.jpg?x=1&y="' })).toContain('src="https://img.test/a.jpg?x=1&amp;y=&quot;"')
+    expect(guestReceipt({ photoUrl: 'javascript:alert(1)' })).not.toContain('javascript:')
+  })
+})
+
 describe('branded receipt', () => {
   it('shows only the total when the rows would not add up to what was paid', () => {
     const html = guestReceipt({ totalPaidCents: 9999 })
@@ -1485,14 +1515,14 @@ describe('branded receipt', () => {
     expect(html).toContain(`TryKai<span style="color:${EMAIL_COLORS.coral};">.</span>`)
     expect(html).toContain(`background:${EMAIL_COLORS.cream}`)
     expect(html).toContain('<meta name="color-scheme" content="light">')
-    expect(html).toMatch(/display:none[^>]*>Latte art · .* · Ref A1B2C3D4/)
+    expect(html).toMatch(/display:none[^>]*>Fri, 28 Aug, 7:00 pm with Mei Ling\./)
     // Links follow the environment; only the logo is pinned to production.
     expect(html).toContain('href="https://trykai.vercel.app/bookings/booking-1"')
   })
 
-  it('puts the listing title in the heading, escaped', () => {
-    expect(guestReceipt()).toMatch(/<h1[^>]*>Latte art<\/h1>/)
-    expect(guestReceipt({ listingTitle: 'Tea & <b>' })).toMatch(/<h1[^>]*>Tea &amp; &lt;b&gt;<\/h1>/)
+  it('puts the listing title under the headline, escaped', () => {
+    expect(guestReceipt()).toContain('>Latte art with Mei Ling</p>')
+    expect(guestReceipt({ listingTitle: 'Tea & <b>' })).toContain('>Tea &amp; &lt;b&gt; with Mei Ling</p>')
   })
 
   it('never uses coral for text or buttons', () => {
@@ -1542,8 +1572,8 @@ describe('I\'m keen emails', () => {
   }
 
   it('tells the host counts and tallies, never who', () => {
-    expect(keenHostSubject('Latte art', 3)).toBe('3 people are keen on Latte art')
-    expect(keenHostSubject('Latte art', 1)).toBe('Someone is keen on Latte art')
+    expect(keenHostSubject('Latte art', 3)).toBe('🙋 3 people want to try Latte art')
+    expect(keenHostSubject('Latte art', 1)).toBe('🙋 Someone wants to try Latte art')
     const html = keenHostHtml({ hostName: 'Mei Ling', listingTitle: 'Latte art', summary, siteUrl: 'https://trykai.sg' })
     expect(html).toContain('Hi Mei Ling,')
     expect(hasDetail(html, 'Days', 'Weekends 2 · Weekdays 1')).toBe(true)
@@ -1567,8 +1597,7 @@ describe('I\'m keen emails', () => {
   })
 
   it('tells a keen guest the next dates, once', () => {
-    expect(dateOpenedGuestSubject('Mei Ling', 'Latte art')).toBe('Mei Ling just opened a date for Latte art')
-    expect(dateOpenedGuestSubject('', 'Latte art')).toBe('Your host just opened a date for Latte art')
+    expect(dateOpenedGuestSubject('Latte art')).toBe("🎉 It's open! Latte art")
     const html = dateOpenedGuestHtml({
       guestName: 'Sam',
       hostName: 'Mei Ling',
@@ -1645,7 +1674,7 @@ describe('listing review emails', () => {
     const html = listingApprovedHtml({ siteUrl: 'https://trykai.sg', hostName: 'Mei', listingId: 'listing-1', title: 'Latte' })
     expect(html).toContain('https://trykai.sg/listings/listing-1')
     expect(html).toContain('Mei')
-    expect(listingApprovedSubject('Latte')).toBe('Latte is live on TryKai')
+    expect(listingApprovedSubject('Latte')).toBe("🎉 You're live! Latte")
   })
 
   it("gives the host the reviewer's note and a link to edit", () => {
@@ -1658,7 +1687,7 @@ describe('listing review emails', () => {
     })
     expect(html).toContain('Add a &lt;photo&gt;')
     expect(html).toContain('https://trykai.sg/edit-listing/listing-1')
-    expect(listingChangesSubject('Latte')).toBe('One thing to fix on Latte')
+    expect(listingChangesSubject('Latte')).toBe('Almost live: one change for Latte')
   })
 })
 
@@ -1677,10 +1706,10 @@ describe('session reminder emails', () => {
   it('says Today when the session is later the same Singapore day', () => {
     expect(reminderWhen(SAME_DAY_START, SAME_DAY_SENT)).toBe('Today')
     expect(guestSessionReminderSubject('Latte art', SAME_DAY_START, SAME_DAY_SENT)).toBe(
-      `Today: Latte art at ${formatSessionTime(SAME_DAY_START)} 🎉`,
+      "🎉 It's today! Latte art",
     )
     expect(hostSessionReminderSubject('Latte art', 2, SAME_DAY_START, SAME_DAY_SENT)).toBe(
-      'Today: 2 people coming to Latte art 🙌',
+      '🙌 2 people are coming today: Latte art',
     )
     const guest = guestSessionReminderHtml({
       guestName: 'Sam',
@@ -1691,7 +1720,8 @@ describe('session reminder emails', () => {
       hostName: 'Mei',
       bookingId: 'booking-1',
     })
-    expect(guest).toContain('is today!')
+    expect(guest).toContain('It&#39;s today, Sam!</h1>')
+    expect(guest).toContain(`Starts at ${formatSessionTime(SAME_DAY_START)}.`)
     const host = hostSessionReminderHtml({
       hostName: 'Mei',
       listingTitle: 'Latte art',
@@ -1701,7 +1731,7 @@ describe('session reminder emails', () => {
       guests: [{ name: 'Sam', guestsCount: 2 }],
       totalGuests: 2,
     })
-    expect(host).toContain('is today, and')
+    expect(host).toContain('2 people are coming today</h1>')
     const withAddons = hostSessionReminderHtml({
       hostName: 'Mei',
       listingTitle: 'Latte art',
@@ -1723,7 +1753,7 @@ describe('session reminder emails', () => {
   it('says Tomorrow when the session is the next Singapore morning', () => {
     expect(reminderWhen(NEXT_DAY_START, NEXT_DAY_SENT)).toBe('Tomorrow')
     expect(guestSessionReminderSubject('Latte art', NEXT_DAY_START, NEXT_DAY_SENT)).toBe(
-      `Tomorrow: Latte art at ${formatSessionTime(NEXT_DAY_START)} 🎉`,
+      '🎉 See you tomorrow! Latte art',
     )
     const html = guestSessionReminderHtml({
       guestName: 'Sam',
@@ -1734,18 +1764,17 @@ describe('session reminder emails', () => {
       hostName: 'Mei',
       bookingId: 'booking-1',
     })
-    expect(html).toContain('is tomorrow!')
-    expect(html).toContain('Hi Sam!')
+    expect(html).toContain('See you tomorrow, Sam!</h1>')
   })
 
   it('treats a session just after midnight SGT as Today only after midnight', () => {
     expect(reminderWhen(AFTER_MIDNIGHT, EVENING_BEFORE)).toBe('Tomorrow')
     expect(reminderWhen(AFTER_MIDNIGHT, JUST_AFTER_MIDNIGHT_SENT)).toBe('Today')
     expect(guestSessionReminderSubject('Latte art', AFTER_MIDNIGHT, EVENING_BEFORE)).toMatch(
-      /^Tomorrow:/,
+      /See you tomorrow!/,
     )
     expect(guestSessionReminderSubject('Latte art', AFTER_MIDNIGHT, JUST_AFTER_MIDNIGHT_SENT)).toMatch(
-      /^Today:/,
+      /It's today!/,
     )
   })
 
@@ -1758,10 +1787,10 @@ describe('session reminder emails', () => {
 
   it('uses person or people in the host subject and opening', () => {
     expect(hostSessionReminderSubject('Latte art', 1, NEXT_DAY_START, NEXT_DAY_SENT)).toBe(
-      'Tomorrow: 1 person coming to Latte art 🙌',
+      '🙌 1 person is coming tomorrow: Latte art',
     )
     expect(hostSessionReminderSubject('Latte art', 3, NEXT_DAY_START, NEXT_DAY_SENT)).toBe(
-      'Tomorrow: 3 people coming to Latte art 🙌',
+      '🙌 3 people are coming tomorrow: Latte art',
     )
     expect(
       hostSessionReminderHtml({
@@ -1881,17 +1910,16 @@ describe('session reminder emails', () => {
       bookingId: 'booking-1',
       siteUrl: 'https://trykai.sg',
     })
-    expect(html).toContain('Hi Sam!')
-    expect(html).toContain("Your session is tomorrow! We hope you're excited. Here's everything you need.")
-    expect(hasDetail(html, 'Day and time', formatReminderSessionDate(NEXT_DAY_START))).toBe(true)
-    expect(hasDetail(html, 'Duration', '1.5 hr')).toBe(true)
+    expect(html).toContain('See you tomorrow, Sam!</h1>')
+    expect(hasDetail(html, 'When', formatReminderSessionDate(NEXT_DAY_START))).toBe(true)
+    expect(hasDetail(html, 'How long', '1.5 hr')).toBe(true)
     expect(hasDetail(html, 'Address', '12 Club Street, Singapore 069410')).toBe(true)
     expect(hasDetail(html, "What&#39;s provided", 'Apron, Coffee beans')).toBe(true)
     expect(hasDetail(html, 'Host', 'Mei Ling')).toBe(true)
     expect(html).toContain('say hi to Mei Ling when you get there')
     expect(html).toContain('href="https://trykai.sg/bookings/booking-1"')
-    expect(html).toContain('View booking')
-    expect(html).toContain('Plans changed? You can manage your booking from the booking page.')
+    expect(html).toContain('See my booking')
+    expect(html).toContain('Plans changed? You can sort it out from your booking page.')
     expect(html).toContain('Have a great time!')
     expect(html).toContain('See you there,')
     expect(html).toContain(`src="${EMAIL_LOGO_URL}"`)
@@ -1910,7 +1938,7 @@ describe('session reminder emails', () => {
     })
     expect(html).not.toContain('<script>alert(1)</script>')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-    expect(html).toContain('Hi &lt;b&gt;Sam&lt;/b&gt;!')
+    expect(html).toContain('See you tomorrow, &lt;b&gt;Sam&lt;/b&gt;!')
     expect(html).not.toContain('<img src=x>')
     expect(html).toContain('&lt;img src=x&gt;')
   })
@@ -1929,16 +1957,14 @@ describe('session reminder emails', () => {
       totalGuests: 3,
       siteUrl: 'https://trykai.sg',
     })
-    expect(html).toContain('Hi Mei!')
-    expect(html).toContain('Thanks for sharing what you love!')
+    expect(html).toContain("Hi Mei, here's who to look out for.")
     expect(html).toContain('Sam · 2 guests')
     expect(html).toContain('Alex · 1 guest')
     expect(hasDetail(html, 'Day and time', formatReminderSessionDate(NEXT_DAY_START))).toBe(true)
     expect(html).toContain('href="https://trykai.sg/hosting"')
-    expect(html).toContain('View hosting')
-    expect(html).toContain('Need to change something? You can manage this session from your Hosting page.')
-    expect(html).toContain('Hope it goes brilliantly. Have fun!')
-    expect(html).toContain('See you there,')
+    expect(html).toContain('Open Hosting')
+    expect(html).toContain('Thank you for teaching this. Have fun with it!')
+    expect(html).toContain('Take care,')
   })
 
   it('escapes titles and names in the host reminder', () => {
@@ -1953,7 +1979,7 @@ describe('session reminder emails', () => {
     })
     expect(html).not.toContain('<script>x</script>')
     expect(html).toContain('&lt;script&gt;x&lt;/script&gt;')
-    expect(html).toContain('Hi &lt;b&gt;Mei&lt;/b&gt;!')
+    expect(html).toContain('Hi &lt;b&gt;Mei&lt;/b&gt;,')
     expect(html).not.toContain('<img src=x>')
     expect(html).toContain('&lt;img src=x&gt;')
   })
@@ -1961,7 +1987,7 @@ describe('session reminder emails', () => {
 
 describe('two-way review emails', () => {
   it('asks the host to review the guest from the Hosting tab', () => {
-    expect(reviewNudgeHostSubject('Sam', 'Latte art')).toBe('Sam reviewed Latte art')
+    expect(reviewNudgeHostSubject('Sam')).toBe('👀 Sam wrote about your class')
     const html = reviewNudgeHostHtml({
       siteUrl: 'https://trykai.sg',
       hostName: 'Mei',
@@ -1970,14 +1996,16 @@ describe('two-way review emails', () => {
       listingTitle: 'Latte art',
       deadline: 'Tue, 10 Nov',
     })
-    expect(html).toContain('Hi Mei,')
-    expect(html).toContain('Review Sam by Tue, 10 Nov to see what they said. Both reviews go live together.')
+    expect(html).toContain('a review of Latte art waiting for you')
+    // Reviews open by themselves after 7 days, so the email must not say otherwise.
+    expect(html).toContain('Opens as soon as you post yours, or on Tue, 10 Nov.')
+    expect(html).toContain('Review Sam to open it')
     expect(html).toContain('https://trykai.sg/u/host-1?tab=hosting')
-    expect(html).toContain('See you there,')
+    expect(html).toContain('Take care,')
   })
 
   it('asks the guest to leave their review on the booking page', () => {
-    expect(reviewNudgeGuestSubject('Mei')).toBe('Mei reviewed you')
+    expect(reviewNudgeGuestSubject('Mei')).toBe('👀 Mei wrote about you')
     const html = reviewNudgeGuestHtml({
       siteUrl: 'https://trykai.sg',
       guestName: 'Sam',
@@ -1985,7 +2013,7 @@ describe('two-way review emails', () => {
       bookingId: 'booking-1',
       deadline: 'Tue, 10 Nov',
     })
-    expect(html).toContain('Leave your review by Tue, 10 Nov to see it.')
+    expect(html).toContain('Opens as soon as you post yours, or on Tue, 10 Nov.')
     expect(html).toContain('https://trykai.sg/bookings/booking-1#review')
   })
 
@@ -2014,8 +2042,8 @@ describe('inbox preview text', () => {
 
 describe('date request emails (00070)', () => {
   it('asks the host to accept or decline, naming the times, group, class and place', () => {
-    expect(dateRequestHostSubject('Mei', 'Clay basics')).toBe('Mei asked for a date: Clay basics')
-    expect(dateRequestHostSubject('', 'Clay basics')).toBe('A guest asked for a date: Clay basics')
+    expect(dateRequestHostSubject('Mei')).toBe('🙋 Mei wants to come to your class')
+    expect(dateRequestHostSubject('')).toBe('🙋 A guest wants to come to your class')
     const html = dateRequestHostHtml({
       hostName: 'Pris',
       guestName: 'Mei',
@@ -2027,7 +2055,7 @@ describe('date request emails (00070)', () => {
       siteUrl: 'https://trykai.sg',
     })
     expect(html).toContain('Hi Pris,')
-    expect(html).toContain('Mei would like a date')
+    expect(html).toContain('Mei wants to come to your class</h1>')
     expect(html).toContain('Clay &lt;basics&gt;')
     expect(html).toContain('suggested these times')
     expect(html).toContain('Sun, 20 Dec at 2:00 pm')
@@ -2041,7 +2069,7 @@ describe('date request emails (00070)', () => {
 
   it('leaves out the class and place when there is no choice', () => {
     const html = dateRequestHostHtml({ guestName: '', listingTitle: 'Clay', timeLabels: ['Sun'], groupSize: 0 })
-    expect(html).toContain('A guest would like a date')
+    expect(html).toContain('A guest wants to come to your class</h1>')
     expect(html).toContain('suggested this time')
     expect(html).toContain('1 guest')
     expect(html).not.toContain('>Class<')
@@ -2049,8 +2077,8 @@ describe('date request emails (00070)', () => {
   })
 
   it('tells the guest the host said yes, with a link straight to checkout', () => {
-    expect(dateRequestAcceptedGuestSubject('Pris', 'Sun, 20 Dec at 2:00 pm')).toBe('Pris said yes: Sun, 20 Dec at 2:00 pm')
-    expect(dateRequestAcceptedGuestSubject('', 'Sun')).toBe('Your host said yes: Sun')
+    expect(dateRequestAcceptedGuestSubject('Pris', 'Sun, 20 Dec at 2:00 pm')).toBe('🎉 Pris said yes! Sun, 20 Dec at 2:00 pm')
+    expect(dateRequestAcceptedGuestSubject('', 'Sun')).toBe('🎉 Your host said yes! Sun')
     const html = dateRequestAcceptedGuestHtml({
       guestName: 'Mei',
       hostName: 'Pris',
@@ -2061,7 +2089,7 @@ describe('date request emails (00070)', () => {
       siteUrl: 'https://trykai.sg',
     })
     expect(html).toContain('Hi Mei,')
-    expect(html).toContain('Pris said yes and opened <strong>Sun, 20 Dec at 2:00 pm</strong>')
+    expect(html).toContain('You asked, and Pris opened <strong>Sun, 20 Dec at 2:00 pm</strong>')
     expect(html).toContain('href="https://trykai.sg/listings/listing-1?book=session%209"')
     expect(html).toContain("Your spot isn't held yet")
     const anon = dateRequestAcceptedGuestHtml({ listingTitle: 'Clay', listingId: 'l', sessionId: 's', timeLabel: 'Sun' })
@@ -2069,8 +2097,8 @@ describe('date request emails (00070)', () => {
   })
 
   it('tells the guest the host cannot make it, with a way to suggest other times', () => {
-    expect(dateRequestDeclinedGuestSubject('Pris', 'Clay basics')).toBe("Pris can't make those times for Clay basics")
-    expect(dateRequestDeclinedGuestSubject('', 'Clay')).toBe("Your host can't make those times for Clay")
+    expect(dateRequestDeclinedGuestSubject('Pris')).toBe("Pris can't make those times")
+    expect(dateRequestDeclinedGuestSubject('')).toBe("Your host can't make those times")
     const html = dateRequestDeclinedGuestHtml({
       guestName: 'Mei',
       hostName: 'Pris',

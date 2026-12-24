@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { ACCOUNT_UPDATED_EVENT, firstAccountRow } from '../lib/myAccount'
 import { MESSAGES_READ_EVENT, UNREAD_POLL_MS, loadUnreadCount } from '../lib/messages'
@@ -18,6 +19,8 @@ export default function SiteNav() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [verificationStatus, setVerificationStatus] = useState(null)
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const [listingIds, setListingIds] = useState([])
+  const creatingListing = useLocation().pathname === '/create-listing'
 
   useEffect(() => {
     function applySession(session) {
@@ -28,6 +31,7 @@ export default function SiteNav() {
         setAvatarUrl('')
         setIsAdmin(false)
         setVerificationStatus(null)
+        setListingIds([])
       }
     }
 
@@ -71,6 +75,26 @@ export default function SiteNav() {
     return () => window.removeEventListener(ACCOUNT_UPDATED_EVENT, loadAccount)
   }, [user])
 
+  // A host with a live listing gets Add dates in the menu instead of Host a
+  // session. Asked again after Create listing, so a first listing counts.
+  const hostId = verificationStatus === 'approved' ? user?.id : null
+  useEffect(() => {
+    if (!hostId || creatingListing) return undefined
+    let cancelled = false
+    supabase
+      .from('listings')
+      .select('id')
+      .eq('host_id', hostId)
+      .eq('is_active', true)
+      .limit(2)
+      .then(({ data }) => {
+        if (!cancelled) setListingIds((data ?? []).map((row) => row.id))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hostId, creatingListing])
+
   // Unread booking messages (00064): on sign-in, every minute while the tab is
   // visible, when the tab comes back, and right after a thread is opened.
   // Nothing to poll while messages are switched off (src/lib/features.js).
@@ -100,6 +124,7 @@ export default function SiteNav() {
       isLoggedIn={Boolean(user)}
       isAdmin={isAdmin}
       verificationStatus={verificationStatus}
+      listingIds={listingIds}
       userId={user?.id}
       avatarUrl={avatarUrl || undefined}
       name={displayName}

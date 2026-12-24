@@ -11,6 +11,7 @@ import { formatDuration } from './duration'
 import { providedItems } from './bookingPage'
 import { guestFacingPriceCents, parsePriceInputCents } from './pricing'
 import { formatSessionDay } from './sessionDate'
+import { welcomeSummary } from './welcomeMessage'
 
 /** Five shots make a listing feel complete; the editor still allows up to eight. */
 export const RECOMMENDED_PHOTOS = 5
@@ -31,6 +32,7 @@ export const EDIT_SECTION_GROUPS = [
       { id: 'notice', label: 'Booking notice' },
       { id: 'requests', label: 'Date requests' },
       { id: 'location', label: 'Location' },
+      { id: 'welcome', label: 'Welcome message' },
     ],
   },
   {
@@ -115,6 +117,7 @@ export function sectionSummaries(values) {
     location: hasDirections
       ? { text: where || 'Add the address' }
       : { text: `${where ? `${where} · ` : ''}add directions for guests`, needsWork: true },
+    welcome: { text: welcomeSummary(values.welcomeMessage) },
     photos: missingPhotos
       ? {
           text: `${plural(photoCount, 'photo')} · add ${missingPhotos} more`,

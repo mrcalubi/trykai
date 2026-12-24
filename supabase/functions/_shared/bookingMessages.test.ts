@@ -77,8 +77,8 @@ describe('copy helpers', () => {
   })
 
   it('builds the email and Telegram for a new message', () => {
-    expect(bookingMessageSubject('Hana', 'Pottery')).toBe('Hana sent you a message about Pottery')
-    expect(bookingMessageSubject('  ', 'Pottery')).toBe('Someone sent you a message about Pottery')
+    expect(bookingMessageSubject('Hana')).toBe('💬 Hana sent you a message')
+    expect(bookingMessageSubject('  ')).toBe('💬 Someone sent you a message')
     const html = bookingMessageHtml({
       siteUrl: 'https://trykai.sg',
       recipientName: 'Ben',
@@ -160,7 +160,7 @@ describe('notifyThread', () => {
     expect(urls.filter((url) => url.includes('resend.com'))).toHaveLength(2)
     expect(urls.filter((url) => url.includes('api.telegram.org'))).toHaveLength(2)
     const email = JSON.parse(String(fetchImpl.mock.calls.find((call) => String(call[0]).includes('resend'))?.[1]?.body))
-    expect(email.subject).toBe('Someone sent you a message about Pottery')
+    expect(email.subject).toBe('💬 Someone sent you a message')
   })
 
   it('also pushes to browsers when push is on', async () => {
@@ -228,19 +228,30 @@ describe('questions before booking', () => {
     expect(admin.rpcCalls.map((call) => call.fn)).toEqual(['question_booking_for'])
   })
 
-  it('asks a first question, with a photo, and notifies the host', async () => {
+  it('refuses a photo before there is a booking, and sends nothing', async () => {
+    const admin = fakeAdmin({ rpc: () => ({ data: null, error: null }) })
+    const result = await handleMessageAction({
+      admin,
+      userId: 'ash',
+      request: { action: 'ask', listing_id: LISTING, body: 'Like this?', image_path: 'aaaaaaaa-0000-0000-0000-000000000001/photo-1.jpg' },
+      env,
+    })
+    expect(result).toMatchObject({ status: 400, body: { code: 'photo_before_booking' } })
+    expect(admin.rpcCalls.map((call) => call.fn)).toEqual(['question_booking_for'])
+  })
+
+  it('asks a first question and notifies the host', async () => {
     const admin = fakeAdmin({
       tables: { listing_inquiries: { id: INQUIRY, listings: [{ title: 'Pottery' }] }, users: { display_name: 'Ash' } },
       rpc: (fn) =>
         fn === 'send_inquiry_message'
-          ? { data: { ok: true, inquiry_id: INQUIRY, message: { id: 'm1', body: '' } }, error: null }
+          ? { data: { ok: true, inquiry_id: INQUIRY, message: { id: 'm1', body: 'Is it for beginners?' } }, error: null }
           : { data: [], error: null },
     })
-    const path = 'aaaaaaaa-0000-0000-0000-000000000001/photo-1.jpg'
     const result = await handleMessageAction({
       admin,
       userId: 'ash',
-      request: { action: 'ask', listing_id: LISTING, inquiry_id: 'junk', body: '', image_path: path },
+      request: { action: 'ask', listing_id: LISTING, inquiry_id: 'junk', body: 'Is it for beginners?' },
       env,
     })
     expect(result).toMatchObject({ status: 200, body: { inquiry_id: INQUIRY } })
@@ -252,8 +263,7 @@ describe('questions before booking', () => {
       p_inquiry_id: null,
       p_listing_id: LISTING,
       p_sender_id: 'ash',
-      p_body: '',
-      p_image_path: path,
+      p_body: 'Is it for beginners?',
     })
     expect(await result.background).toBe(0)
     expect(admin.rpcCalls[2]).toEqual({ fn: 'claim_inquiry_recipients', args: { p_inquiry_id: INQUIRY, p_sender_id: 'ash' } })
@@ -268,7 +278,7 @@ describe('questions before booking', () => {
       env,
     })
     expect(admin.rpcCalls[0].args).toEqual({ p_inquiry_id: INQUIRY, p_listing_id: null, p_user_id: 'hana' })
-    expect(admin.rpcCalls[1].args).toMatchObject({ p_inquiry_id: INQUIRY, p_listing_id: null, p_image_path: null })
+    expect(admin.rpcCalls[1].args).toMatchObject({ p_inquiry_id: INQUIRY, p_listing_id: null })
     expect(await result.background).toBe(0)
   })
 

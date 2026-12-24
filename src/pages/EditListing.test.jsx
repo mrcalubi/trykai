@@ -304,6 +304,33 @@ describe('EditListing overview', () => {
   })
 })
 
+describe('EditListing welcome message (00076)', () => {
+  it('shows what guests get now, and saves the host\'s own words', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', 'true')
+    supabase.__on('listing_welcome_messages', 'select', { data: null, error: null })
+    let sent = null
+    supabase.__on('listing_welcome_messages', 'upsert', (call) => {
+      sent = call.payload ?? call
+      return { data: null, error: null }
+    })
+    const { user } = await renderLoaded({ section: 'welcome' })
+    expect(screen.getByText(/Thanks for booking Latte art\./)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Your message'), 'Which design would you like?')
+    expect(screen.queryByText(/Thanks for booking Latte art\./)).not.toBeInTheDocument()
+    await user.click(saveButton())
+    await waitFor(() => expect(saveStatus()).toHaveTextContent(/^Saved/))
+    expect(JSON.stringify(sent)).toContain('Which design would you like?')
+    vi.unstubAllEnvs()
+  })
+
+  it('is hidden while Messages is off', async () => {
+    vi.stubEnv('VITE_MESSAGES_ENABLED', '')
+    await renderLoaded()
+    expect(screen.queryByText('Welcome message')).not.toBeInTheDocument()
+    vi.unstubAllEnvs()
+  })
+})
+
 describe('EditListing sections', () => {
   it('opens the basics beside the overview when no section is asked for', async () => {
     await renderLoaded()

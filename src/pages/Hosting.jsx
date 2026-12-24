@@ -460,9 +460,19 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
     writeOpenSessionForm(listingId)
   }
 
-  // The form opened from ?add= at load; take the link off the address.
+  // The form opened from ?add= at load, or the menu's Add dates while Hosting
+  // was already open: open it, then take the link off the address.
   useEffect(() => {
-    if (!searchParams.get('add')) return
+    const addTo = searchParams.get('add')
+    if (!addTo) return
+    const typeId = searchParams.get('class')
+    void Promise.resolve().then(() => {
+      setNextClassOffer(null)
+      setActiveFormTypeId(typeId)
+      setActiveFormId(addTo)
+      writeOpenSessionForm(addTo)
+      document.getElementById(`hosting-listing-${addTo}`)?.scrollIntoView?.({ block: 'start' })
+    })
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -473,6 +483,12 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
       { replace: true },
     )
   }, [searchParams, setSearchParams])
+
+  // The menu's Add dates for a host with several listings.
+  useEffect(() => {
+    if (loading || location.hash !== '#your-listings') return
+    document.getElementById('hosting-listings-title')?.scrollIntoView?.({ block: 'start' })
+  }, [loading, location.hash, location.key])
 
   /** Cancel, a successful create, or deleting the listing: the draft is done with. */
   function closeSessionForm() {

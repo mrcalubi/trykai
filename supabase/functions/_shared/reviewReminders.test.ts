@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  isEarliestSession,
   isMissingFunction,
+  isReviewQuietTime,
   reviewReminderEmail,
   sendReviewReminders,
   type ReviewReminderRow,
@@ -39,19 +41,21 @@ describe('review reminder emails', () => {
   it('asks the guest how it went, with a link to the review and the closing day', () => {
     const email = reviewReminderEmail(row(), 'https://trykai.sg')!
     expect(email.to).toBe('kai@trykai.test')
-    expect(email.subject).toBe('How was DJ Basics?')
+    expect(email.subject).toBe('🎉 Hope you had a blast at DJ Basics!')
     expect(email.replyTo).toBe('hello@trykai.sg')
-    expect(email.html).toContain('Hi Kai,')
-    expect(email.html).toContain('How was it with Aakash?')
-    expect(email.html).toContain('Leave a review by Fri, 13 Nov')
-    expect(email.html).toContain('https://trykai.sg/bookings/booking-1#review')
+    for (const star of [1, 2, 3, 4, 5]) {
+      expect(email.html).toContain(`https://trykai.sg/bookings/booking-1?rating=${star}#review`)
+    }
+    expect(email.html).toContain('We hope you had a blast at DJ Basics with Aakash.')
+    expect(email.html).toContain('Reviews close Fri, 13 Nov.')
   })
 
   it('reminds the guest two days before reviews close', () => {
     const email = reviewReminderEmail(row({ kind: 'guest_nudge' }), 'https://trykai.sg')!
-    expect(email.subject).toBe('2 days left to review DJ Basics')
-    expect(email.html).toContain('Your review closes Fri, 13 Nov')
-    expect(email.html).toContain('Aakash is waiting to hear how DJ Basics went.')
+    expect(email.subject).toBe("Your words could make Aakash's day")
+    expect(email.html).toContain('https://trykai.sg/bookings/booking-1#review')
+    expect(email.html).toContain('Reviews close Fri, 13 Nov.')
+    expect(email.html).not.toContain('?rating=')
   })
 
   it('lists the guests a host has not reviewed, friends included', () => {
@@ -67,14 +71,35 @@ describe('review reminder emails', () => {
       'https://trykai.sg',
     )!
     expect(email.to).toBe('aakash@trykai.test')
-    expect(email.subject).toBe('Review your guests from DJ Basics')
+    expect(email.subject).toBe("👏 That's a wrap on DJ Basics!")
     expect(email.replyTo).toBeUndefined()
-    expect(email.html).toContain('How were your guests?')
-    expect(email.html).toContain('<li style="margin:0 0 4px;">Kai</li>')
-    expect(email.html).toContain('<li style="margin:0 0 4px;">Airica</li>')
+    expect(email.html).toContain('Thank you for teaching DJ Basics.')
+    expect(email.html).toContain('>Kai</td>')
+    expect(email.html).toContain('>Airica</td>')
     expect(email.html).toContain('Reviews close Fri, 13 Nov.')
     expect(email.html).toContain('https://trykai.sg/hosting')
     expect(email.html).toContain('Review your guests')
+  })
+
+  it('counts one class as the first, even with two close together or at once', () => {
+    const a = { id: 'a', starts_at: '2026-12-26T02:00:00+00:00' }
+    const b = { id: 'b', starts_at: '2026-12-26T04:00:00+00:00' }
+    const twin = { id: 'c', starts_at: '2026-12-26T02:00:00Z' }
+    expect(isEarliestSession(a, null)).toBe(true)
+    expect(isEarliestSession(b, a)).toBe(false)
+    expect(isEarliestSession(a, twin)).toBe(true)
+    expect(isEarliestSession(twin, a)).toBe(false)
+  })
+
+  it('thanks a host for their first class, and only then', () => {
+    const host = row({ kind: 'host_prompt', booking_id: null, recipient_name: 'Aakash', people: ['Kai'] })
+    const first = reviewReminderEmail(host, 'https://trykai.sg', true)!
+    expect(first.subject).toBe('🎉 You taught your first TryKai class!')
+    expect(first.html).toContain('You did it!')
+    expect(first.html).toContain('How did it feel?')
+    expect(first.html).toContain('Review your guest<')
+    const nudge = reviewReminderEmail({ ...host, kind: 'host_nudge' }, 'https://trykai.sg', true)!
+    expect(nudge.html).not.toContain('You did it!')
   })
 
   it('reminds the host, singular button for one guest', () => {
@@ -82,8 +107,8 @@ describe('review reminder emails', () => {
       row({ kind: 'host_nudge', booking_id: null, recipient_name: 'Aakash', people: ['Kai'] }),
       'https://trykai.sg',
     )!
-    expect(email.subject).toBe('2 days left to review your guests')
-    expect(email.html).toContain('Reviews close Fri, 13 Nov')
+    expect(email.subject).toBe("Your words could make Kai's day")
+    expect(email.html).toMatch(/Reviews close<\/span>\s*<span[^>]*>Fri, 13 Nov<\/span>/)
     expect(email.html).toContain('Review your guest<')
   })
 
@@ -116,8 +141,9 @@ describe('review reminder emails', () => {
       reminder: true,
     })
     expect(host).not.toContain('<img src=x>')
-    expect(reviewPromptGuestSubject('X', false)).toBe('How was X?')
-    expect(reviewPromptHostSubject('X', true)).toBe('2 days left to review your guests')
+    expect(reviewPromptGuestSubject('', 'X', true)).toBe("Your words could make your host's day")
+    expect(reviewPromptGuestSubject('Bits & Beads', 'X', true)).toBe("Your words could make Bits & Beads' day")
+    expect(reviewPromptHostSubject('X', ['A', 'B'], true)).toBe('Your words could make their day')
   })
 })
 
@@ -200,6 +226,23 @@ describe('sendReviewReminders', () => {
   })
 })
 
+describe('quiet hours', () => {
+  const at = (sgt: string) => Date.parse(`2026-12-26T${sgt}:00+08:00`)
+
+  it('runs from 9pm to 9am in Singapore', () => {
+    expect(['21:00', '23:17', '00:17', '08:59'].map((time) => isReviewQuietTime(at(time)))).toEqual([true, true, true, true])
+    expect(['09:00', '09:17', '14:00', '20:59'].map((time) => isReviewQuietTime(at(time)))).toEqual([false, false, false, false])
+  })
+
+  it('claims nothing overnight, so the morning run still finds it', async () => {
+    const rpc = vi.fn(async () => ({ data: [], error: null }))
+    await sendReviewReminders({ rpc }, { apiKey: 're', cap: 10, nowMs: at('23:17') })
+    expect(rpc).not.toHaveBeenCalled()
+    await sendReviewReminders({ rpc }, { apiKey: 're', cap: 10, nowMs: at('09:17') })
+    expect(rpc).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('send-reminders wiring', () => {
   const source = readFileSync(resolve(import.meta.dirname, '../send-reminders/index.ts'), 'utf8')
 
@@ -209,6 +252,7 @@ describe('send-reminders wiring', () => {
     expect(reviewAt).toBeGreaterThan(-1)
     expect(reviewAt).toBeLessThan(sessionsAt)
     expect(source.slice(source.lastIndexOf('try {', reviewAt), reviewAt)).toMatch(/try \{\s*reviewSummary =/)
+    expect(source).toMatch(/cap: REMINDER_EMAIL_CAP,\s*nowMs,/)
     expect(source).toMatch(/let emailsLeft = REMINDER_EMAIL_CAP - reviewSummary\.review_emails_sent/)
   })
 

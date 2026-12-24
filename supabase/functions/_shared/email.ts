@@ -9,7 +9,6 @@ import {
   groupSizeRange,
   type InterestSummary,
   interestTallies,
-  keenPeopleLine,
 } from './interest.ts'
 
 export const GUEST_REPLY_TO = 'hello@trykai.sg'
@@ -29,6 +28,7 @@ export const EMAIL_COLORS = {
   surface: '#FBFAF6',
   white: '#FFFFFF',
   coral: '#D97756',
+  coralSoft: '#F6E3D9',
   muted: '#4E586C',
   border: '#E4DED2',
 } as const
@@ -144,9 +144,8 @@ export function formatReminderSessionDate(iso: string): string {
   return rest ? `${weekday} ${rest}` : ''
 }
 
-export function bookingConfirmedGuestSubject(listingTitle: string, startsAt: string): string {
-  const day = formatSessionDay(startsAt)
-  return day ? `You're in! ${listingTitle} on ${day}` : `You're in! ${listingTitle}`
+export function bookingConfirmedGuestSubject(listingTitle: string): string {
+  return `🎉 You're in! ${listingTitle}`
 }
 
 export function googleCalendarUrl(options: {
@@ -188,9 +187,9 @@ export function bookingCancelledGuestSubject(options: {
     return `${options.hostName || 'Your host'} had to cancel ${options.listingTitle}`
   }
   if (options.refundAmountCents > 0) {
-    return `Booking cancelled: ${options.listingTitle} · ${formatCents(options.refundAmountCents)} refund`
+    return `Your ${formatCents(options.refundAmountCents)} refund is on its way`
   }
-  return `Booking cancelled: ${options.listingTitle}`
+  return `Your booking is cancelled: ${options.listingTitle}`
 }
 
 export function refundMethodNoun(paymentRail?: string | null): string {
@@ -209,11 +208,6 @@ function emailGreeting(name?: string | null): string {
   return who ? `Hi ${escapeHtml(who)},` : 'Hi,'
 }
 
-function reminderGreeting(name?: string | null): string {
-  const who = (name || '').trim()
-  return who ? `Hi ${escapeHtml(who)}!` : 'Hi!'
-}
-
 function emailSignOff(kind: 'see-you' | 'take-care'): string {
   const line = kind === 'see-you' ? 'See you there,' : 'Take care,'
   return `<p style="margin:24px 0 0;">${line}<br>The TryKai team</p>`
@@ -225,6 +219,50 @@ function primaryButton(href: string, label: string): string {
         <a href="${href}" style="display:inline-block;padding:14px 24px;color:${EMAIL_COLORS.white};text-decoration:none;font-weight:700;font-size:16px;line-height:20px;">${escapeHtml(label)}</a>
       </td></tr>
     </table>`
+}
+
+/**
+ * What a phone shows before anyone opens the email: sender, subject, preview.
+ * Phones cut the subject at about 35 characters, so the person or the news
+ * comes first and the class name last. The preview finishes the thought and
+ * never repeats the subject. Only things we know: no feelings we invent for a
+ * host or guest, no pressure that isn't real.
+ */
+export type EmailHero = {
+  title: string
+  line?: string
+  /** The listing's first photo. Skipped unless it is an https address. */
+  photoUrl?: string | null
+  photoAlt?: string
+}
+
+function heroRow(hero: EmailHero): string {
+  const photo = typeof hero.photoUrl === 'string' && hero.photoUrl.startsWith('https://') ? hero.photoUrl : ''
+  return `<tr>
+            <td style="background:${EMAIL_COLORS.coralSoft};border-radius:16px 16px 0 0;padding:32px 24px 28px;">
+              <h1 style="margin:0;font-family:${DISPLAY_STACK};font-size:34px;line-height:38px;font-weight:800;letter-spacing:-0.02em;color:${EMAIL_COLORS.navy};">${escapeHtml(hero.title)}</h1>
+              ${hero.line ? `<p style="margin:12px 0 0;font-size:17px;line-height:1.45;color:${EMAIL_COLORS.navy};">${escapeHtml(hero.line)}</p>` : ''}
+            </td>
+          </tr>
+          ${photo ? `<tr><td style="background:${EMAIL_COLORS.coralSoft};line-height:0;font-size:0;"><img src="${escapeHtml(photo)}" width="560" alt="${escapeHtml(hero.photoAlt || '')}" style="display:block;width:100%;height:260px;object-fit:cover;border:0;"></td></tr>` : ''}`
+}
+
+/** "Mei", "Mei and Jun", "Mei, Jun and 2 more". */
+export function shortNameList(names: Array<string | null | undefined>): string {
+  const clean = names.map((name) => String(name || '').trim()).filter(Boolean)
+  if (clean.length <= 1) return clean[0] ?? ''
+  if (clean.length === 2) return `${clean[0]} and ${clean[1]}`
+  if (clean.length === 3) return `${clean[0]}, ${clean[1]} and ${clean[2]}`
+  return `${clean[0]}, ${clean[1]} and ${clean.length - 2} more`
+}
+
+/** The whole display name: many hosts are businesses ("Bits & Beads"). */
+function nameOr(name: string | null | undefined, fallback: string): string {
+  return (name || '').trim() || fallback
+}
+
+function dayAndTime(startsAt: string): string {
+  return [formatSessionDay(startsAt), formatSessionTime(startsAt)].filter(Boolean).join(', ')
 }
 
 /** Label and value rows. Values arrive already escaped. */
@@ -245,6 +283,10 @@ function detailRows(rows: Array<[string, string] | null | false | undefined>): s
 
 function emailHeading(text: string): string {
   return `<h1 style="margin:0 0 8px;font-family:${DISPLAY_STACK};font-size:24px;line-height:30px;font-weight:700;letter-spacing:-0.02em;color:${EMAIL_COLORS.navy};">${escapeHtml(text)}</h1>`
+}
+
+function quoteBlock(text: string): string {
+  return `<p style="margin:0 0 16px;padding:12px 16px;background:${EMAIL_COLORS.cream};border-radius:12px;white-space:pre-wrap;">${escapeHtml(text)}</p>`
 }
 
 function whatsProvidedCopy(items?: string[] | null): string {
@@ -527,6 +569,7 @@ export function bookingConfirmedGuestHtml(options: {
   whatsProvided?: string[] | null
   whatToBring?: string[] | null
   bookingId: string
+  photoUrl?: string | null
   siteUrl?: string
   addons?: Array<{ name: string; quantity: number; unitGuestCents: number }>
 }): string {
@@ -553,34 +596,40 @@ export function bookingConfirmedGuestHtml(options: {
     addons: options.addons,
   })
 
+  const guestName = (options.guestName || '').trim()
+  const when = dayAndTime(options.sessionStartsAt)
+  const bookingHref = `${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}`
+
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    ${emailHeading(options.listingTitle)}
-    <p style="margin:0 0 20px;color:${EMAIL_COLORS.muted};">You're booked with ${hostName}. Here's everything you need.</p>
+    <p style="margin:0 0 20px;">Something to look forward to. Here's all you need for the day.</p>
     ${detailRows([
-      ['Date and time', escapeHtml(options.sessionDate)],
-      ['Duration', duration],
+      ['When', escapeHtml(options.sessionDate)],
+      ['How long', duration],
       ['Location', location],
       ['Address', address],
       ['How to find it', options.arrivalInstructions ? escapeHtml(options.arrivalInstructions) : ''],
       ['Guests', guestCountLabel(options.guestsCount)],
       ["What's provided", provided ? escapeHtml(provided) : ''],
       ['What to bring', bring ? escapeHtml(bring) : ''],
-      ['Booking reference', escapeHtml(options.bookingReference)],
     ])}
     ${options.runsWithTeam ? `<p style="margin:0 0 16px;font-size:14px;color:${EMAIL_COLORS.muted};">${hostName} runs this with a team, so your teacher may be a team member.</p>` : ''}
+    ${primaryButton(bookingHref, 'See my booking')}
+    ${calendar ? `<p style="margin:8px 0 24px;"><a href="${escapeHtml(calendar)}" style="${LINK_STYLE}">Add to Google Calendar</a></p>` : ''}
+    <p style="margin:0 0 24px;">Anything on your mind before the day? Reply to this email and one of us will help.</p>
     ${receiptBlock(receipt, options.paymentMethod)}
-    ${options.paymentRail === 'paynow' ? `<p style="margin:0 0 16px;font-size:14px;color:${EMAIL_COLORS.muted};">Your bank will show this payment as Stripe Payments Singapore.</p>` : ''}
-    ${calendar ? `<p style="margin:0 0 8px;"><a href="${escapeHtml(calendar)}" style="${LINK_STYLE}">Add to Google Calendar</a></p>` : ''}
-    ${primaryButton(`${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}`, 'View booking')}
-    <p style="margin:0 0 8px;">Questions? Reply to this email and we'll help.</p>
-    <p style="margin:0 0 16px;"><a href="${siteUrl}" style="${LINK_STYLE}">Browse more experiences</a></p>
-    <p style="margin:0;font-size:13px;color:${EMAIL_COLORS.muted};">Need to change plans? <a href="${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}" style="${QUIET_LINK_STYLE}">Move or cancel your booking</a> · <a href="${siteUrl}/cancellation-policy" style="${QUIET_LINK_STYLE}">Cancellation policy</a></p>
+    <p style="margin:0 0 8px;font-size:13px;color:${EMAIL_COLORS.muted};">Booking reference ${escapeHtml(options.bookingReference)}${options.paymentRail === 'paynow' ? '. Your bank will show this payment as Stripe Payments Singapore.' : ''}</p>
+    <p style="margin:0;font-size:13px;color:${EMAIL_COLORS.muted};">Need to change plans? <a href="${bookingHref}" style="${QUIET_LINK_STYLE}">Move or cancel your booking</a> · <a href="${siteUrl}/cancellation-policy" style="${QUIET_LINK_STYLE}">Cancellation policy</a></p>
     ${emailSignOff('see-you')}
     `,
     siteUrl,
-    `${options.listingTitle} · ${options.sessionDate} · Ref ${options.bookingReference}`,
+    `${[when, `with ${options.hostName || 'your host'}`].filter(Boolean).join(' ')}. Where to go and what to know is inside.`,
+    {
+      title: guestName ? `You're in, ${guestName}!` : "You're in!",
+      line: `${options.listingTitle} with ${options.hostName || 'your host'}`,
+      photoUrl: options.photoUrl,
+      photoAlt: options.listingTitle,
+    },
   )
 }
 
@@ -603,17 +652,18 @@ export function hostBookingUrgencyPrefix(
   const startKey = singaporeDateKey(startsAt)
   const bookedKey = singaporeDateKey(booked)
   if (!startKey || !bookedKey) return ''
-  if (startKey === bookedKey) return 'Booking for today:'
-  return 'Booking for tomorrow:'
+  if (startKey === bookedKey) return 'Today:'
+  return 'Tomorrow:'
 }
 
 export function bookingConfirmedHostSubject(
+  guestName: string,
   listingTitle: string,
   startsAt: string,
   bookedAt: string | Date | number = Date.now(),
 ): string {
-  const prefix = hostBookingUrgencyPrefix(startsAt, bookedAt)
-  return prefix ? `${prefix} "${listingTitle}"` : `New booking for "${listingTitle}"`
+  const prefix = hostBookingUrgencyPrefix(startsAt, bookedAt) || '🎉'
+  return `${prefix} ${nameOr(guestName, 'Someone')} booked ${listingTitle}!`
 }
 
 export function bookingConfirmedHostHtml(options: {
@@ -631,6 +681,7 @@ export function bookingConfirmedHostHtml(options: {
   addons?: Array<{ name: string; quantity: number }>
   addonNote?: string | null
   guestFirstName?: string | null
+  sessionStartsAt?: string
 }): string {
   const siteUrl = emailSiteUrl(options.siteUrl)
   const prepare = addonPrepareLine(options.addons)
@@ -639,22 +690,32 @@ export function bookingConfirmedHostHtml(options: {
   const hostingHref = options.hostId
     ? `${siteUrl}/u/${encodeURIComponent(options.hostId)}?tab=hosting`
     : `${siteUrl}/hosting`
+  const guest = nameOr(options.guestName, 'Someone')
+  const hostName = (options.hostName || '').trim()
+  const people = Math.max(1, Number(options.guestsCount) || 1)
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    <p style="margin:0 0 16px;"><strong>${escapeHtml(options.guestName)}</strong> just booked your session.</p>
-    <p style="margin:0 0 16px;"><strong>Booking reference:</strong> ${escapeHtml(options.bookingReference)}</p>
-    <p style="margin:0 0 8px;"><strong>Listing:</strong> ${escapeHtml(options.listingTitle)}</p>
-    <p style="margin:0 0 8px;"><strong>Date and time:</strong> ${escapeHtml(options.sessionDate)}</p>
-    ${options.locationName ? `<p style="margin:0 0 8px;"><strong>Location:</strong> ${escapeHtml(options.locationName)}</p>` : ''}
-    <p style="margin:0 0 ${prepare || note ? '8' : '16'}px;"><strong>Guests:</strong> ${guestCountLabel(options.guestsCount)}</p>
-    ${prepare ? `<p style="margin:0 0 ${note ? '8' : '16'}px;">${escapeHtml(prepare)}</p>` : ''}
-    ${note ? `<p style="margin:0 0 16px;">Note from ${escapeHtml(noteFrom)}: ${escapeHtml(note)}</p>` : ''}
-    <p style="margin:0;">${hostPayoutLine(options.hostPayoutCents)}</p>
-    ${primaryButton(hostingHref, 'View in Hosting')}
-    ${emailSignOff('see-you')}
+    ${options.hostPayoutCents > 0 ? `<p style="margin:0 0 4px;font-size:14px;color:${EMAIL_COLORS.muted};">You'll receive</p>
+    <p style="margin:0 0 20px;font-family:${DISPLAY_STACK};font-size:32px;line-height:36px;font-weight:800;color:${EMAIL_COLORS.navy};">${escapeHtml(formatCents(options.hostPayoutCents))}</p>` : `<p style="margin:0 0 20px;">${hostPayoutLine(options.hostPayoutCents)}</p>`}
+    ${detailRows([
+      ['Class', escapeHtml(options.listingTitle)],
+      ['When', escapeHtml(options.sessionDate)],
+      ['Location', options.locationName ? escapeHtml(options.locationName) : ''],
+      ['Who', `${escapeHtml(options.guestName)}, ${guestCountLabel(options.guestsCount)}`],
+      ['Booking reference', escapeHtml(options.bookingReference)],
+    ])}
+    ${prepare ? `<p style="margin:0 0 16px;">${escapeHtml(prepare)}</p>` : ''}
+    ${note ? `<p style="margin:0 0 8px;">Note from ${escapeHtml(noteFrom)}:</p>${quoteBlock(note)}` : ''}
+    ${primaryButton(hostingHref, 'See the booking')}
+    <p style="margin:16px 0 0;">Thank you for sharing what you're good at.</p>
+    ${emailSignOff('take-care')}
     `,
     siteUrl,
+    `${dayAndTime(options.sessionStartsAt || '') || options.sessionDate}. ${guestCountLabel(options.guestsCount)}. ${hostPayoutLine(options.hostPayoutCents)}.`,
+    {
+      title: hostName ? `Congratulations, ${hostName}!` : 'Congratulations!',
+      line: `${guest} just booked ${options.listingTitle}${people > 1 ? ` for ${people} people` : ''}.`,
+    },
   )
 }
 
@@ -663,9 +724,9 @@ export function guestSessionReminderSubject(
   startsAt: string,
   sentAt: string | Date | number = Date.now(),
 ): string {
-  const when = reminderWhen(startsAt, sentAt)
-  const time = formatSessionTime(startsAt)
-  return time ? `${when}: ${listingTitle} at ${time} 🎉` : `${when}: ${listingTitle} 🎉`
+  return reminderWhen(startsAt, sentAt) === 'Today'
+    ? `🎉 It's today! ${listingTitle}`
+    : `🎉 See you tomorrow! ${listingTitle}`
 }
 
 export function guestSessionReminderHtml(options: {
@@ -685,6 +746,7 @@ export function guestSessionReminderHtml(options: {
   whatToBring?: string[] | null
   hostName: string
   bookingId: string
+  photoUrl?: string | null
   siteUrl?: string
 }): string {
   const siteUrl = emailSiteUrl(options.siteUrl)
@@ -696,31 +758,36 @@ export function guestSessionReminderHtml(options: {
   const location = options.locationName ? escapeHtml(options.locationName) : ''
   const hostName = escapeHtml(options.hostName || 'your host')
   const arrive = options.runsWithTeam
-    ? `Try to arrive a few minutes early, and say hi when you get there. ${hostName}'s team is looking forward to meeting you.`
-    : `Try to arrive a few minutes early, and say hi to ${hostName} when you get there. They're looking forward to meeting you.`
+    ? `Come a few minutes early and say hi to ${hostName}'s team when you get there.`
+    : `Come a few minutes early and say hi to ${hostName} when you get there.`
+  const guestName = (options.guestName || '').trim()
+  const time = formatSessionTime(options.startsAt || '')
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${reminderGreeting(options.guestName)}</p>
-    <p style="margin:0 0 16px;">Your session is ${when.toLowerCase()}! We hope you're excited. Here's everything you need.</p>
-    ${emailHeading(options.listingTitle)}
+    <p style="margin:0 0 20px;">${arrive}</p>
     ${detailRows([
-      ['Day and time', escapeHtml(options.sessionDate)],
-      ['Duration', duration],
+      ['When', escapeHtml(options.sessionDate)],
+      ['How long', duration],
       ['Location', location],
       ['Address', address],
       ['How to find it', options.arrivalInstructions ? escapeHtml(options.arrivalInstructions) : ''],
+      ["Don't forget to bring", bring ? escapeHtml(bring) : ''],
       ["What's provided", provided ? escapeHtml(provided) : ''],
       ['Host', hostName],
     ])}
-    ${bring ? detailRows([["Don't forget to bring", escapeHtml(bring)]]) : ''}
-    <p style="margin:0 0 16px;">${arrive}</p>
-    ${primaryButton(`${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}`, 'View booking')}
-    <p style="margin:0 0 8px;">Plans changed? You can manage your booking from the booking page.</p>
+    ${primaryButton(`${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}`, 'See my booking')}
+    <p style="margin:16px 0 8px;">Plans changed? You can sort it out from your booking page.</p>
     <p style="margin:16px 0 0;">Have a great time!</p>
     ${emailSignOff('see-you')}
     `,
     siteUrl,
-    `${when}: ${options.listingTitle} at ${options.sessionDate}`,
+    `${time ? `Starts at ${time}. ` : ''}${bring ? `Bring: ${whatsProvidedCopy(options.whatToBring)}. ` : ''}Address and directions inside.`,
+    {
+      title: when === 'Today' ? `It's today${guestName ? `, ${guestName}` : ''}!` : `See you tomorrow${guestName ? `, ${guestName}` : ''}!`,
+      line: `${options.listingTitle}${time ? `, ${time}` : ''}`,
+      photoUrl: options.photoUrl,
+      photoAlt: options.listingTitle,
+    },
   )
 }
 
@@ -730,9 +797,9 @@ export function hostSessionReminderSubject(
   startsAt: string,
   sentAt: string | Date | number = Date.now(),
 ): string {
-  const when = reminderWhen(startsAt, sentAt)
-  const n = Math.max(0, Number(totalGuests) || 0)
-  return `${when}: ${n} ${n === 1 ? 'person' : 'people'} coming to ${listingTitle} 🙌`
+  const when = reminderWhen(startsAt, sentAt).toLowerCase()
+  const n = Math.max(1, Number(totalGuests) || 1)
+  return `🙌 ${n === 1 ? '1 person is' : `${n} people are`} coming ${when}: ${listingTitle}`
 }
 
 export function hostSessionReminderHtml(options: {
@@ -759,7 +826,7 @@ export function hostSessionReminderHtml(options: {
     .join('<br>')
   const total = Math.max(0, Number(options.totalGuests) || 0)
   const totalLabel = `${total} ${total === 1 ? 'person' : 'people'}`
-  const coming = total === 1 ? '1 person is' : `${total} people are`
+  const time = formatSessionTime(options.startsAt || '')
   const showTotal = (options.guests ?? []).length > 1
   const prepare = addonPrepareLine(options.addons)
   const notes = (options.notes ?? [])
@@ -768,9 +835,7 @@ export function hostSessionReminderHtml(options: {
     .join('<br>')
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${reminderGreeting(options.hostName)}</p>
-    <p style="margin:0 0 16px;">Your session is ${when.toLowerCase()}, and ${coming} coming. Thanks for sharing what you love!</p>
-    ${emailHeading(options.listingTitle)}
+    <p style="margin:0 0 20px;">${emailGreeting(options.hostName)} here's who to look out for.</p>
     ${detailRows([
       ["Who's coming", who],
       showTotal ? ['Total', escapeHtml(totalLabel)] : null,
@@ -779,13 +844,16 @@ export function hostSessionReminderHtml(options: {
       prepare ? ['Add-ons to prepare', escapeHtml(prepare.replace(/^Add-ons to prepare: /, '').replace(/\.$/, ''))] : null,
       notes ? ['Notes', notes] : null,
     ])}
-    ${primaryButton(`${siteUrl}/hosting`, 'View hosting')}
-    <p style="margin:0 0 8px;">Need to change something? You can manage this session from your Hosting page.</p>
-    <p style="margin:16px 0 0;">Hope it goes brilliantly. Have fun!</p>
-    ${emailSignOff('see-you')}
+    ${primaryButton(`${siteUrl}/hosting`, 'Open Hosting')}
+    <p style="margin:16px 0 0;">Thank you for teaching this. Have fun with it!</p>
+    ${emailSignOff('take-care')}
     `,
     siteUrl,
-    `${when}: ${totalLabel} coming to ${options.listingTitle}`,
+    `${time ? `Starts at ${time}. ` : ''}${shortNameList((options.guests ?? []).map((guest) => guest.name)) || totalLabel}.${prepare ? ` ${prepare}` : ''}`,
+    {
+      title: total === 1 ? `1 person is coming ${when.toLowerCase()}` : `${total} people are coming ${when.toLowerCase()}`,
+      line: `${options.listingTitle}${time ? `, ${time}` : ''}`,
+    },
   )
 }
 
@@ -874,7 +942,7 @@ export function listingSubmittedOpsHtml(options: {
 }
 
 export function listingApprovedSubject(title: string): string {
-  return `${title} is live on TryKai`
+  return `🎉 You're live! ${title}`
 }
 
 export function listingApprovedHtml(options: {
@@ -885,17 +953,19 @@ export function listingApprovedHtml(options: {
 }): string {
   const base = emailSiteUrl(options.siteUrl)
   return wrapEmail(
-    `${emailHeading('Your listing is live')}
-    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    <p style="margin:0 0 16px;"><strong>${escapeHtml(options.title)}</strong> is now on TryKai for guests to find and book. Share the link with your friends to get your first bookings.</p>
+    `<p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    <p style="margin:0 0 16px;">People looking for something to do can find <strong>${escapeHtml(options.title)}</strong> on TryKai now. Send the link to a friend or two.</p>
     ${primaryButton(`${base}/listings/${encodeURIComponent(options.listingId)}`, 'See your listing')}
-    ${emailSignOff('see-you')}`,
+    <p style="margin:16px 0 0;">Thank you for hosting with us.</p>
+    ${emailSignOff('take-care')}`,
     base,
+    'Guests can find your class now. Send the link to a friend to get things going.',
+    { title: "You're live!", line: options.title },
   )
 }
 
 export function listingChangesSubject(title: string): string {
-  return `One thing to fix on ${title}`
+  return `Almost live: one change for ${title}`
 }
 
 export function listingChangesHtml(options: {
@@ -909,17 +979,65 @@ export function listingChangesHtml(options: {
   return wrapEmail(
     `${emailHeading('Almost there')}
     <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    <p style="margin:0 0 16px;">We had a look at <strong>${escapeHtml(options.title)}</strong> before it goes live. One thing to change first:</p>
-    <p style="margin:0 0 16px;padding:12px 16px;background:${EMAIL_COLORS.cream};border-radius:12px;white-space:pre-wrap;">${escapeHtml(options.note)}</p>
+    <p style="margin:0 0 16px;"><strong>${escapeHtml(options.title)}</strong> is nearly ready. There's one thing to change first:</p>
+    ${quoteBlock(options.note)}
     <p style="margin:0 0 16px;">Once you save your edit, it comes straight back to us.</p>
     ${primaryButton(`${base}/edit-listing/${encodeURIComponent(options.listingId)}`, 'Edit your listing')}
     ${emailSignOff('take-care')}`,
     base,
+    options.note.slice(0, 120),
   )
 }
 
-export function reviewNudgeHostSubject(guestName: string, listingTitle: string): string {
-  return `${guestName} reviewed ${listingTitle}`
+/**
+ * Review emails each have their own shape, so a second one never looks like
+ * the first sent again: stars to tap (guest, after class), sentences to finish
+ * (guest, last days), a thank-you letter (host, first class), a guest list
+ * (host, after class), a date and names (host, last days), a sealed card
+ * (the other side has reviewed) and a quote (the host replied).
+ */
+function starRow(href: (rating: number) => string): string {
+  const cells = [1, 2, 3, 4, 5]
+    .map(
+      (n) => `<td align="center" style="padding:0 4px;"><a href="${escapeHtml(href(n))}" title="${n} star${n === 1 ? '' : 's'}" style="display:block;padding:8px 0;text-decoration:none;color:${EMAIL_COLORS.coral};font-size:38px;line-height:40px;">&#9734;<span style="display:block;font-size:13px;line-height:18px;color:${EMAIL_COLORS.muted};">${n}</span></a></td>`,
+    )
+    .join('')
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;table-layout:fixed;"><tr>${cells}</tr></table>`
+}
+
+/** Someone's review, still hidden. The bars stand in for words nobody can read yet. */
+function sealedReview(from: string, deadline: string): string {
+  const bar = (width: string) =>
+    `<div style="height:12px;width:${width};margin:0 0 10px;border-radius:6px;background:${EMAIL_COLORS.border};font-size:0;line-height:0;">&nbsp;</div>`
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr>
+      <td style="padding:20px;background:${EMAIL_COLORS.cream};border:2px dashed ${EMAIL_COLORS.coral};border-radius:16px;">
+        <p style="margin:0 0 16px;font-weight:700;">&#128274; From ${escapeHtml(from)}</p>
+        ${bar('92%')}${bar('78%')}${bar('46%')}
+        <p style="margin:16px 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">Opens as soon as you post yours, or on ${escapeHtml(deadline)}.</p>
+      </td>
+    </tr></table>`
+}
+
+function closingDate(deadline: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr>
+      <td style="padding:14px 20px;background:${EMAIL_COLORS.coralSoft};border-radius:12px;">
+        <span style="display:block;font-size:13px;line-height:18px;color:${EMAIL_COLORS.navy};">Reviews close</span>
+        <span style="display:block;font-family:${DISPLAY_STACK};font-size:24px;line-height:30px;font-weight:800;color:${EMAIL_COLORS.navy};">${escapeHtml(deadline)}</span>
+      </td>
+    </tr></table>`
+}
+
+function guestList(names: string[]): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">${names
+    .map(
+      (name) =>
+        `<tr><td style="padding:12px 0;border-bottom:1px solid ${EMAIL_COLORS.border};font-weight:700;">${escapeHtml(name)}</td></tr>`,
+    )
+    .join('')}</table>`
+}
+
+export function reviewNudgeHostSubject(guestName: string): string {
+  return `👀 ${nameOr(guestName, 'A guest')} wrote about your class`
 }
 
 export function reviewNudgeHostHtml(options: {
@@ -934,17 +1052,18 @@ export function reviewNudgeHostHtml(options: {
   const guest = options.guestName.trim() || 'your guest'
   const hostingHref = `${base}/u/${encodeURIComponent(options.hostId)}?tab=hosting`
   return wrapEmail(
-    `${emailHeading(reviewNudgeHostSubject(guest, options.listingTitle))}
-    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    <p style="margin:0 0 16px;">Review ${escapeHtml(guest)} by ${escapeHtml(options.deadline)} to see what they said. Both reviews go live together.</p>
-    ${primaryButton(hostingHref, `Review ${guest}`)}
-    ${emailSignOff('see-you')}`,
+    `${emailHeading(`${guest} wrote about your class`)}
+    <p style="margin:0 0 20px;">There's a review of ${escapeHtml(options.listingTitle)} waiting for you.</p>
+    ${sealedReview(guest, options.deadline)}
+    ${primaryButton(hostingHref, `Review ${guest} to open it`)}
+    ${emailSignOff('take-care')}`,
     base,
+    `Post a review of ${guest} and theirs opens right away.`,
   )
 }
 
 export function reviewNudgeGuestSubject(hostName: string): string {
-  return `${hostName} reviewed you`
+  return `👀 ${nameOr(hostName, 'Your host')} wrote about you`
 }
 
 export function reviewNudgeGuestHtml(options: {
@@ -957,17 +1076,18 @@ export function reviewNudgeGuestHtml(options: {
   const base = emailSiteUrl(options.siteUrl)
   const host = options.hostName.trim() || 'your host'
   return wrapEmail(
-    `${emailHeading(reviewNudgeGuestSubject(host))}
-    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    <p style="margin:0 0 16px;">Leave your review by ${escapeHtml(options.deadline)} to see it.</p>
-    ${primaryButton(`${base}/bookings/${encodeURIComponent(options.bookingId)}#review`, 'Leave your review')}
-    ${emailSignOff('see-you')}`,
+    `${emailHeading(`${host} wrote about you`)}
+    <p style="margin:0 0 20px;">There's a note from your class waiting for you.</p>
+    ${sealedReview(host, options.deadline)}
+    ${primaryButton(`${base}/bookings/${encodeURIComponent(options.bookingId)}#review`, 'Post mine and open it')}
+    ${emailSignOff('take-care')}`,
     base,
+    'Post your review of the class and theirs opens right away.',
   )
 }
 
 export function reviewReplyGuestSubject(hostName: string): string {
-  return `${hostName} replied to your review`
+  return `${nameOr(hostName, 'Your host')} wrote back to your review`
 }
 
 export function reviewReplyGuestHtml(options: {
@@ -981,20 +1101,19 @@ export function reviewReplyGuestHtml(options: {
   const base = emailSiteUrl(options.siteUrl)
   const host = options.hostName.trim() || 'Your host'
   return wrapEmail(
-    `${emailHeading(reviewReplyGuestSubject(host))}
-    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    <p style="margin:0 0 16px;">${escapeHtml(host)} replied to your review of <strong>${escapeHtml(options.listingTitle)}</strong>:</p>
-    <p style="margin:0 0 16px;padding:12px 16px;background:${EMAIL_COLORS.cream};border-radius:12px;white-space:pre-wrap;">${escapeHtml(options.reply)}</p>
+    `<p style="margin:0 0 8px;font-family:${DISPLAY_STACK};font-size:56px;line-height:40px;font-weight:800;color:${EMAIL_COLORS.coral};">&ldquo;</p>
+    <p style="margin:0 0 16px;font-size:20px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(options.reply)}</p>
+    <p style="margin:0 0 4px;font-weight:700;">${escapeHtml(host)}</p>
+    <p style="margin:0 0 8px;font-size:14px;color:${EMAIL_COLORS.muted};">Replying to your review of ${escapeHtml(options.listingTitle)}</p>
     ${primaryButton(`${base}/listings/${encodeURIComponent(options.listingId)}#reviews`, 'See the reply')}
-    ${emailSignOff('see-you')}`,
+    ${emailSignOff('take-care')}`,
     base,
-    `${host} replied to your review`,
+    options.reply.slice(0, 120),
   )
 }
 
-export function bookingMessageSubject(senderName: string, listingTitle: string): string {
-  const who = senderName.trim() || 'Someone'
-  return `${who} sent you a message about ${listingTitle}`
+export function bookingMessageSubject(senderName: string): string {
+  return `💬 ${senderName.trim() || 'Someone'} sent you a message`
 }
 
 /** A new booking message (00064). The text is the message itself, escaped. */
@@ -1019,7 +1138,7 @@ export function bookingMessageHtml(options: {
     `${emailHeading(`New message from ${who}`)}
     <p style="margin:0 0 16px;">${emailGreeting(options.recipientName)}</p>
     <p style="margin:0 0 16px;">${escapeHtml(who)} sent you ${about} <strong>${escapeHtml(options.listingTitle)}</strong>${when}:</p>
-    <p style="margin:0 0 16px;padding:12px 16px;background:${EMAIL_COLORS.cream};border-radius:12px;white-space:pre-wrap;">${escapeHtml(options.body)}</p>
+    ${quoteBlock(options.body)}
     ${primaryButton(`${base}${options.threadPath}`, 'Reply on TryKai')}
     <p style="margin:8px 0 0;font-size:14px;line-height:20px;color:${EMAIL_COLORS.muted};">${
       options.canReplyByEmail
@@ -1028,7 +1147,7 @@ export function bookingMessageHtml(options: {
     }</p>
     ${emailSignOff('see-you')}`,
     base,
-    `${who}: ${options.body.slice(0, 90)}`,
+    options.body.slice(0, 120),
   )
 }
 
@@ -1058,17 +1177,22 @@ export function reviewPrivateNoteOpsHtml(options: {
   )
 }
 
+export const VERIFICATION_APPROVED_SUBJECT = "🎉 You're verified! Let's get you teaching"
+export const VERIFICATION_REJECTED_SUBJECT = 'We need another look at your ID'
+
 export function verificationApprovedHtml(options: { hostName?: string | null }): string {
   const name = (options.hostName || '').trim()
   const greeting = name ? `You're verified, ${name}!` : "You're verified!"
   return wrapEmail(
     `
-    ${emailHeading(greeting)}
-    <p style="margin:0 0 16px;">Your identity verification has been approved. You can now create listings on TryKai.</p>
+    <p style="margin:0 0 16px;">Tell us what you'd love to teach, add a few photos and pick your price. We'll look it over before it goes live, and help if anything needs a tweak.</p>
     ${primaryButton(`${DEFAULT_SITE_URL}/create-listing`, 'Create your first listing')}
-    ${emailSignOff('see-you')}
+    <p style="margin:16px 0 0;">Not sure where to start? Reply to this email and we'll work it out with you.</p>
+    ${emailSignOff('take-care')}
     `,
     DEFAULT_SITE_URL,
+    "Next up: your first listing. We'll look it over before it goes live.",
+    { title: greeting, line: 'Welcome to TryKai. Now for the fun part.' },
   )
 }
 
@@ -1083,13 +1207,15 @@ export function verificationRejectedHtml(options: {
   return wrapEmail(
     `
     <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    <p style="margin:0 0 16px;">We were unable to verify your identity with the documents provided.</p>
+    <p style="margin:0 0 16px;">We couldn't confirm your ID from what you sent.</p>
     <p style="margin:0 0 16px;"><strong>What we found:</strong> ${escapeHtml(options.reason)}</p>
     <p style="margin:0 0 16px;">You can submit new documents whenever you are ready.</p>
-    ${primaryButton(`${DEFAULT_SITE_URL}/verify-identity`, 'Resubmit verification')}
+    ${primaryButton(`${DEFAULT_SITE_URL}/verify-identity`, 'Send it again')}
+    <p style="margin:16px 0 0;">Stuck? Reply to this email and we'll help.</p>
     ${emailSignOff('take-care')}
     `,
     DEFAULT_SITE_URL,
+    "Here's what to fix. Send it again whenever you're ready.",
   )
 }
 
@@ -1121,11 +1247,12 @@ export function bookingCancelledGuestHtml(options: {
 
   const body =
     options.cancelledBy === 'host'
-      ? `<p style="margin:0 0 16px;">We're sorry. ${escapeHtml(hostName)} had to cancel your session on ${escapeHtml(options.sessionDate)}. You'll get a full refund of ${escapeHtml(refund)}. ${escapeHtml(timing)}</p>`
+      ? `<p style="margin:0 0 16px;">We're sorry. ${escapeHtml(hostName)} had to cancel your session on ${escapeHtml(options.sessionDate)}. That's disappointing when you've made plans.</p>
+    <p style="margin:0 0 16px;">You'll get a full refund of ${escapeHtml(refund)}. ${escapeHtml(timing)} If you'd like a hand finding something else for that day, reply to this email.</p>`
       : options.refundAmountCents > 0
-        ? `<p style="margin:0 0 16px;">Sorry you can't make it</p>
+        ? `<p style="margin:0 0 16px;">Sorry you can't make it this time. We'd love to see you at another one.</p>
     <p style="margin:0 0 16px;">Your refund of ${escapeHtml(refund)} is on its way to your ${escapeHtml(method)}. The booking fee isn't refunded. ${escapeHtml(timing)}</p>`
-        : `<p style="margin:0 0 16px;">Sorry you can't make it</p>
+        : `<p style="margin:0 0 16px;">Sorry you can't make it this time. We'd love to see you at another one.</p>
     <p style="margin:0 0 16px;">There's no refund for this cancellation.</p>`
 
   const cta =
@@ -1144,10 +1271,13 @@ export function bookingCancelledGuestHtml(options: {
     <p style="margin:0 0 16px;"><strong>Booking reference:</strong> ${escapeHtml(options.bookingReference)}</p>
     <p style="margin:0 0 16px;"><strong>Guests:</strong> ${guestCountLabel(options.guestsCount)}</p>
     ${cta}
-    <p style="margin:0;"><a href="${siteUrl}" style="${LINK_STYLE}">Browse other experiences</a></p>
+    <p style="margin:0;"><a href="${siteUrl}" style="${LINK_STYLE}">See what else is on</a></p>
     ${emailSignOff('take-care')}
     `,
     siteUrl,
+    options.cancelledBy === 'host'
+      ? `We're sorry. Your full ${refund} is coming back, and we can help you find something else.`
+      : `${options.listingTitle} on ${options.sessionDate} is cancelled. Come back any time.`,
   )
 }
 
@@ -1173,10 +1303,11 @@ export function bookingCancelledHostHtml(options: {
     ${options.locationName ? `<p style="margin:0 0 8px;"><strong>Location:</strong> ${escapeHtml(options.locationName)}</p>` : ''}
     <p style="margin:0 0 16px;"><strong>Guests:</strong> ${guestCountLabel(options.guestsCount)}</p>
     <p style="margin:0 0 8px;">${hostPayoutLine(options.hostPayoutCents)}</p>
-    <p style="margin:0;">The spot is available again.</p>
+    <p style="margin:0;">The spot is open again, so someone else can book it.</p>
     ${emailSignOff('take-care')}
     `,
     siteUrl,
+    `The spot is open again. ${hostPayoutLine(options.hostPayoutCents)}.`,
   )
 }
 
@@ -1197,6 +1328,7 @@ export function hostSessionCancelledHtml(options: {
     ${emailSignOff('take-care')}
     `,
     siteUrl,
+    `This is strike ${options.strikeCount} of 3. You can appeal it if something went wrong.`,
   )
 }
 
@@ -1263,6 +1395,7 @@ export function disputeRefundGuestHtml(options: {
     ${emailSignOff('take-care')}
     `,
     siteUrl,
+    `Thanks for telling us. ${formatCents(options.refundAmountCents)} is on its way back to you.`,
   )
 }
 
@@ -1316,6 +1449,7 @@ export function complaintReceivedGuestHtml(options: {
     ${emailSignOff('take-care')}
     `,
     siteUrl,
+    "We'll look into it and reply within 2 business days.",
   )
 }
 
@@ -1410,7 +1544,11 @@ export async function sendComplaintEmails(options: {
 }
 
 export function keenHostSubject(listingTitle: string, keenCount: number): string {
-  return `${keenPeopleLine(keenCount)} on ${listingTitle}`
+  return `🙋 ${keenWants(keenCount)} to try ${listingTitle}`
+}
+
+function keenWants(count: number): string {
+  return count === 1 ? 'Someone wants' : `${count} people want`
 }
 
 /**
@@ -1431,7 +1569,6 @@ export function keenHostHtml(options: {
   return wrapEmail(
     `
     <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    ${emailHeading(`${keenPeopleLine(count)} on ${options.listingTitle}`)}
     <p style="margin:0 0 20px;color:${EMAIL_COLORS.muted};">${escapeHtml(who)} "I'm keen" because your listing has no dates yet.</p>
     ${detailRows([
       ['Days', days ? escapeHtml(days) : ''],
@@ -1440,15 +1577,16 @@ export function keenHostHtml(options: {
     ])}
     <p style="margin:0 0 8px;">Add a few dates and we'll email them the moment they open.</p>
     ${primaryButton(`${siteUrl}/hosting`, 'Add dates')}
-    ${emailSignOff('see-you')}
+    ${emailSignOff('take-care')}
     `,
     siteUrl,
-    `${keenPeopleLine(count)} on ${options.listingTitle}. Add a date and we'll tell them.`,
+    "They tapped \"I'm keen\", but there are no dates yet. Add one and we'll tell them.",
+    { title: `${keenWants(count)} to try your class`, line: options.listingTitle },
   )
 }
 
-export function dateOpenedGuestSubject(hostName: string, listingTitle: string): string {
-  return `${hostName || 'Your host'} just opened a date for ${listingTitle}`
+export function dateOpenedGuestSubject(listingTitle: string): string {
+  return `🎉 It's open! ${listingTitle}`
 }
 
 /** To each guest who was keen, once, when the host adds sessions. */
@@ -1470,8 +1608,7 @@ export function dateOpenedGuestHtml(options: {
   return wrapEmail(
     `
     <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    ${emailHeading(options.listingTitle)}
-    <p style="margin:0 0 12px;">You were keen, so you're the first to know. ${escapeHtml(host)} just opened:</p>
+    <p style="margin:0 0 12px;">You were keen on this, and ${escapeHtml(host)} just opened:</p>
     ${dateList ? `<ul style="margin:0 0 12px;padding-left:20px;">${dateList}</ul>` : ''}
     ${more > 0 ? `<p style="margin:0 0 12px;color:${EMAIL_COLORS.muted};">and ${more} more.</p>` : ''}
     <p style="margin:0 0 8px;">Spots are first come, first served.</p>
@@ -1480,7 +1617,8 @@ export function dateOpenedGuestHtml(options: {
     ${emailSignOff('see-you')}
     `,
     siteUrl,
-    `${host} opened a date for ${options.listingTitle}`,
+    `You were keen, so we're telling you now. ${dates[0] ? `${dates[0]} ` : ''}with ${host}.`,
+    { title: "It's open!", line: options.listingTitle },
   )
 }
 
@@ -1488,8 +1626,8 @@ export function dateOpenedGuestHtml(options: {
 // Date requests (00070): a guest suggests up to 3 times, the host answers.
 // ---------------------------------------------------------------------------
 
-export function dateRequestHostSubject(guestName: string, listingTitle: string): string {
-  return `${guestName || 'A guest'} asked for a date: ${listingTitle}`
+export function dateRequestHostSubject(guestName: string): string {
+  return `🙋 ${nameOr(guestName, 'A guest')} wants to come to your class`
 }
 
 /** To the host when a guest suggests times. Accept or decline on Hosting. */
@@ -1512,8 +1650,7 @@ export function dateRequestHostHtml(options: {
   return wrapEmail(
     `
     <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    ${emailHeading(`${guest} would like a date`)}
-    <p style="margin:0 0 12px;">${escapeHtml(guest)} wants to try ${escapeHtml(options.listingTitle)} and suggested ${options.timeLabels.length === 1 ? 'this time' : 'these times'}:</p>
+    <p style="margin:0 0 12px;">${escapeHtml(guest)} suggested ${options.timeLabels.length === 1 ? 'this time' : 'these times'}:</p>
     <ul style="margin:0 0 16px;padding-left:20px;">${times}</ul>
     ${detailRows([
       ['Group', escapeHtml(guestCountLabel(people))],
@@ -1525,12 +1662,13 @@ export function dateRequestHostHtml(options: {
     ${emailSignOff('see-you')}
     `,
     siteUrl,
-    `${guest} suggested ${options.timeLabels.length === 1 ? 'a time' : `${options.timeLabels.length} times`} for ${options.listingTitle}.`,
+    `${options.timeLabels.join(' or ')}. Say yes and they can book ${options.listingTitle}.`,
+    { title: `${guest} wants to come to your class`, line: options.listingTitle },
   )
 }
 
 export function dateRequestAcceptedGuestSubject(hostName: string, timeLabel: string): string {
-  return `${hostName || 'Your host'} said yes: ${timeLabel}`
+  return `🎉 ${nameOr(hostName, 'Your host')} said yes! ${timeLabel}`
 }
 
 /** To each guest whose request a newly opened date answers. Links straight to checkout. */
@@ -1550,20 +1688,20 @@ export function dateRequestAcceptedGuestHtml(options: {
   return wrapEmail(
     `
     <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    ${emailHeading(options.listingTitle)}
-    <p style="margin:0 0 12px;">Good news: ${escapeHtml(host)} said yes and opened <strong>${escapeHtml(options.timeLabel)}</strong>.</p>
+    <p style="margin:0 0 12px;">You asked, and ${escapeHtml(host)} opened <strong>${escapeHtml(options.timeLabel)}</strong>.</p>
     <p style="margin:0 0 8px;">Your spot isn't held yet. Others can book it too, so book soon.</p>
     ${primaryButton(bookUrl, 'Book your spot')}
     <p style="margin:0;font-size:13px;color:${EMAIL_COLORS.muted};">You're getting this because you asked ${escapeHtml(host)} for a date.</p>
     ${emailSignOff('see-you')}
     `,
     siteUrl,
-    `${host} opened ${options.timeLabel} for ${options.listingTitle}. Book your spot.`,
+    `${options.listingTitle} is open to book. Your spot isn't held yet, so book soon.`,
+    { title: `${host} said yes!`, line: options.listingTitle },
   )
 }
 
-export function dateRequestDeclinedGuestSubject(hostName: string, listingTitle: string): string {
-  return `${hostName || 'Your host'} can't make those times for ${listingTitle}`
+export function dateRequestDeclinedGuestSubject(hostName: string): string {
+  return `${nameOr(hostName, 'Your host')} can't make those times`
 }
 
 export function dateRequestDeclinedGuestHtml(options: {
@@ -1584,7 +1722,7 @@ export function dateRequestDeclinedGuestHtml(options: {
     ${emailSignOff('take-care')}
     `,
     siteUrl,
-    `${host} can't make those times. Suggest others?`,
+    `Another time might work for ${options.listingTitle}. Suggest one, or ask what suits.`,
   )
 }
 
@@ -1601,15 +1739,11 @@ export function hostPayoutLine(cents: number): string {
  * Never throws: a Resend failure must not undo a refund that already happened.
  */
 export function bookingMovedGuestSubject(sessionDate: string): string {
-  return `You've moved your booking to ${sessionDate}`
+  return `You're all set for ${sessionDate}`
 }
 
-export function bookingMovedHostSubject(
-  guestFirstName: string,
-  oldDate: string,
-  newDate: string,
-): string {
-  return `${guestFirstName} moved their booking from ${oldDate} to ${newDate}`
+export function bookingMovedHostSubject(guestFirstName: string, newDate: string): string {
+  return `${guestFirstName} is now coming on ${newDate}`
 }
 
 export function bookingMovedGuestHtml(options: {
@@ -1629,7 +1763,7 @@ export function bookingMovedGuestHtml(options: {
   return wrapEmail(
     `
     <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    ${emailHeading(`You've moved your booking to ${options.sessionDate}`)}
+    ${emailHeading("You're all set")}
     <p style="margin:0 0 16px;">${escapeHtml(options.listingTitle)} is now on ${escapeHtml(options.sessionDate)}${at}.</p>
     ${detailRows([
       ['Address', options.fullAddress ? escapeHtml(options.fullAddress) : ''],
@@ -1639,7 +1773,7 @@ export function bookingMovedGuestHtml(options: {
     ${emailSignOff('see-you')}
     `,
     siteUrl,
-    `You've moved your booking to ${options.sessionDate}`,
+    `Your booking for ${options.listingTitle} has moved. The new details are inside.`,
   )
 }
 
@@ -1679,7 +1813,7 @@ export function bookingMovedHostHtml(options: {
     ${emailSignOff('see-you')}
     `,
     siteUrl,
-    `${options.guestFirstName || 'A guest'} moved their booking from ${options.oldSessionDate} to ${options.newSessionDate}`,
+    `They moved from ${options.oldSessionDate}. ${options.listingTitle}.`,
   )
 }
 
@@ -1724,7 +1858,6 @@ export async function sendRescheduleEmails(options: {
       to: options.hostEmail,
       subject: bookingMovedHostSubject(
         options.guestFirstName,
-        options.oldSessionDate,
         options.newSessionDate,
       ),
       html: bookingMovedHostHtml({
@@ -1799,7 +1932,7 @@ export async function sendCancellationEmails(options: {
       await sendResendEmail({
         apiKey: options.apiKey,
         to: options.hostEmail,
-        subject: `A guest cancelled "${options.listingTitle}"`,
+        subject: `${nameOr(options.guestName, 'A guest')} cancelled for ${options.sessionDate}`,
         html: bookingCancelledHostHtml({
           bookingReference: options.bookingReference,
           hostName: options.hostName,
@@ -1872,9 +2005,10 @@ function preheaderHtml(text?: string): string {
 /**
  * Every TryKai email. Table-based with inline styles so Gmail, iOS Mail and
  * Outlook render it the same: cream page, logo and wordmark, white card, then
- * the legal footer.
+ * the legal footer. Good news gets a hero (big headline, the class photo) on
+ * top of the card; cancellations, refunds and strikes stay plain.
  */
-function wrapEmail(body: string, siteUrl: string, preheader?: string): string {
+function wrapEmail(body: string, siteUrl: string, preheader?: string, hero?: EmailHero): string {
   const base = emailSiteUrl(siteUrl)
   const c = EMAIL_COLORS
   return `<!DOCTYPE html>
@@ -1902,8 +2036,9 @@ function wrapEmail(body: string, siteUrl: string, preheader?: string): string {
               </table>
             </td>
           </tr>
-          <tr>
-            <td style="background:${c.white};border:1px solid ${c.border};border-radius:16px;padding:28px 24px;font-size:16px;line-height:1.5;color:${c.navy};">
+          ${hero ? `${heroRow(hero)}
+          ` : ''}<tr>
+            <td style="background:${c.white};border:1px solid ${c.border};${hero ? 'border-top:0;border-radius:0 0 16px 16px' : 'border-radius:16px'};padding:28px 24px;font-size:16px;line-height:1.5;color:${c.navy};">
               ${body}
             </td>
           </tr>
@@ -2042,8 +2177,18 @@ export async function sendCompanionEmails(options: {
 // close on day 7). Short, one button.
 // ---------------------------------------------------------------------------
 
-export function reviewPromptGuestSubject(listingTitle: string, reminder: boolean): string {
-  return reminder ? `2 days left to review ${listingTitle}` : `How was ${listingTitle}?`
+function possessive(name: string): string {
+  return /s$/i.test(name) ? `${name}'` : `${name}'s`
+}
+
+export function reviewPromptGuestSubject(
+  hostName: string | null | undefined,
+  listingTitle: string,
+  reminder: boolean,
+): string {
+  return reminder
+    ? `Your words could make ${possessive(nameOr(hostName, 'your host'))} day`
+    : `🎉 Hope you had a blast at ${listingTitle}!`
 }
 
 export function reviewPromptGuestHtml(options: {
@@ -2056,26 +2201,50 @@ export function reviewPromptGuestHtml(options: {
   siteUrl?: string
 }): string {
   const siteUrl = emailSiteUrl(options.siteUrl)
-  const host = (options.hostName || '').trim() || 'your host'
-  const heading = options.reminder ? `Your review closes ${options.deadline}` : `How was it with ${host}?`
-  const line = options.reminder
-    ? `${escapeHtml(host)} is waiting to hear how ${escapeHtml(options.listingTitle)} went.`
-    : `Leave a review by ${escapeHtml(options.deadline)}. It helps ${escapeHtml(host)} and the next guest.`
+  const host = nameOr(options.hostName, 'your host')
+  const booking = `${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}`
+  if (options.reminder) {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
+    <p style="margin:0 0 12px;">${escapeHtml(host)} gave you their time at ${escapeHtml(options.listingTitle)}. A sentence back can stay with them for a long time.</p>
+    <p style="margin:0 0 12px;">Stuck for words? Finish one of these:</p>
+    ${['"My favourite part was..."', '"I didn\'t expect..."', '"I\'d tell a friend that..."']
+      .map(
+        (line) =>
+          `<p style="margin:0 0 10px;padding:12px 16px;border-left:4px solid ${EMAIL_COLORS.coral};background:${EMAIL_COLORS.cream};">${escapeHtml(line)}</p>`,
+      )
+      .join('')}
+    ${primaryButton(`${booking}#review`, 'Write my line')}
+    <p style="margin:16px 0 0;">Reviews close ${escapeHtml(options.deadline)}. This is the last time we'll ask.</p>
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `What will you remember about ${options.listingTitle}? One sentence is enough, by ${options.deadline}.`,
+    )
+  }
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    ${emailHeading(heading)}
-    <p style="margin:0 0 16px;">${line}</p>
-    ${primaryButton(`${siteUrl}/bookings/${encodeURIComponent(options.bookingId)}#review`, 'Leave a review')}
+    <p style="margin:0 0 16px;text-align:center;">Tap a star to start your review.</p>
+    ${starRow((rating) => `${booking}?rating=${rating}#review`)}
+    <p style="margin:0 0 20px;text-align:center;font-size:14px;color:${EMAIL_COLORS.muted};">You can change it before you post.</p>
+    <p style="margin:0;">What you write helps the next person decide, and it shows on the listing. Reviews close ${escapeHtml(options.deadline)}.</p>
     ${emailSignOff('take-care')}
     `,
     siteUrl,
-    options.reminder ? `Reviews for ${options.listingTitle} close ${options.deadline}` : `Leave ${host} a review`,
+    `Did you enjoy yourself? Tap a star and tell ${host}.`,
+    { title: 'Did you enjoy yourself?', line: `We hope you had a blast at ${options.listingTitle} with ${host}.` },
   )
 }
 
-export function reviewPromptHostSubject(listingTitle: string, reminder: boolean): string {
-  return reminder ? '2 days left to review your guests' : `Review your guests from ${listingTitle}`
+export function reviewPromptHostSubject(
+  listingTitle: string,
+  people: string[],
+  reminder: boolean,
+  firstClass = false,
+): string {
+  if (reminder) return `Your words could make ${people.length === 1 ? possessive(nameOr(people[0], 'your guest')) : 'their'} day`
+  return firstClass ? '🎉 You taught your first TryKai class!' : `👏 That's a wrap on ${listingTitle}!`
 }
 
 export function reviewPromptHostHtml(options: {
@@ -2084,30 +2253,59 @@ export function reviewPromptHostHtml(options: {
   people: string[]
   deadline: string
   reminder: boolean
+  /** The host's first class with a booking: say so. */
+  firstClass?: boolean
   siteUrl?: string
 }): string {
   const siteUrl = emailSiteUrl(options.siteUrl)
   const names = (options.people ?? []).map((name) => String(name || '').trim()).filter(Boolean)
-  const list = names.length
-    ? `<ul style="margin:0 0 16px;padding-left:20px;">${names
-        .map((name) => `<li style="margin:0 0 4px;">${escapeHtml(name)}</li>`)
-        .join('')}</ul>`
-    : ''
-  const heading = options.reminder ? `Reviews close ${options.deadline}` : 'How were your guests?'
-  const line = options.reminder
-    ? `Still to review from ${escapeHtml(options.listingTitle)}:`
-    : `From ${escapeHtml(options.listingTitle)}. Your words show on their profiles; stars stay private.`
+  const who = shortNameList(names) || 'your guests'
+  const button = primaryButton(`${siteUrl}/hosting`, names.length === 1 ? 'Review your guest' : 'Review your guests')
+  const howItShows = `<p style="margin:16px 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">Your words show on their profiles. Stars stay private.</p>`
+
+  if (options.reminder) {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    ${closingDate(options.deadline)}
+    <p style="margin:0;">Still to review from ${escapeHtml(options.listingTitle)}: <strong>${escapeHtml(names.join(', ') || who)}</strong>. A sentence each is plenty.</p>
+    ${button}
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `${who} came to ${options.listingTitle}. A sentence is plenty, by ${options.deadline}.`,
+    )
+  }
+
+  if (options.firstClass) {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    <p style="margin:0 0 16px;">You put yourself out there and taught something you know. That takes guts the first time.</p>
+    <p style="margin:0 0 16px;">Thank you for trusting us with it.</p>
+    <p style="margin:0 0 24px;">How did it feel? Anything we could make easier? Reply to this email. We read every reply.</p>
+    <p style="margin:0;padding-top:20px;border-top:1px solid ${EMAIL_COLORS.border};">When you have a minute, leave a few words for ${escapeHtml(who)}. Reviews close ${escapeHtml(options.deadline)}.</p>
+    ${button}
+    ${howItShows}
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `Thank you for sharing ${options.listingTitle} with us. We'd love to hear how it felt.`,
+      { title: 'You did it!', line: `Your first TryKai class: ${options.listingTitle}` },
+    )
+  }
+
   return wrapEmail(
     `
-    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
-    ${emailHeading(heading)}
-    <p style="margin:0 0 12px;">${line}</p>
-    ${list}
-    ${options.reminder ? '' : `<p style="margin:0 0 16px;">Reviews close ${escapeHtml(options.deadline)}.</p>`}
-    ${primaryButton(`${siteUrl}/hosting`, names.length === 1 ? 'Review your guest' : 'Review your guests')}
+    <p style="margin:0 0 16px;">Thank you for teaching ${escapeHtml(options.listingTitle)}. How were your guests?</p>
+    ${guestList(names)}
+    ${button}
+    ${howItShows}
+    <p style="margin:8px 0 0;font-size:14px;color:${EMAIL_COLORS.muted};">Reviews close ${escapeHtml(options.deadline)}.</p>
     ${emailSignOff('take-care')}
     `,
     siteUrl,
-    options.reminder ? `Reviews for ${options.listingTitle} close ${options.deadline}` : `Review your guests from ${options.listingTitle}`,
+    `Thank you for teaching. Leave a few words for ${who}?`,
+    { title: "That's a wrap!", line: options.listingTitle },
   )
 }

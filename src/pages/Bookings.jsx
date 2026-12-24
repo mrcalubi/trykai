@@ -8,7 +8,7 @@ import { useAuthedUserId } from '../lib/authedUser'
 import { edgeFunctionErrorMessage } from '../lib/edgeFunctionError'
 import Button from '../components/ui/Button'
 import PageLoader from '../components/PageLoader'
-import HeardAbout from '../components/HeardAbout'
+import BookingConfirmed from '../components/BookingConfirmed'
 import {
   awaitingPaidBookingId,
   guestBookingActions,
@@ -68,6 +68,7 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
   // The bookings list can still say pending after the guest cancels checkout.
   // Once we know the real outcome, keep showing it even if a slower read lands.
   const [settledBooking, setSettledBooking] = useState(null)
+  const [bookedScreenClosed, setBookedScreenClosed] = useState(false)
 
   const [reviewedBookingIds, setReviewedBookingIds] = useState(new Set())
 
@@ -518,8 +519,33 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
     )
   }
 
+  // Back from checkout: a full screen until the payment is settled, then
+  // "You're in!". A failed or slow payment falls back to the banner below.
+  const isBooked = settledBooking?.status === 'confirmed'
+  const isWaiting =
+    Boolean(pendingBookingId) &&
+    !settledBooking &&
+    bookingNotice?.tone !== 'error' &&
+    !paymentWasDeclined({ redirectStatus, paymentStatus: clientPaymentStatus })
+  const bookedScreen =
+    !bookedScreenClosed && (isBooked || isWaiting) ? (
+      <BookingConfirmed
+        confirmed={isBooked}
+        bookingId={settledBooking?.id ?? pendingBookingId}
+        booking={bookings.find((booking) => booking.id === settledBooking?.id)}
+        onClose={() => setBookedScreenClosed(true)}
+      />
+    ) : null
+
+  // The screen keeps the same place in both returns, so it is not rebuilt
+  // (and its opening animation replayed) when the bookings finish loading.
   if (loading) {
-    return <PageLoader />
+    return (
+      <>
+        {bookedScreen}
+        {bookedScreen ? null : <PageLoader />}
+      </>
+    )
   }
 
   const awaitingBookingId = awaitingPaidBookingId({
@@ -532,6 +558,8 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
     .filter((booking) => showGuestBooking(booking, { awaitingBookingId }))
 
   return (
+    <>
+    {bookedScreen}
     <div className="page page--narrow">
       {embedded ? null : <h1 className="dashboard-heading">Dashboard</h1>}
 
@@ -539,12 +567,11 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
         <p className="success-message">{location.state.message}</p>
       )}
 
-      {bookingNotice && (
+      {bookingNotice && !bookedScreen && !bookedScreenClosed && (
         <p className={bookingNotice.tone === 'error' ? 'status-banner--error' : 'success-message'}>
           {bookingNotice.text}
         </p>
       )}
-      {settledBooking?.status === 'confirmed' && <HeardAbout bookingId={settledBooking.id} />}
 
       {error && <p className="error-message error-message--spaced">{error}</p>}
       {cancelError && <p className="error-message error-message--spaced">{cancelError}</p>}
@@ -585,6 +612,7 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
         </section>
       </div>
     </div>
+    </>
   )
 }
 

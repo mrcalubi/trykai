@@ -8,7 +8,7 @@ import {
 
 const NOT_COMPLETED = 'This booking was not completed. You can try booking again.'
 const PAYMENT_RECEIVED =
-  'Payment received — your booking should appear shortly. Refresh if it does not update.'
+  'Payment received. Your booking should appear shortly. Refresh if it does not update.'
 
 describe('bookingStatusMessage', () => {
   it('confirms only a booking the webhook has already confirmed', () => {

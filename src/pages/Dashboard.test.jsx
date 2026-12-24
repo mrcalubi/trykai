@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Bookings from './Bookings'
 import Hosting from './Hosting'
@@ -970,6 +970,22 @@ describe('Dashboard add session', () => {
     expect(await screen.findByRole('dialog', { name: 'Add dates' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Table centrepiece' })).toBeChecked()
     await waitFor(() => expect(currentSearch()).not.toContain('add='))
+  })
+
+  it('opens Add dates from the menu when Hosting is already showing', async () => {
+    givenTwoClasses()
+    const { user } = renderWithRouter(
+      <RequireAuth>
+        <Link to="/hosting?add=listing-1">Menu add dates</Link>
+        <Hosting />
+      </RequireAuth>,
+      { route: '/hosting', path: '/hosting' },
+    )
+    await screen.findByRole('heading', { name: 'Your listings' })
+    expect(screen.queryByRole('dialog', { name: 'Add dates' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Menu add dates' }))
+    expect(await screen.findByRole('dialog', { name: 'Add dates' })).toBeInTheDocument()
   })
 
   it('makes a new class without leaving the sheet', async () => {
@@ -2774,7 +2790,7 @@ describe('Dashboard post-payment status', () => {
     renderReturningFromPayment()
 
     expect(
-      await screen.findByText('Booking confirmed! Your payment was successful.')
+      await screen.findByRole('heading', { name: "You're in!" })
     ).toBeInTheDocument()
   })
 
@@ -2791,7 +2807,11 @@ describe('Dashboard post-payment status', () => {
       p_booking_id: 'booking-1',
       p_answer: 'friend',
     })
-    expect(screen.getByText('Booking confirmed! Your payment was successful.')).toBeInTheDocument()
+    expect(screen.getByText('Thank you, that really helps us.')).toBeInTheDocument()
+
+    expect(screen.getByRole('link', { name: 'See my booking' })).toHaveAttribute('href', '/bookings/booking-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('sends booking_paid only once the webhook has confirmed the booking', async () => {
@@ -2801,7 +2821,7 @@ describe('Dashboard post-payment status', () => {
     )
     renderReturningFromPayment()
 
-    await screen.findByText('Booking confirmed! Your payment was successful.')
+    await screen.findByRole('heading', { name: "You're in!" })
     expect(track).toHaveBeenCalledWith('booking_paid', expect.objectContaining({ booking_id: 'booking-1' }))
   })
 
@@ -2843,7 +2863,7 @@ describe('Dashboard post-payment status', () => {
     )
     const { currentSearch } = renderReturningFromPayment()
 
-    await screen.findByText('Booking confirmed! Your payment was successful.')
+    await screen.findByRole('heading', { name: "You're in!" })
     await waitFor(() => expect(currentSearch()).toBe(''))
   })
 
@@ -2866,7 +2886,7 @@ describe('Dashboard post-payment status', () => {
       )
       await screen.findByRole('heading', { name: 'Dashboard', level: 1 })
       scrollTo.mockClear()
-      await screen.findByText('Booking confirmed! Your payment was successful.')
+      await screen.findByRole('heading', { name: "You're in!" })
       await waitFor(() => expect(currentSearch()).toBe(''))
       expect(scrollTo).not.toHaveBeenCalledWith(0, 0)
     } finally {
@@ -2880,7 +2900,7 @@ describe('Dashboard post-payment status', () => {
     )
     renderReturningFromPayment()
 
-    await screen.findByText('Booking confirmed! Your payment was successful.')
+    await screen.findByRole('heading', { name: "You're in!" })
     const poll = supabase.__calls('bookings', 'select').find((call) => call.single)
     expect(poll.filters).toContainEqual({ method: 'eq', column: 'id', value: 'booking-1' })
     expect(poll.filters).toContainEqual({ method: 'eq', column: 'guest_id', value: USER_ID })
@@ -2924,7 +2944,10 @@ describe('Dashboard post-payment status', () => {
       { route: '/bookings?booking=booking-1&payment=succeeded', path: '/bookings' }
     )
 
-    expect(await screen.findByText('Processing your booking…')).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'Saving your spot' })
+    // Still the same screen, not a rebuilt one, once the bookings have loaded.
+    await screen.findByText('No bookings yet.')
+    expect(heading).toBeInTheDocument()
     expect(screen.queryByText(/Payment received/)).not.toBeInTheDocument()
     expect(screen.queryByText(/not completed/)).not.toBeInTheDocument()
   })

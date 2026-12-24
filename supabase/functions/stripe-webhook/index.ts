@@ -18,11 +18,14 @@ import {
   paymentMethodFromIntent,
   publicDisplayName,
   sendResendEmail,
+  VERIFICATION_APPROVED_SUBJECT,
+  VERIFICATION_REJECTED_SUBJECT,
   verificationApprovedHtml,
   verificationRejectedHtml,
 } from '../_shared/email.ts'
 import { identityEventOutcome } from '../_shared/verification.ts'
 import { notifyUserTelegram, telegramNewBooking } from '../_shared/telegram.ts'
+import { postWelcomeMessage } from '../_shared/welcomeMessage.ts'
 import { notifyAdminsOfBooking } from '../_shared/adminBookings.ts'
 import { loadSessionPlace, locationLine, sessionAddress } from '../_shared/locations.ts'
 import {
@@ -102,6 +105,7 @@ async function confirmSucceededPayment(paymentIntent: {
           category,
           whats_provided,
           what_to_bring,
+          photo_urls,
           users:host_id (
             email,
             full_name,
@@ -233,7 +237,7 @@ async function confirmSucceededPayment(paymentIntent: {
   await sendResendEmail({
     apiKey,
     to: guestProfile?.email,
-    subject: bookingConfirmedGuestSubject(listingTitle, session?.starts_at ?? ''),
+    subject: bookingConfirmedGuestSubject(listingTitle),
     replyTo: GUEST_REPLY_TO,
     html: bookingConfirmedGuestHtml({
       bookingReference: reference,
@@ -257,6 +261,7 @@ async function confirmSucceededPayment(paymentIntent: {
       whatsProvided: listing?.whats_provided,
       whatToBring: listing?.what_to_bring,
       bookingId: booking.id,
+      photoUrl: listing?.photo_urls?.[0],
       siteUrl,
       addons: receiptAddons,
     }),
@@ -265,7 +270,7 @@ async function confirmSucceededPayment(paymentIntent: {
   await sendResendEmail({
     apiKey,
     to: host?.email,
-    subject: bookingConfirmedHostSubject(listingTitle, session?.starts_at ?? ''),
+    subject: bookingConfirmedHostSubject(guestName, listingTitle, session?.starts_at ?? ''),
     html: bookingConfirmedHostHtml({
       bookingReference: reference,
       hostName: publicDisplayName(host),
@@ -277,6 +282,7 @@ async function confirmSucceededPayment(paymentIntent: {
       hostPayoutCents: hostPayout,
       siteUrl,
       hostId: typeof hostId === 'string' ? hostId : null,
+      sessionStartsAt: session?.starts_at ?? '',
       addons: receiptAddons,
       addonNote: typeof booking.addon_note === 'string' ? booking.addon_note : null,
       guestFirstName: (guestName || 'A guest').trim().split(/\s+/).filter(Boolean)[0] || 'A guest',
@@ -312,6 +318,9 @@ async function confirmSucceededPayment(paymentIntent: {
     opsEmail: opsEmail(),
     sendEmail: (email) => sendResendEmail({ apiKey, ...email }),
   })
+
+  // The host's hello in the booking conversation (00076). Never throws.
+  await postWelcomeMessage(admin, booking.id)
 }
 
 async function cancelPendingPayment(paymentIntent: { id: string; metadata?: Record<string, string> }) {
@@ -391,14 +400,14 @@ async function reviewIdentitySession(
     await sendResendEmail({
       apiKey,
       to: profile.email,
-      subject: "You're verified! Start hosting on TryKai",
+      subject: VERIFICATION_APPROVED_SUBJECT,
       html: verificationApprovedHtml({ hostName: profile.full_name }),
     })
   } else {
     await sendResendEmail({
       apiKey,
       to: profile.email,
-      subject: 'Update on your TryKai verification',
+      subject: VERIFICATION_REJECTED_SUBJECT,
       html: verificationRejectedHtml({
         hostName: profile.full_name,
         reason: reason as string,

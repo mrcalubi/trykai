@@ -191,6 +191,24 @@ describe('SiteNav hamburger', () => {
     expect(screen.queryByRole('link', { name: 'My bookings' })).not.toBeInTheDocument()
   })
 
+  it('offers Add dates to a host who already has a listing', async () => {
+    signedIn()
+    supabase.rpc.mockResolvedValue({
+      data: [{ verification_status: 'approved', is_admin: false }],
+      error: null,
+    })
+    supabase.__on('listings', 'select', { data: [{ id: 'listing-1' }], error: null })
+    const { user } = renderNav()
+
+    await screen.findByRole('link', { name: 'Your profile' })
+    await user.click(screen.getByRole('button', { name: 'Open menu' }))
+    expect(await screen.findByRole('link', { name: 'Add dates' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('?tab=hosting&add=listing-1')
+    )
+    expect(screen.queryByRole('link', { name: 'Host a session' })).not.toBeInTheDocument()
+  })
+
   it('offers verification review in the menu for an admin', async () => {
     signedIn()
     supabase.rpc.mockResolvedValue({ data: [{ is_admin: true }], error: null })

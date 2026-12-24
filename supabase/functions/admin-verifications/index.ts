@@ -1,6 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
+  publicDisplayName,
   sendResendEmail,
+  VERIFICATION_APPROVED_SUBJECT,
+  VERIFICATION_REJECTED_SUBJECT,
   verificationApprovedHtml,
   verificationRejectedHtml,
 } from '../_shared/email.ts'
@@ -107,7 +110,7 @@ async function review(reviewerId: string, body: Record<string, unknown>) {
 
   const { data: profile, error: profileError } = await admin
     .from('users')
-    .select('full_name, email, verification_method')
+    .select('full_name, display_name, email, verification_method')
     .eq('id', userId)
     .single()
 
@@ -146,16 +149,16 @@ async function review(reviewerId: string, body: Record<string, unknown>) {
     await sendResendEmail({
       apiKey,
       to: profile.email,
-      subject: "You're verified! Start hosting on TryKai",
-      html: verificationApprovedHtml({ hostName: profile.full_name }),
+      subject: VERIFICATION_APPROVED_SUBJECT,
+      html: verificationApprovedHtml({ hostName: publicDisplayName(profile) }),
     })
   } else {
     await sendResendEmail({
       apiKey,
       to: profile.email,
-      subject: 'Update on your TryKai verification',
+      subject: VERIFICATION_REJECTED_SUBJECT,
       html: verificationRejectedHtml({
-        hostName: profile.full_name,
+        hostName: publicDisplayName(profile),
         reason: prepared.reason as string,
       }),
     })
