@@ -25,6 +25,7 @@ import {
 } from '../_shared/email.ts'
 import { identityEventOutcome } from '../_shared/verification.ts'
 import { notifyUserTelegram, telegramNewBooking } from '../_shared/telegram.ts'
+import { postWelcomeMessage } from '../_shared/welcomeMessage.ts'
 import { notifyAdminsOfBooking } from '../_shared/adminBookings.ts'
 import { loadSessionPlace, locationLine, sessionAddress } from '../_shared/locations.ts'
 import {
@@ -317,6 +318,9 @@ async function confirmSucceededPayment(paymentIntent: {
     opsEmail: opsEmail(),
     sendEmail: (email) => sendResendEmail({ apiKey, ...email }),
   })
+
+  // The host's hello in the booking conversation (00076). Never throws.
+  await postWelcomeMessage(admin, booking.id)
 }
 
 async function cancelPendingPayment(paymentIntent: { id: string; metadata?: Record<string, string> }) {

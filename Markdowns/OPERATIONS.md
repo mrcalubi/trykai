@@ -441,9 +441,9 @@ Admins with Telegram connected (Settings → Connect Telegram) get a message eac
 
 ## Booking messages
 
-Hosts and the guests on a booking can message each other at `/messages` (DECISIONS.md, 12 December 2026). It ships with `00064_booking_messages.sql` (applied on merge) and the `booking-messages` function, but stays hidden until switched on (DECISIONS.md, 14 December 2026).
+Hosts and the guests on a booking can message each other at `/messages` (DECISIONS.md, 12 December 2026). It ships with `00064_booking_messages.sql` (applied on merge) and the `booking-messages` function, behind a switch (DECISIONS.md, 14 December 2026) that is on everywhere since 22 December.
 
-**Switch messages on or off:** Vercel → Environment Variables → `VITE_MESSAGES_ENABLED` = `true` (on) or delete it (off), for that environment only, then redeploy. Staging has it on; production stays off until launch. Nothing else changes: conversations already written stay in the database and come back when it is switched on again.
+**Switch messages on or off:** Vercel → Environment Variables → `VITE_MESSAGES_ENABLED` = `true` (on) or delete it (off), for that environment only, then redeploy. Staging has it on, and production since 22 December 2026. Nothing else changes: conversations already written stay in the database and come back when it is switched on again.
 
 **A message gets reported:** admins who connected Telegram get "Message reported by …" with a **Read the thread** button. It opens the conversation read-only (admins can't post). Follow SAFETY_RESPONSE_PROTOCOL.md for anything about safety; for a dispute, use the guest dispute refund steps below.
 
@@ -454,6 +454,8 @@ Hosts and the guests on a booking can message each other at `/messages` (DECISIO
 **Questions before booking and photos** need nothing switched on (`00065`).
 
 **A guest asked questions, then booked:** the questions show at the top of the booking conversation for the host and that guest (not friends on the booking), and the inbox shows one conversation (DECISIONS.md, 18 December 2026). A question with no messages for 30 days closes; the guest can ask again from the listing. `00073`, applied by the deploy on merge; then run `supabase/tests/questions_join_booking_check.sql` on staging (begin/rollback).
+
+**The welcome message:** every new booking gets one message from the host in Messages, their own words (Edit listing, Welcome message) or TryKai's short hello. The host's inbox shows the conversation only once a guest replies. If a guest says they never got one, look for `welcome message failed` in the `stripe-webhook` logs; the booking itself is fine.
 
 ## Turning on notifications on phones and browsers (optional)
 
@@ -580,6 +582,7 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 | `00073` (questions join the booking conversation) | Not applied | Not applied | Applied by the deploy on merge. Needs `00064` to `00067`. Adds `listing_inquiries.opened_at` (filled from `created_at`) and six service-role helpers; replaces `booking_thread`, `inquiry_thread`, `inquiry_start_info`, `send_inquiry_message` and `my_message_threads`. Safe to run twice. Then run `supabase/tests/questions_join_booking_check.sql` on staging (begin/rollback). |
 | `00074` (guest tags and growth labels) | Not applied | Not applied | Applied by the deploy on merge. Additive: `guest_growth`, `should_ask_heard_about()`, `answer_heard_about()`, `booking_growth_labels`. Until it is applied the question does not show and the Guests tab shows an error. Then run `supabase/tests/guest_growth_check.sql` (begin/rollback). |
 | `00075` (delete promo codes) | Not applied | Not applied | Applied by the deploy on merge. Additive: `promo_codes.deleted_at`. |
+| `00076` (automatic welcome message) | Not applied | Not applied | Applied by the deploy on merge. Additive: `listing_welcome_messages`, `booking_messages.welcome`, `post_welcome_message` (service role); replaces `booking_thread`, `my_message_threads`, `booking_thread_status` and `message_send_allowed`. Check with `supabase/tests/welcome_message_check.sql` (staging only). |
 | `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
 
 Earlier migrations are assumed applied on both, since these build on them.

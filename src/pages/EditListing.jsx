@@ -68,6 +68,9 @@ import {
 import { monthStartIso } from '../lib/hostingDashboard'
 import { BookingCutoffFields } from '../components/BookingCutoffFields'
 import DateRequestsToggle from '../components/DateRequestsToggle'
+import WelcomeMessageField from '../components/WelcomeMessageField'
+import { messagesEnabled } from '../lib/features'
+import { loadWelcomeMessage, saveWelcomeMessage } from '../lib/welcomeMessage'
 import { acceptsDateRequests } from '../lib/dateRequests'
 import {
   DEFAULT_BOOKING_CUTOFF_HOURS,
@@ -127,6 +130,7 @@ const SECTION_INTROS = {
   notice: 'How close to the start guests can still book.',
   requests: 'Whether guests can ask you for a date and time that suits them.',
   location: 'Guests see only the area until they book.',
+  welcome: 'The first thing guests see in Messages after they book.',
   photos: 'Real photos of your session, taken on your phone, are perfect.',
   provided: 'What guests get from you on the day.',
   bring: 'What guests should bring along.',
@@ -157,6 +161,9 @@ export default function EditListing() {
   const [arrivalInstructions, setArrivalInstructions] = useState('')
   const [bookingCutoff, setBookingCutoff] = useState(DEFAULT_BOOKING_CUTOFF_HOURS)
   const [acceptsRequests, setAcceptsRequests] = useState(true)
+  // The first message guests get after booking (00076).
+  const [welcomeMessage, setWelcomeMessage] = useState('')
+  const [welcomeAvailable, setWelcomeAvailable] = useState(false)
   const [whatsProvided, setWhatsProvided] = useState([])
   const [whatToBring, setWhatToBring] = useState([])
   const [photos, setPhotos] = useState([])
@@ -214,6 +221,7 @@ export default function EditListing() {
     arrivalInstructions,
     bookingCutoffHours: bookingCutoff,
     acceptsDateRequests: acceptsRequests,
+    welcomeMessage,
     whatsProvided,
     whatToBring,
     photos,
@@ -238,6 +246,7 @@ export default function EditListing() {
     setArrivalInstructions(next.arrivalInstructions)
     setBookingCutoff(next.bookingCutoffHours)
     setAcceptsRequests(next.acceptsDateRequests)
+    setWelcomeMessage(next.welcomeMessage)
     setWhatsProvided(next.whatsProvided)
     setWhatToBring(next.whatToBring)
     setPhotos(next.photos)
@@ -329,6 +338,10 @@ export default function EditListing() {
       setLocationsLoaded(locationResult.loaded)
       setPrimaryLocationId(locationResult.primaryId)
       setSavedExtraLocations(locationResult.extras)
+      const welcomeResult = messagesEnabled()
+        ? await loadWelcomeMessage(supabase, id)
+        : { available: false, body: '' }
+      setWelcomeAvailable(welcomeResult.available)
 
       const loaded = {
         title: data.title,
@@ -344,6 +357,7 @@ export default function EditListing() {
           !arrivalResult.error && typeof arrivalResult.data === 'string' ? arrivalResult.data : '',
         bookingCutoffHours: bookingCutoffHours(data.booking_cutoff_hours),
         acceptsDateRequests: acceptsDateRequests(data),
+        welcomeMessage: welcomeResult.body,
         whatsProvided: data.whats_provided?.length ? data.whats_provided : [],
         whatToBring: data.what_to_bring?.length ? data.what_to_bring : [],
         photos: photosFromUrls(data.photo_urls),
@@ -370,6 +384,7 @@ export default function EditListing() {
   function sectionShown(sectionId) {
     if (sectionId === 'addons') return addonsAvailable
     if (sectionId === 'types') return typesAvailable
+    if (sectionId === 'welcome') return welcomeAvailable
     return Boolean(editSection(sectionId))
   }
 
@@ -566,6 +581,16 @@ export default function EditListing() {
         setLoading(false)
         setError(locationSaveMessage(locationsError))
         if (activeId !== 'location') openSection('location')
+        return false
+      }
+    }
+
+    if (welcomeAvailable && welcomeMessage.trim() !== (saved?.welcomeMessage ?? '').trim()) {
+      const { error: welcomeError } = await saveWelcomeMessage(supabase, id, welcomeMessage)
+      if (welcomeError) {
+        setLoading(false)
+        setError("Your welcome message didn't save. Try again.")
+        if (activeId !== 'welcome') openSection('welcome')
         return false
       }
     }
@@ -1016,6 +1041,9 @@ export default function EditListing() {
           available={locationsAvailable && locationsLoaded}
         />
       )
+    }
+    if (sectionKey === 'welcome') {
+      return <WelcomeMessageField value={welcomeMessage} onChange={setWelcomeMessage} title={title} />
     }
     if (sectionKey === 'photos') {
       return (

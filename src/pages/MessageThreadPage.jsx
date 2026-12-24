@@ -132,8 +132,9 @@ function MessageList({ thread, onReported }) {
         <p className="thread-msg__meta">
           <time dateTime={message.created_at}>{formatMessageTime(message.created_at)}</time>
           {message.broadcast ? ' · Sent to everyone on this session' : ''}
+          {message.welcome === 'auto' ? ' · Automatic welcome' : message.welcome ? ' · Welcome message' : ''}
         </p>
-        {!mine && thread.role !== 'admin' ? <ReportControl message={message} onReported={onReported} /> : null}
+        {!mine && thread.role !== 'admin' && message.welcome !== 'auto' ? <ReportControl message={message} onReported={onReported} /> : null}
         {mine || thread.role === 'admin' ? (
           message.reported ? <p className="thread-msg__reported">Reported</p> : null
         ) : null}
@@ -267,16 +268,19 @@ function Composer({ thread, onSent }) {
       ) : null}
       {error ? <p className="error-message">{error}</p> : null}
       <div className="thread-composer__actions">
-        <input
-          ref={fileRef}
-          type="file"
-          accept={IMAGE_ACCEPT}
-          className="visually-hidden"
-          tabIndex={-1}
-          aria-label="Choose a photo"
-          onChange={pickPhoto}
-        />
-        {photo ? null : (
+        {/* No photos before booking: one can show a phone number. */}
+        {beforeBooking ? null : (
+          <input
+            ref={fileRef}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            className="visually-hidden"
+            tabIndex={-1}
+            aria-label="Choose a photo"
+            onChange={pickPhoto}
+          />
+        )}
+        {photo || beforeBooking ? null : (
           <button
             type="button"
             className="btn btn--ghost thread-composer__attach"
