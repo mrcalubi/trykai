@@ -4,6 +4,18 @@
 
 ---
 
+## Status on 24 December 2026 (read this first)
+
+*This section wins wherever the older sections below disagree. They were written on 10 November; check DECISIONS.md and OPERATIONS.md for anything after that.*
+
+- TryKai launched on 1 December 2026. Production moved from Mumbai to Singapore on 20 November (see Environments). The founders' agreement was signed on 22 to 24 November.
+- Migrations `00063` to `00073` are on production. For the next free number, check `supabase/migrations` on `staging`.
+- Booking messages are live on production since 22 December. The switch is the Vercel variable `VITE_MESSAGES_ENABLED` (OPERATIONS.md, Booking messages).
+- **Migrations apply automatically** on a push to `staging` or `main`, then every Edge Function deploys. The deploy stops if more than 5 migrations are pending, or if the database has a migration the branch does not (OPERATIONS.md, Migration deploys).
+- **The revert trap (17 to 18 December).** #391 was merged straight into `main`, applied `00073`, and was then reverted. Merging `staging` afterwards did not bring it back, because git treats reverted commits as already merged, and every production deploy failed until the revert was reverted (#396). So: never merge feature PRs straight into `main`, and undo a revert by reverting it, not by re-merging.
+
+---
+
 ## What TryKai is
 
 Peer to peer skill and experience marketplace for Singapore. Individuals list short, in person sessions teaching a skill. Most sessions are S$15 to S$30 (S$10 to S$40 is guidance; the database caps a listing at S$500 as a typo guard). Guests browse, book and pay through the platform. Runs as a website, not an app.
@@ -18,7 +30,7 @@ Sole proprietorship, UEN 53526159D, owned by Ong Kai Le Caleb. **Hosts so far:**
 
 ## Source of truth
 
-**The repo's `Markdowns/` folder is current.** Claude Project copies are synced from it and may lag (synced 10 November). One fact, one home. When two docs disagree, say so rather than picking one. For any change, read the matching section of `ENGINEERING.md` (how it works), `DECISIONS.md` (why, newest entries at the bottom of the log) and `OPERATIONS.md` (what someone has to do by hand, and the migration table).
+**The repo's `Markdowns/` folder is current.** Claude Project copies are synced from it and may lag. One fact, one home. When two docs disagree, say so rather than picking one. Search these docs, do not read them whole: they are over 600 KB together. For any change, search for the feature, table or file name and read the matching section of `ENGINEERING.md` (how it works), `DECISIONS.md` (why, newest entries at the bottom of the log) and `OPERATIONS.md` (what someone has to do by hand).
 
 ---
 
@@ -27,14 +39,15 @@ Sole proprietorship, UEN 53526159D, owned by Ong Kai Le Caleb. **Hosts so far:**
 - **Normally Cursor builds** and Claude (Claude Code in the TryKai Project) writes Cursor prompts, reviews every PR (migration and money paths line by line), fixes small things directly on the PR branch, resolves merge conflicts, and opens the `staging` → `main` release PRs.
 - **Since 3 November Cursor is out of credits, so Claude builds.** Caleb decided against a separate reviewer agent (cost). So on Claude-built PRs: Claude does a separate line-by-line pass of migrations and money paths after building, ships a staging check script (`supabase/tests/*.sql`, runs inside `begin … rollback`) with every migration, attaches screenshots for anything on screen, lists what was not verified in the PR, and asks Caleb to look **before** merging when a real phone or real Stripe matters.
 - **Design happens on the canvas first.** Design artifact "TryKai profile card layout" (https://claude.ai/artifact/JS7ACYVJxdeND4idRJcpCU), pages: Profile v2, Add-ons, Booking page, Two-way reviews, Who's coming. Cursor cannot see the canvas, so prompts describe it in words and Claude checks the result with screenshots or Caleb checks on staging.
-- Branch from `staging`, one scope per branch, `npm run verify` and `npm run test:e2e`, PR into `staging`. **Caleb merges.** Nobody pushes to `staging` or `main` directly.
+- Branch from `staging`, one scope per branch, PR into `staging`. **Caleb merges.** Nobody pushes to `staging` or `main` directly.
+- **Tests: CI runs the full suite on every PR.** Locally, run only what checks the change you made (Caleb, 11 November: fewer test runs and commands, they cost credits and time). For production checks, give Caleb a short checklist to run himself.
 - Cursor prompt pattern: branch name, numbered scope, a Docs section (DECISIONS, ENGINEERING, OPERATIONS), a Tests section ("keep the coverage floors"), and "Report the PR link and any unmapped items".
-- **Secrets stay with Caleb.** Never hold or ask for a Supabase access token. Caleb applies migrations and sets secrets himself.
+- **Secrets stay with Caleb.** Never hold or ask for a Supabase access token. Caleb sets secrets himself. Migrations apply automatically on merge.
 - **Working notes for a Claude session in the cloud workspace** (they cost time to rediscover):
   - Git identity `-c user.name=Claude -c user.email=noreply@anthropic.com`. Open PRs with the REST API (`gh api repos/mrcalubi/trykai/pulls -f title=... -f head=... -f base=staging -F body=@file`); GraphQL `gh pr create` is blocked.
-  - Check migrations locally before Caleb runs them: `pg_ctlcluster 16 main start`, database `trykai_test`, copy the file to `/var/tmp/pgt`, then `su postgres -c "psql -v ON_ERROR_STOP=1 -d trykai_test -f /var/tmp/pgt/X.sql"`. Apply each migration twice (it must be safe to rerun) and run its check file.
+  - Check migrations locally before the PR, because merging applies them: `pg_ctlcluster 16 main start`, database `trykai_test`, copy the file to `/var/tmp/pgt`, then `su postgres -c "psql -v ON_ERROR_STOP=1 -d trykai_test -f /var/tmp/pgt/X.sql"`. Apply each migration twice (it must be safe to rerun) and run its check file.
   - Screenshots: a throwaway `playwright.zz.config.js` with `launchOptions.executablePath: '/usr/bin/google-chrome'` and a throwaway `e2e/zz_shots.spec.js`; delete both before committing. Locally, "renders the home page without console errors" always fails because the sandbox blocks Google Fonts; it passes in CI.
-  - `npm run verify` before every PR; rerun e2e after any wording change (operational rule 17). `booking.ts` must keep 100% branch coverage.
+  - After a wording change, let the PR's e2e run finish before asking Caleb to merge (operational rule 17). `booking.ts` must keep 100% branch coverage.
   - New Edge Functions go in `supabase/config.toml`, the FUNCTIONS list in `scripts/deploy-edge-functions.test.js`, and the deno check list in `.github/workflows/ci.yml`.
   - Google Sheets connector works on the Management Sheet (ID `1t1DksL4VNDqnvFWlK82Q5AgFebsPVDmwotdtELjDe54`): tabs Guests, Outreach summary, Host outreach.
 - Caleb's preferences: one step at a time, plain language, honest pushback over validation, numbers over adjectives, **no em dashes in anything written for him or shown to users**. UI copy is short lines, not paragraphs: "Reviewed you · 5 days left", not three sentences of explanation (3 November). Fewer steps beats more explanation: an extra tap or an extra block of text on checkout is a regression even if it is "clearer".
@@ -52,7 +65,7 @@ Sole proprietorship, UEN 53526159D, owned by Ong Kai Le Caleb. **Hosts so far:**
 
 **Both projects show the "PRODUCTION" label in the Supabase dashboard.** Check the ref in the URL before any SQL.
 
-CI runs lint, unit tests (floors: statements 92%, branches 87%), Playwright, build and Edge Function checks. A push to `staging` deploys every Edge Function to staging; a push to `main` deploys to production. Pull requests never deploy. Migrations are applied by hand: staging first, then production, with a production backup from the last 24 hours.
+CI runs lint, unit tests (floors: statements 92%, branches 87%), Playwright, build and Edge Function checks. A push to `staging` deploys every Edge Function to staging; a push to `main` deploys to production. Pull requests never deploy. Migrations apply automatically on push. Check production has a backup from the last 24 hours before releasing to `main`.
 
 ---
 
@@ -191,4 +204,4 @@ These cost real hours. Treat them as rules.
 14. **Anything built on a third party's UI or files (Stripe, Telegram, iOS share sheet) is tested on a real phone before merge, not after.** #243 passed every test and was still worse in Caleb's hand.
 15. **Cursor branches from whatever `staging` was when it started.** If a revert lands meanwhile, the merge conflicts; keep `staging`'s side for the reverted part.
 16. **Each Telegram bot's webhook must point at its own environment.** After `setWebhook`, run `getWebhookInfo` and check the URL contains the right project ref. A production bot pointed at staging silently sends nothing real.
-17. **Rerun e2e after changing any visible wording.** A new "email me" checkbox made `getByLabel('Email')` match two fields (#268). Unit tests passed; Playwright caught it in CI.
+17. **Check e2e after changing any visible wording (the PR's CI run counts).** A new "email me" checkbox made `getByLabel('Email')` match two fields (#268). Unit tests passed; Playwright caught it in CI.

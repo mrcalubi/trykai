@@ -2,17 +2,17 @@
 
 The working document for anyone touching the codebase, human or AI. Covers stack, schema, business rules, file map, and end to end user flows.
 
-**Always read this and DECISIONS.md before making changes.** Visual identity is in DESIGN.md. The remaining build queue is in BUILD_BACKLOG.md.
+**Before a change, search this file and DECISIONS.md for the feature, table or file you are touching and read those sections.** Section 4 (rules that must never be broken) applies to every change. Visual identity is in DESIGN.md. The remaining build queue is in BUILD_BACKLOG.md.
 
 > **Read before you start, updated 19 October 2026.**
 >
 > 1. **Stripe Connect is implemented in this tree: separate charges and transfers, Express accounts, decided 16 August 2026.** Guests pay the platform; host share is Transferred 72 hours after the session ends (`starts_at` + `duration_mins`). Remaining payment work is ops, not a second product decision. Platform Stripe payouts must stay **manual** so auto-payout to Aspire does not drain funds needed for those Transfers. See DECISIONS.md.
 > 2. **The four tier cancellation logic is built.** Refunds are issued by the `cancel-booking` Edge Function, not the browser. Guests are emailed the refund amount (including $0). When the guest cancels, the host is emailed their payout only. When the host cancels a session, they get a strike email with no guest amounts.
-> 3. **Schema lives in** `supabase/migrations/` **(**`00001` **through** `00049`**).** There is no `supabase/schema.sql`. Migrations are applied by hand: staging first, then production in the same sitting, after checking the project ref in the URL and that production has a backup from the last 24 hours. **`00048` (two-way reviews) must be on staging and production before the release merges; `00049` (lock reviews) only after that release is live.** Refs, deploy rules and current state per environment: OPERATIONS.md, Environments and production SQL.
+> 3. **Schema lives in** `supabase/migrations/`**.** There is no `supabase/schema.sql`. CI applies new migrations automatically on a push to `staging` or `main`. Check production has a backup from the last 24 hours before releasing to `main`. Refs and deploy rules: OPERATIONS.md, Environments and production SQL, and Migration deploys.
 > 4. **A CI test suite and branch protection gate every merge.** Do not expect to merge with red checks. Match the existing plain CSS approach in `index.css`; the project does not use Tailwind.
 > 5. `Navbar.jsx` **is deleted.** `SiteNav` **is mounted once in** `App.jsx` **and renders** `TopNav` **for every route. No page mounts its own nav.** **Home shows the Lane 1 headline above the kit's** `Card` **in browse mode, with a rating on the meta line only when** `listing_ratings` **returns reviews.** Button is live on Settings and Hosting listing rows. Input is live on Settings and Login. SelectableCard is still used only by `/style-guide`.
 > 6. **All colours come from the tokens at** `:root` **in** `index.css`**.** Never hardcode a hex value in a component. See section 2, Styling.
-> 7. **Who builds.** From 24 October Cursor builds most code again; Claude (Claude Code in the TryKai Project chat) reviews, writes docs and handles Singpass (Claude built everything from 19 to 24 October; HANDOVER.md has the catch-up). Either way: branch from `staging`, run `npm run verify`, open a PR into `staging`. Caleb reviews and merges. Never push to `staging` or `main` directly; a push to either deploys every Edge Function. Nobody but Caleb and Rui Heng holds Supabase access tokens or secrets.
+> 7. **Who builds.** From 24 October Cursor builds most code again; Claude (Claude Code in the TryKai Project chat) reviews, writes docs and handles Singpass (Claude built everything from 19 to 24 October; HANDOVER.md has the catch-up). Either way: branch from `staging`, check your own change locally, open a PR into `staging` (CI runs the full suite). Caleb reviews and merges. Never push to `staging` or `main` directly; a push to either deploys every Edge Function. Nobody but Caleb and Rui Heng holds Supabase access tokens or secrets.
 
 ---
 
