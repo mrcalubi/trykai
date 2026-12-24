@@ -33,7 +33,7 @@ export function bookingStatusMessage({
   if (accepted) {
     return {
       tone: 'success',
-      text: 'Payment received — your booking should appear shortly. Refresh if it does not update.',
+      text: 'Payment received. Your booking should appear shortly. Refresh if it does not update.',
     }
   }
 
