@@ -2177,12 +2177,18 @@ export async function sendCompanionEmails(options: {
 // close on day 7). Short, one button.
 // ---------------------------------------------------------------------------
 
+function possessive(name: string): string {
+  return /s$/i.test(name) ? `${name}'` : `${name}'s`
+}
+
 export function reviewPromptGuestSubject(
   hostName: string | null | undefined,
   listingTitle: string,
   reminder: boolean,
 ): string {
-  return reminder ? `One line about ${listingTitle}?` : `So, how was it with ${nameOr(hostName, 'your host')}?`
+  return reminder
+    ? `Your words could make ${possessive(nameOr(hostName, 'your host'))} day`
+    : `🎉 Hope you had a blast at ${listingTitle}!`
 }
 
 export function reviewPromptGuestHtml(options: {
@@ -2201,7 +2207,8 @@ export function reviewPromptGuestHtml(options: {
     return wrapEmail(
       `
     <p style="margin:0 0 16px;">${emailGreeting(options.guestName)}</p>
-    <p style="margin:0 0 12px;">Not sure what to write about ${escapeHtml(options.listingTitle)}? Finish one of these:</p>
+    <p style="margin:0 0 12px;">${escapeHtml(host)} gave you their time at ${escapeHtml(options.listingTitle)}. A sentence back can stay with them for a long time.</p>
+    <p style="margin:0 0 12px;">Stuck for words? Finish one of these:</p>
     ${['"My favourite part was..."', '"I didn\'t expect..."', '"I\'d tell a friend that..."']
       .map(
         (line) =>
@@ -2213,7 +2220,7 @@ export function reviewPromptGuestHtml(options: {
     ${emailSignOff('take-care')}
     `,
       siteUrl,
-      `One sentence is enough. Reviews close ${options.deadline}.`,
+      `What will you remember about ${options.listingTitle}? One sentence is enough, by ${options.deadline}.`,
     )
   }
   return wrapEmail(
@@ -2225,8 +2232,8 @@ export function reviewPromptGuestHtml(options: {
     ${emailSignOff('take-care')}
     `,
     siteUrl,
-    'Tap a star to start. It takes about a minute.',
-    { title: 'So, how was it?', line: `${options.listingTitle} with ${host}` },
+    `Did you enjoy yourself? Tap a star and tell ${host}.`,
+    { title: 'Did you enjoy yourself?', line: `We hope you had a blast at ${options.listingTitle} with ${host}.` },
   )
 }
 
@@ -2236,7 +2243,7 @@ export function reviewPromptHostSubject(
   reminder: boolean,
   firstClass = false,
 ): string {
-  if (reminder) return `A quick word about ${people.length === 1 ? nameOr(people[0], 'your guest') : 'your guests'}?`
+  if (reminder) return `Your words could make ${people.length === 1 ? possessive(nameOr(people[0], 'your guest')) : 'their'} day`
   return firstClass ? '🎉 You taught your first TryKai class!' : `👏 That's a wrap on ${listingTitle}!`
 }
 
@@ -2266,7 +2273,7 @@ export function reviewPromptHostHtml(options: {
     ${emailSignOff('take-care')}
     `,
       siteUrl,
-      `Reviews for ${options.listingTitle} close ${options.deadline}. A sentence is plenty.`,
+      `${who} came to ${options.listingTitle}. A sentence is plenty, by ${options.deadline}.`,
     )
   }
 

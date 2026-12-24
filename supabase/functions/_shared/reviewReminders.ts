@@ -46,6 +46,16 @@ export function isMissingFunction(error: { message?: string; code?: string } | n
   return error.code === 'PGRST202' || /claim_review_reminders/.test(error.message ?? '')
 }
 
+/** Two classes at the same time: the lower id counts as first, so only one does. */
+export function isEarliestSession(
+  session: { id: string; starts_at: string },
+  other: { id: string; starts_at: string } | null,
+): boolean {
+  if (!other) return true
+  const gap = Date.parse(other.starts_at) - Date.parse(session.starts_at)
+  return gap === 0 ? session.id < other.id : gap > 0
+}
+
 export function reviewReminderEmail(
   row: ReviewReminderRow,
   siteUrl?: string,

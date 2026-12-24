@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  isEarliestSession,
   isMissingFunction,
   reviewReminderEmail,
   sendReviewReminders,
@@ -39,18 +40,18 @@ describe('review reminder emails', () => {
   it('asks the guest how it went, with a link to the review and the closing day', () => {
     const email = reviewReminderEmail(row(), 'https://trykai.sg')!
     expect(email.to).toBe('kai@trykai.test')
-    expect(email.subject).toBe('So, how was it with Aakash?')
+    expect(email.subject).toBe('🎉 Hope you had a blast at DJ Basics!')
     expect(email.replyTo).toBe('hello@trykai.sg')
     for (const star of [1, 2, 3, 4, 5]) {
       expect(email.html).toContain(`https://trykai.sg/bookings/booking-1?rating=${star}#review`)
     }
-    expect(email.html).toContain('DJ Basics with Aakash')
+    expect(email.html).toContain('We hope you had a blast at DJ Basics with Aakash.')
     expect(email.html).toContain('Reviews close Fri, 13 Nov.')
   })
 
   it('reminds the guest two days before reviews close', () => {
     const email = reviewReminderEmail(row({ kind: 'guest_nudge' }), 'https://trykai.sg')!
-    expect(email.subject).toBe('One line about DJ Basics?')
+    expect(email.subject).toBe("Your words could make Aakash's day")
     expect(email.html).toContain('https://trykai.sg/bookings/booking-1#review')
     expect(email.html).toContain('Reviews close Fri, 13 Nov.')
     expect(email.html).not.toContain('?rating=')
@@ -79,6 +80,16 @@ describe('review reminder emails', () => {
     expect(email.html).toContain('Review your guests')
   })
 
+  it('counts one class as the first, even with two close together or at once', () => {
+    const a = { id: 'a', starts_at: '2026-12-26T02:00:00+00:00' }
+    const b = { id: 'b', starts_at: '2026-12-26T04:00:00+00:00' }
+    const twin = { id: 'c', starts_at: '2026-12-26T02:00:00Z' }
+    expect(isEarliestSession(a, null)).toBe(true)
+    expect(isEarliestSession(b, a)).toBe(false)
+    expect(isEarliestSession(a, twin)).toBe(true)
+    expect(isEarliestSession(twin, a)).toBe(false)
+  })
+
   it('thanks a host for their first class, and only then', () => {
     const host = row({ kind: 'host_prompt', booking_id: null, recipient_name: 'Aakash', people: ['Kai'] })
     const first = reviewReminderEmail(host, 'https://trykai.sg', true)!
@@ -95,7 +106,7 @@ describe('review reminder emails', () => {
       row({ kind: 'host_nudge', booking_id: null, recipient_name: 'Aakash', people: ['Kai'] }),
       'https://trykai.sg',
     )!
-    expect(email.subject).toBe('A quick word about Kai?')
+    expect(email.subject).toBe("Your words could make Kai's day")
     expect(email.html).toMatch(/Reviews close<\/span>\s*<span[^>]*>Fri, 13 Nov<\/span>/)
     expect(email.html).toContain('Review your guest<')
   })
@@ -129,8 +140,9 @@ describe('review reminder emails', () => {
       reminder: true,
     })
     expect(host).not.toContain('<img src=x>')
-    expect(reviewPromptGuestSubject('', 'X', false)).toBe('So, how was it with your host?')
-    expect(reviewPromptHostSubject('X', ['A', 'B'], true)).toBe('A quick word about your guests?')
+    expect(reviewPromptGuestSubject('', 'X', true)).toBe("Your words could make your host's day")
+    expect(reviewPromptGuestSubject('Bits & Beads', 'X', true)).toBe("Your words could make Bits & Beads' day")
+    expect(reviewPromptHostSubject('X', ['A', 'B'], true)).toBe('Your words could make their day')
   })
 })
 

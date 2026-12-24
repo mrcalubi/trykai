@@ -90,12 +90,7 @@ Deno.serve(async (req) => {
         siteUrl,
         cap: REMINDER_EMAIL_CAP,
         // A host's first class gets a thank-you of its own.
-        isFirstClass: async (row) => {
-          const hostId = await sessionHostId(admin, row.session_id)
-          if (!hostId) return false
-          const { data: held } = await admin.rpc('host_sessions_held', { p_host_id: hostId })
-          return held === 1
-        },
+        isFirstClass: (row) => isFirstHeldSession(admin, row.session_id),
         // Host review prompts also go to Telegram (00052).
         onHostSent: async (row) => {
           const hostId = await sessionHostId(admin, row.session_id)
@@ -420,4 +415,35 @@ async function sessionHostId(
     .maybeSingle()
   const hostId = asRecord(asRecord(data)?.listings)?.host_id
   return typeof hostId === 'string' ? hostId : null
+}
+
+/**
+ * True when no other session of this host's with a confirmed booking came
+ * before this one. Compares start times rather than counting held sessions, so
+ * a host with two classes back to back still gets the first-class email, once.
+ */
+async function isFirstHeldSession(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  sessionId: string,
+): Promise<boolean> {
+  const { data: session } = await admin
+    .from('sessions')
+    .select('id, starts_at, listings ( host_id )')
+    .eq('id', sessionId)
+    .maybeSingle()
+  const hostId = asRecord(asRecord(session)?.listings)?.host_id
+  if (!session || typeof hostId !== 'string') return false
+  const { data: others, error } = await admin
+    .from('sessions')
+    .select('id, starts_at, listings!inner ( host_id ), bookings!inner ( id )')
+    .eq('listings.host_id', hostId)
+    .eq('bookings.status', 'confirmed')
+    .neq('id', sessionId)
+    .lte('starts_at', session.starts_at)
+    .order('starts_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(1)
+  if (error) throw new Error(error.message)
+  return isEarliestSession(session, others?.[0] ?? null)
 }
