@@ -102,12 +102,20 @@ export function reviewReminderEmail(
   }
 }
 
+/** 9pm to 9am in Singapore (UTC+8, no daylight saving). */
+export function isReviewQuietTime(nowMs: number): boolean {
+  const hour = (new Date(nowMs).getUTCHours() + 8) % 24
+  return hour >= 21 || hour < 9
+}
+
 export async function sendReviewReminders(
   admin: RpcClient,
   options: {
     apiKey: string | undefined
     siteUrl?: string
     cap: number
+    /** When given, nothing is claimed or sent from 9pm to 9am; the first run after 9am picks it up. */
+    nowMs?: number
     send?: typeof sendResendEmail
     /** Host Telegram copy (00052), called after a host email. Must not throw. */
     onHostSent?: (row: ReviewReminderRow) => Promise<unknown>
@@ -121,6 +129,7 @@ export async function sendReviewReminders(
     review_reminders_skipped: false,
   }
   if (options.cap <= 0) return summary
+  if (options.nowMs !== undefined && isReviewQuietTime(options.nowMs)) return summary
   const send = options.send ?? sendResendEmail
 
   const { data, error } = await admin.rpc('claim_review_reminders', { p_limit: options.cap })
