@@ -14,11 +14,12 @@ function givenAsk(ask, answerError = null) {
 beforeEach(() => supabase.__reset())
 
 describe('HeardAbout', () => {
-  it('saves in one tap and goes away', async () => {
+  it('saves in one tap and says thanks', async () => {
     givenAsk(true)
     render(<HeardAbout bookingId="b1" />)
-    fireEvent.click(await screen.findByRole('button', { name: "TryKai's Instagram" }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Our Instagram' }))
     expect(screen.queryByText('How did you hear about us?')).not.toBeInTheDocument()
+    expect(screen.getByText('Thank you, that really helps us.')).toBeInTheDocument()
     expect(supabase.rpc).toHaveBeenCalledWith('answer_heard_about', { p_booking_id: 'b1', p_answer: 'instagram' })
   })
 
