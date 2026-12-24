@@ -4,7 +4,10 @@
 //
 //   { action: 'list' }                         { codes }: every code with uses and discount given
 //   { action: 'create', ...fields }            { code }: see parseNewPromo in _shared/promo.ts
+//   { action: 'update', id, ...fields }        { code }: everything but the code and its type
 //   { action: 'set_active', id, active }       { ok: true }: pause or resume a code
+//   { action: 'delete', id }                   { ok: true, kept }: kept = has bookings, so hidden instead
+//   { action: 'restore', id }                  { ok: true }: brings a hidden code back, paused
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { jsonResponse, textResponse } from '../_shared/http.ts'
@@ -86,7 +89,7 @@ async function createCode(body: Record<string, unknown>, userId: string) {
     .single()
   if (error) {
     const taken = error.code === '23505'
-    return jsonResponse({ error: taken ? 'That code already exists.' : error.message }, taken ? 409 : 500)
+    return jsonResponse({ error: taken ? 'That code already exists. Check deleted codes too.' : error.message }, taken ? 409 : 500)
   }
   return jsonResponse({ code: data })
 }
@@ -99,6 +102,59 @@ async function setActive(body: Record<string, unknown>) {
     .from('promo_codes')
     .update({ active: body.active })
     .eq('id', body.id)
+    .is('deleted_at', null)
+  if (error) return jsonResponse({ error: error.message }, 500)
+  return jsonResponse({ ok: true })
+}
+
+/**
+ * The code itself and its type stay as made: bookings and posts already carry
+ * them. Bookings keep the discount they were given, whatever changes here.
+ */
+async function updateCode(body: Record<string, unknown>) {
+  if (typeof body.id !== 'string') return jsonResponse({ error: 'id is required' }, 400)
+  const admin = adminClient()
+  const { data: current } = await admin
+    .from('promo_codes')
+    .select('code, kind')
+    .eq('id', body.id)
+    .is('deleted_at', null)
+    .maybeSingle()
+  if (!current) return jsonResponse({ error: 'That code is gone. Refresh the page.' }, 404)
+
+  const parsed = parseNewPromo({ ...body, code: current.code, kind: current.kind })
+  if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400)
+  const { active: _active, code: _code, kind: _kind, ...changes } = parsed.row
+  const { data, error } = await admin
+    .from('promo_codes')
+    .update(changes)
+    .eq('id', body.id)
+    .select('*')
+    .single()
+  if (error) return jsonResponse({ error: error.message }, 500)
+  return jsonResponse({ code: data })
+}
+
+/** Removes an unused code. The database refuses one with bookings, which is hidden instead. */
+async function deleteCode(body: Record<string, unknown>) {
+  if (typeof body.id !== 'string') return jsonResponse({ error: 'id is required' }, 400)
+  const admin = adminClient()
+  const { error } = await admin.from('promo_codes').delete().eq('id', body.id)
+  if (!error) return jsonResponse({ ok: true, kept: false })
+  // 23503 foreign key; newer Postgres says 23001 for "on delete restrict".
+  if (error.code !== '23503' && error.code !== '23001') return jsonResponse({ error: error.message }, 500)
+
+  const { error: hideError } = await admin
+    .from('promo_codes')
+    .update({ active: false, deleted_at: new Date().toISOString() })
+    .eq('id', body.id)
+  if (hideError) return jsonResponse({ error: hideError.message }, 500)
+  return jsonResponse({ ok: true, kept: true })
+}
+
+async function restoreCode(body: Record<string, unknown>) {
+  if (typeof body.id !== 'string') return jsonResponse({ error: 'id is required' }, 400)
+  const { error } = await adminClient().from('promo_codes').update({ deleted_at: null }).eq('id', body.id)
   if (error) return jsonResponse({ error: error.message }, 500)
   return jsonResponse({ ok: true })
 }
@@ -113,7 +169,10 @@ Deno.serve(async (req) => {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
     if (body.action === 'list') return await listCodes()
     if (body.action === 'create') return await createCode(body, auth.userId)
+    if (body.action === 'update') return await updateCode(body)
     if (body.action === 'set_active') return await setActive(body)
+    if (body.action === 'delete') return await deleteCode(body)
+    if (body.action === 'restore') return await restoreCode(body)
     return jsonResponse({ error: 'Unknown action' }, 400)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error'

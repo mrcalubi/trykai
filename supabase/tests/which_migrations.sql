@@ -86,7 +86,8 @@ checks(migration, what, applied) as (
     )),
     ('00058', 'reviews.edited_at', exists (select 1 from c where table_name = 'reviews' and column_name = 'edited_at')),
     ('00062', 'review_replies.guest_notified_at', exists (select 1 from c where table_name = 'review_replies' and column_name = 'guest_notified_at')),
-    ('00074', 'guest_growth table', to_regclass('public.guest_growth') is not null)
+    ('00074', 'guest_growth table', to_regclass('public.guest_growth') is not null),
+    ('00075', 'promo_codes.deleted_at', exists (select 1 from c where table_name = 'promo_codes' and column_name = 'deleted_at'))
 )
 select migration, case when applied then 'applied' else 'MISSING' end as status, what
 from checks
