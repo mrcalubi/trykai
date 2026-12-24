@@ -255,7 +255,8 @@ export default function AdminListings() {
       {loading ? (
         <PageLoader />
       ) : listings.length === 0 ? (
-        <p className="empty-state">Nothing waiting for review.</p>
+        // After a failed load the queue is unknown, not empty.
+        error ? null : <p className="empty-state">Nothing waiting for review.</p>
       ) : (
         <>
           {waiting.length > 0 ? (

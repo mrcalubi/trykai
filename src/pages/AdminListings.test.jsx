@@ -64,6 +64,14 @@ beforeEach(() => {
 })
 
 describe('AdminListings', () => {
+  it('does not claim the queue is empty when it failed to load', async () => {
+    supabase.functions.invoke.mockResolvedValue({ data: { error: 'Unauthorized' }, error: null })
+    renderPage()
+
+    expect(await screen.findByText('Unauthorized')).toBeInTheDocument()
+    expect(screen.queryByText('Nothing waiting for review.')).not.toBeInTheDocument()
+  })
+
   it('shows everything a reviewer needs on one card', async () => {
     givenQueue([makeListing()])
     renderPage()
