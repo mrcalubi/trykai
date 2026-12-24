@@ -8,6 +8,7 @@ import { useAuthedUserId } from '../lib/authedUser'
 import { edgeFunctionErrorMessage } from '../lib/edgeFunctionError'
 import Button from '../components/ui/Button'
 import PageLoader from '../components/PageLoader'
+import HeardAbout from '../components/HeardAbout'
 import {
   awaitingPaidBookingId,
   guestBookingActions,
@@ -543,6 +544,7 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
           {bookingNotice.text}
         </p>
       )}
+      {settledBooking?.status === 'confirmed' && <HeardAbout bookingId={settledBooking.id} />}
 
       {error && <p className="error-message error-message--spaced">{error}</p>}
       {cancelError && <p className="error-message error-message--spaced">{cancelError}</p>}

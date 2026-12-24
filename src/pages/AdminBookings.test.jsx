@@ -86,4 +86,89 @@ describe('AdminBookings', () => {
     renderPage()
     expect(await screen.findByText('Not authorised')).toBeInTheDocument()
   })
+
+  describe('Guests', () => {
+    const mei = {
+      id: 'guest-1',
+      name: 'Mei',
+      email: 'mei@example.com',
+      label: 'likely_organic',
+      needs_tag: true,
+      relation: null,
+      relation_is_auto: false,
+      heard_from: null,
+      link: 'instagram',
+      link_is_ours: false,
+      bookings: 2,
+      seats: 1,
+      first_booked_at: '2026-12-10T02:00:00.000Z',
+      first_listing: 'Latte art',
+    }
+    const calls = []
+
+    function givenGuests(replies) {
+      calls.length = 0
+      supabase.functions.invoke.mockImplementation(async (_name, { body }) => {
+        calls.push(body)
+        if (body.action === 'list') return { data: { upcoming: [], recent: [] }, error: null }
+        return { data: replies.shift(), error: null }
+      })
+    }
+
+    async function openGuests() {
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Guests' }))
+    }
+
+    it('shows how each guest came and tags them in one tap', async () => {
+      givenGuests([
+        { guests: [mei], organic_bookings: 0, to_tag: 1 },
+        {
+          guests: [{ ...mei, label: 'organic', needs_tag: false, relation: 'stranger' }],
+          organic_bookings: 1,
+          to_tag: 0,
+        },
+        { guests: [mei], organic_bookings: 0, to_tag: 1 },
+      ])
+      await openGuests()
+
+      expect(await screen.findByText('Likely organic')).toBeInTheDocument()
+      expect(screen.getByText('0 organic bookings')).toBeInTheDocument()
+      expect(screen.getByText(/1 guest to tag/)).toBeInTheDocument()
+      expect(screen.getByText("Came from Instagram (could be a host's link)")).toBeInTheDocument()
+      expect(screen.getByText("2 bookings · 1 seat on a friend's booking · first: Latte art")).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: "Don't know them" }))
+      expect(await screen.findByText('1 organic booking')).toBeInTheDocument()
+      expect(screen.getByText(/Everyone is tagged/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: "Don't know them" })).toHaveAttribute('aria-pressed', 'true')
+      expect(calls).toContainEqual({ action: 'tag', user_id: 'guest-1', relation: 'stranger' })
+
+      fireEvent.click(screen.getByRole('button', { name: "Don't know them" }))
+      expect(await screen.findByText('Likely organic')).toBeInTheDocument()
+      expect(calls).toContainEqual({ action: 'tag', user_id: 'guest-1', relation: null })
+    })
+
+    it('shows their own answer over the link, and an empty list', async () => {
+      givenGuests([
+        {
+          guests: [
+            { ...mei, label: 'word_of_mouth', needs_tag: false, heard_from: 'friend' },
+            { ...mei, id: 'guest-2', name: 'Jun', email: null, link: null, label: 'unsorted' },
+          ],
+          organic_bookings: 0,
+          to_tag: 1,
+        },
+      ])
+      await openGuests()
+      expect(await screen.findByText('Said: a friend')).toBeInTheDocument()
+      expect(screen.queryByText(/Came from/)).not.toBeInTheDocument()
+    })
+
+    it('says so when it cannot load', async () => {
+      givenGuests([{ error: 'Not authorised' }])
+      await openGuests()
+      expect(await screen.findByText('Not authorised')).toBeInTheDocument()
+    })
+  })
 })

@@ -16041,6 +16041,84 @@ body.add-dates-open {
   opacity: 0.6;
 }
 
+.admin-guests__summary {
+  margin: 16px 0 0;
+}
+
+.admin-guest__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.admin-guest__label {
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--sand);
+  border-radius: 999px;
+}
+
+.admin-guest__label--todo {
+  color: var(--cream);
+  background: var(--coral-ink);
+}
+
+.admin-guest__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* "How did you hear about us?" after paying */
+.heard-about {
+  margin: 0 0 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.heard-about__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.heard-about__title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.heard-about__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.heard-about__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heard-about__answers .chip {
+  min-height: 44px;
+}
+
 .admin-promo-form {
   display: grid;
   gap: 12px;

@@ -85,7 +85,8 @@ checks(migration, what, applied) as (
         and pg_get_functiondef(p.oid) like '%already on%'
     )),
     ('00058', 'reviews.edited_at', exists (select 1 from c where table_name = 'reviews' and column_name = 'edited_at')),
-    ('00062', 'review_replies.guest_notified_at', exists (select 1 from c where table_name = 'review_replies' and column_name = 'guest_notified_at'))
+    ('00062', 'review_replies.guest_notified_at', exists (select 1 from c where table_name = 'review_replies' and column_name = 'guest_notified_at')),
+    ('00074', 'guest_growth table', to_regclass('public.guest_growth') is not null)
 )
 select migration, case when applied then 'applied' else 'MISSING' end as status, what
 from checks
