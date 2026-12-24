@@ -486,11 +486,13 @@ order by m.reported_at desc;
 
 **What it costs us:** a code only comes out of TryKai's booking fee, and the server stops it where the fee left over would no longer cover Stripe (card 3.4% + S$0.50, PayNow 1.3%). Hosts are paid the same. So the real saving is small: at most about S$1.77 on a S$20 class by card. Advertise the real number ("S$1.50 off your first class"), never "20% off" when the cap would cut it.
 
+**Change or delete:** Edit changes everything but the code's name and type; past bookings keep the discount they got, and someone mid-checkout is told the price changed rather than charged something else. Delete removes an unused code for good. A code with bookings behind it is hidden and stops working, and Show deleted codes brings it back (paused). Dates on the page are Singapore time.
+
 **Pause:** the Pause button on the code. A paused, expired or not-yet-started code is refused at checkout as "That code doesn't exist. Check the spelling?", the same as a mistyped one, so guests aren't told it is switched off. A used-up code says it has been fully claimed. Cancelled checkouts give the use back. A checkout someone left (closed the tab) holds the use for an hour, then frees it; a guest who comes back to their own left checkout can use the code straight away.
 
 **Uses and cost so far:** shown on each code (paid bookings, in checkout in the last hour, S$ given away). In SQL: `select * from promo_redemptions where status = 'confirmed'`.
 
-**Setup:** none by hand. Merging applies `00063_promo_codes.sql` and `00068_promo_checkout_hold.sql` and deploys `check-promo-code` and `admin-promo-codes`, on staging and then on production.
+**Setup:** none by hand. Merging applies `00063_promo_codes.sql`, `00068_promo_checkout_hold.sql` and `00075_promo_code_delete.sql` and deploys `check-promo-code` and `admin-promo-codes`, on staging and then on production.
 
 ## Date requests
 
@@ -577,6 +579,7 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 
 | `00073` (questions join the booking conversation) | Not applied | Not applied | Applied by the deploy on merge. Needs `00064` to `00067`. Adds `listing_inquiries.opened_at` (filled from `created_at`) and six service-role helpers; replaces `booking_thread`, `inquiry_thread`, `inquiry_start_info`, `send_inquiry_message` and `my_message_threads`. Safe to run twice. Then run `supabase/tests/questions_join_booking_check.sql` on staging (begin/rollback). |
 | `00074` (guest tags and growth labels) | Not applied | Not applied | Applied by the deploy on merge. Additive: `guest_growth`, `should_ask_heard_about()`, `answer_heard_about()`, `booking_growth_labels`. Until it is applied the question does not show and the Guests tab shows an error. Then run `supabase/tests/guest_growth_check.sql` (begin/rollback). |
+| `00075` (delete promo codes) | Not applied | Not applied | Applied by the deploy on merge. Additive: `promo_codes.deleted_at`. |
 | `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
 
 Earlier migrations are assumed applied on both, since these build on them.

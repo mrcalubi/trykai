@@ -186,6 +186,22 @@ export function promoUnavailableReason(options: {
   return null
 }
 
+export type PromoState = 'deleted' | 'paused' | 'scheduled' | 'ended' | 'used_up' | 'live'
+
+/** What the team sees on /admin/promo-codes. `uses` is paid plus in checkout. */
+export function promoState(
+  promo: Pick<PromoRow, 'active' | 'starts_at' | 'ends_at' | 'max_uses'> & { deleted_at?: string | null },
+  uses: number,
+  now: number,
+): PromoState {
+  if (promo.deleted_at) return 'deleted'
+  if (promo.ends_at && Date.parse(promo.ends_at) <= now) return 'ended'
+  if (promo.max_uses != null && uses >= promo.max_uses) return 'used_up'
+  if (!promo.active) return 'paused'
+  if (promo.starts_at && Date.parse(promo.starts_at) > now) return 'scheduled'
+  return 'live'
+}
+
 /** The terms a guest's browser needs to show the discount, nothing internal. */
 export function publicPromoTerms(promo: PromoRow): PromoTerms {
   return {

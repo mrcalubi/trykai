@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { edgeFunctionErrorMessage } from '../lib/edgeFunctionError'
 import { formatCents } from '../lib/cancellationPolicy'
 import { calculateBookingCharge } from '../lib/pricing'
-import { normalisePromoCode, promoDiscountCents } from '../lib/promo'
+import { normalisePromoCode, promoDiscountCents, promoState } from '../lib/promo'
 import Input from '../components/ui/Input'
 import Button from '../components/ui/Button'
 import PageLoader from '../components/PageLoader'
@@ -26,7 +26,37 @@ const EMPTY_FORM = {
 }
 
 const dollarsToCents = (value) => (value === '' ? null : Math.round(Number(value) * 100))
-const localToIso = (value) => (value ? new Date(value).toISOString() : null)
+const centsToDollars = (cents) => (cents == null ? '' : String(cents / 100))
+
+// Dates are Singapore time, whatever the laptop is set to.
+const SGT_MS = 8 * 60 * 60 * 1000
+const localToIso = (value) => (value ? new Date(`${value.slice(0, 16)}:00+08:00`).toISOString() : null)
+const isoToLocal = (iso) => (iso ? new Date(Date.parse(iso) + SGT_MS).toISOString().slice(0, 16) : '')
+
+const STATES = {
+  live: 'Live',
+  scheduled: 'Not started',
+  paused: 'Paused',
+  ended: 'Ended',
+  used_up: 'Fully claimed',
+  deleted: 'Deleted',
+}
+
+function formFromCode(code) {
+  return {
+    code: code.code,
+    kind: code.kind,
+    percent: code.percent_off == null ? '' : String(code.percent_off),
+    amount: centsToDollars(code.amount_off_cents),
+    maxOff: centsToDollars(code.max_off_cents),
+    minSpend: centsToDollars(code.min_spend_cents),
+    startsAt: isoToLocal(code.starts_at),
+    endsAt: isoToLocal(code.ends_at),
+    maxUses: code.max_uses == null ? '' : String(code.max_uses),
+    oncePerAccount: code.once_per_account,
+    note: code.note ?? '',
+  }
+}
 
 function formTerms(form) {
   return {
@@ -97,6 +127,63 @@ async function callAdmin(body) {
   return { data }
 }
 
+function PromoCard({ code, nowMs, busy, onEdit, onAct }) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const state = promoState(code, code.paid + code.pending, nowMs)
+  const usable = state === 'live' || state === 'scheduled'
+
+  return (
+    <article className={`dashboard-card${usable ? '' : ' admin-promo--off'}`}>
+      <p className="dashboard-card__title">
+        {code.code} · {describeOffer(code)} · {STATES[state]}
+      </p>
+      <p className="dashboard-card__meta">{describeLimits(code)}</p>
+      <p className="admin-booking__guest">
+        <strong>{code.paid}</strong> paid {code.paid === 1 ? 'booking' : 'bookings'}
+        {code.pending ? `, ${code.pending} in checkout` : ''} · S{formatCents(code.discountGiven)} given away
+      </p>
+      {code.note ? <p className="dashboard-card__meta">{code.note}</p> : null}
+
+      <div className="admin-promo__actions">
+        {confirmingDelete ? (
+          <>
+            <span className="admin-promo__question">
+              Delete {code.code}? It stops working. Past bookings don&apos;t change.
+            </span>
+            <button type="button" className="chip chip--active" disabled={busy} onClick={() => onAct({ action: 'delete' })}>
+              Yes, delete
+            </button>
+            <button type="button" className="chip" onClick={() => setConfirmingDelete(false)}>
+              Keep it
+            </button>
+          </>
+        ) : code.deleted_at ? (
+          <button type="button" className="chip" disabled={busy} onClick={() => onAct({ action: 'restore' })}>
+            Restore
+          </button>
+        ) : (
+          <>
+            <button type="button" className="chip" onClick={onEdit}>
+              Edit
+            </button>
+            <button
+              type="button"
+              className="chip"
+              disabled={busy}
+              onClick={() => onAct({ action: 'set_active', active: !code.active })}
+            >
+              {code.active ? 'Pause' : 'Resume'}
+            </button>
+            <button type="button" className="chip" onClick={() => setConfirmingDelete(true)}>
+              Delete
+            </button>
+          </>
+        )}
+      </div>
+    </article>
+  )
+}
+
 /**
  * Promo codes for campaigns. A code only ever comes out of TryKai's booking
  * fee and stops where that fee would no longer cover Stripe, so the examples
@@ -109,6 +196,10 @@ export default function AdminPromoCodes() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
+  const [editing, setEditing] = useState(null)
+  const [showDeleted, setShowDeleted] = useState(false)
+  const [busyId, setBusyId] = useState(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -116,6 +207,7 @@ export default function AdminPromoCodes() {
     const { data, error: loadError } = await callAdmin({ action: 'list' })
     if (loadError) setError(loadError)
     else setCodes(data?.codes ?? [])
+    setNowMs(Date.now())
     setLoading(false)
   }, [])
 
@@ -135,13 +227,26 @@ export default function AdminPromoCodes() {
       [key]: event.target.type === 'checkbox' ? event.target.checked : event.target.value,
     }))
 
-  async function createCode(event) {
+  function startEditing(code) {
+    setEditing(code)
+    setForm(formFromCode(code))
+    setFormError('')
+    document.getElementById('promo-form')?.scrollIntoView?.({ block: 'start' })
+  }
+
+  function stopEditing() {
+    setEditing(null)
+    setForm(EMPTY_FORM)
+    setFormError('')
+  }
+
+  async function saveCode(event) {
     event.preventDefault()
     setSaving(true)
     setFormError('')
     const terms = formTerms(form)
     const { error: createError } = await callAdmin({
-      action: 'create',
+      ...(editing ? { action: 'update', id: editing.id } : { action: 'create' }),
       code: form.code,
       kind: form.kind,
       percent_off: terms.percent_off,
@@ -159,19 +264,27 @@ export default function AdminPromoCodes() {
       setFormError(createError)
       return
     }
-    setForm(EMPTY_FORM)
+    stopEditing()
     void load()
   }
 
-  async function toggle(code) {
-    const { error: toggleError } = await callAdmin({ action: 'set_active', id: code.id, active: !code.active })
-    if (toggleError) setError(toggleError)
-    else void load()
+  async function act(code, body) {
+    setBusyId(code.id)
+    const { error: actError } = await callAdmin({ ...body, id: code.id })
+    setBusyId(null)
+    if (actError) {
+      setError(actError)
+      return
+    }
+    if (editing?.id === code.id) stopEditing()
+    void load()
   }
 
   const terms = formTerms(form)
   const hasAmount = form.kind === 'percent' ? terms.percent_off > 0 : terms.amount_off_cents > 0
   const examples = hasAmount ? exampleSavings(terms) : []
+  const deletedCount = codes.filter((code) => code.deleted_at).length
+  const shownCodes = codes.filter((code) => showDeleted || !code.deleted_at)
 
   return (
     <div className="page page--narrow">
@@ -181,26 +294,34 @@ export default function AdminPromoCodes() {
         cover Stripe. Hosts are paid the same either way.
       </p>
 
-      <form className="dashboard-card admin-promo-form" onSubmit={createCode}>
-        <p className="dashboard-card__title">New code</p>
-        <Input id="promo-code" label="Code" value={form.code} onChange={set('code')} placeholder="XMAS5" required />
-        <div className="filter-pills" role="radiogroup" aria-label="Discount type">
-          {[
-            { key: 'fixed', label: 'S$ off' },
-            { key: 'percent', label: '% off' },
-          ].map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              role="radio"
-              aria-checked={form.kind === option.key}
-              className={`chip${form.kind === option.key ? ' chip--active' : ''}`}
-              onClick={() => setForm((prev) => ({ ...prev, kind: option.key }))}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+      <form id="promo-form" className="dashboard-card admin-promo-form" onSubmit={saveCode}>
+        <p className="dashboard-card__title">{editing ? `Edit ${editing.code}` : 'New code'}</p>
+        {editing ? (
+          <p className="dashboard-card__meta">
+            Past bookings keep the discount they got. To change the code&apos;s name or type, make a new one.
+          </p>
+        ) : (
+          <>
+            <Input id="promo-code" label="Code" value={form.code} onChange={set('code')} placeholder="XMAS5" required />
+            <div className="filter-pills" role="radiogroup" aria-label="Discount type">
+              {[
+                { key: 'fixed', label: 'S$ off' },
+                { key: 'percent', label: '% off' },
+              ].map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.kind === option.key}
+                  className={`chip${form.kind === option.key ? ' chip--active' : ''}`}
+                  onClick={() => setForm((prev) => ({ ...prev, kind: option.key }))}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {form.kind === 'percent' ? (
           <>
             <Input id="promo-percent" label="Percent off" type="number" min="1" max="100" value={form.percent} onChange={set('percent')} required />
@@ -210,14 +331,18 @@ export default function AdminPromoCodes() {
           <Input id="promo-amount" label="Amount off (S$)" type="number" min="0.01" step="0.01" value={form.amount} onChange={set('amount')} required />
         )}
         <Input id="promo-min-spend" label="Minimum spend (S$, optional)" type="number" min="0.01" step="0.01" value={form.minSpend} onChange={set('minSpend')} />
-        <Input id="promo-starts" label="Starts (optional)" type="datetime-local" value={form.startsAt} onChange={set('startsAt')} />
-        <Input id="promo-ends" label="Ends" type="datetime-local" value={form.endsAt} onChange={set('endsAt')} />
+        <Input id="promo-starts" label="Starts (Singapore time, optional)" type="datetime-local" value={form.startsAt} onChange={set('startsAt')} />
+        <Input id="promo-ends" label="Ends (Singapore time)" type="datetime-local" value={form.endsAt} onChange={set('endsAt')} />
         <Input id="promo-max-uses" label="Total uses (optional)" type="number" min="1" step="1" value={form.maxUses} onChange={set('maxUses')} />
         <label className="checkbox-label">
           <input type="checkbox" checked={form.oncePerAccount} onChange={set('oncePerAccount')} />
           Once per account
         </label>
         <Input id="promo-note" label="Note (only the team sees this)" value={form.note} onChange={set('note')} placeholder="Christmas 2026 IG story" />
+
+        {hasAmount && !form.endsAt && !form.maxUses ? (
+          <p className="dashboard-card__meta">No end date or total uses, so this runs until you pause it.</p>
+        ) : null}
 
         {examples.length > 0 ? (
           <div className="admin-promo-examples" aria-live="polite">
@@ -234,42 +359,46 @@ export default function AdminPromoCodes() {
         ) : null}
 
         {formError && <p className="error-message">{formError}</p>}
-        <Button type="submit" loading={saving} loadingLabel="Creating code">
-          Create code
+        <Button type="submit" loading={saving} loadingLabel={editing ? 'Saving' : 'Creating code'}>
+          {editing ? 'Save changes' : 'Create code'}
         </Button>
+        {editing ? (
+          <Button type="button" variant="secondary" onClick={stopEditing}>
+            Cancel
+          </Button>
+        ) : null}
       </form>
 
       {error && <p className="error-message">{error}</p>}
 
       {loading ? (
         <PageLoader />
-      ) : codes.length === 0 ? (
+      ) : shownCodes.length === 0 ? (
         <p className="empty-state">No promo codes yet.</p>
       ) : (
         <div className="admin-bookings">
-          {codes.map((code) => (
-            <article
+          {shownCodes.map((code) => (
+            <PromoCard
               key={code.id}
-              className={`dashboard-card admin-promo${code.active ? '' : ' admin-booking--cancelled'}`}
-            >
-              <p className="dashboard-card__title">
-                {code.code} · {describeOffer(code)}
-                {code.active ? '' : ' · Paused'}
-              </p>
-              <p className="dashboard-card__meta">{describeLimits(code)}</p>
-              <p className="admin-booking__guest">
-                <strong>{code.paid}</strong> paid {code.paid === 1 ? 'booking' : 'bookings'}
-                {code.pending ? `, ${code.pending} in checkout` : ''} · S{formatCents(code.discountGiven)} given
-                away
-              </p>
-              {code.note ? <p className="dashboard-card__meta">{code.note}</p> : null}
-              <button type="button" className="chip" onClick={() => toggle(code)}>
-                {code.active ? 'Pause' : 'Resume'}
-              </button>
-            </article>
+              code={code}
+              nowMs={nowMs}
+              busy={busyId !== null}
+              onEdit={() => startEditing(code)}
+              onAct={(body) => act(code, body)}
+            />
           ))}
         </div>
       )}
+
+      {deletedCount > 0 ? (
+        <button
+          type="button"
+          className="chip admin-promo__show-deleted"
+          onClick={() => setShowDeleted((shown) => !shown)}
+        >
+          {showDeleted ? 'Hide deleted codes' : `Show deleted codes (${deletedCount})`}
+        </button>
+      ) : null}
     </div>
   )
 }

@@ -16270,6 +16270,25 @@ body.add-dates-open {
   }
 }
 
+.admin-promo--off > p {
+  opacity: 0.6;
+}
+
+.admin-promo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.admin-promo__question {
+  flex-basis: 100%;
+}
+
+.admin-promo__show-deleted {
+  margin-top: 16px;
+}
+
 .admin-promo-form {
   display: grid;
   gap: 12px;

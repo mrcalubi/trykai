@@ -104,7 +104,7 @@ test.describe('host add sessions', () => {
 })
 
 test.describe('verified host create listing', () => {
-  test('Host a session from the menu lands on create listing and can submit', async ({ page }, testInfo) => {
+  test('a host with a listing gets Add dates in the menu, and can still create another', async ({ page }, testInfo) => {
     await stubAllExternalCalls(
       page,
       {
@@ -155,7 +155,10 @@ test.describe('verified host create listing', () => {
     await expect(page).toHaveURL(/\/$/)
 
     await page.getByRole('button', { name: 'Open menu' }).click()
-    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Host a session' }).click()
+    const menu = page.getByRole('navigation', { name: 'Main menu' })
+    await expect(menu.getByRole('link', { name: 'Add dates' })).toHaveAttribute('href', /tab=hosting&add=/)
+    await expect(menu.getByRole('link', { name: 'Host a session' })).toHaveCount(0)
+    await page.goto('/create-listing')
     await expect(page).toHaveURL(/\/create-listing$/)
     await expect(page.getByRole('heading', { name: 'The basics' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Identity verified' })).toHaveCount(0)
