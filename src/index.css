@@ -16082,12 +16082,17 @@ body.add-dates-open {
   border-radius: var(--radius);
 }
 
+.heard-about--thanks {
+  font-weight: 600;
+  text-align: center;
+}
+
 .heard-about__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .heard-about__title {
@@ -16109,14 +16114,160 @@ body.add-dates-open {
   cursor: pointer;
 }
 
+/* Always two even rows of three, whatever the label length. */
 .heard-about__answers {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-.heard-about__answers .chip {
-  min-height: 44px;
+.heard-about__answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 4px 12px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--navy);
+  background: var(--cream);
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.heard-about__icon {
+  display: flex;
+  color: var(--coral-ink);
+}
+
+.heard-about__answer:hover {
+  background: var(--coral-soft);
+}
+
+.heard-about__answer:active {
+  transform: scale(0.97);
+}
+
+/* Full screen after paying: waiting, then "You're in!" */
+.booked {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  display: grid;
+  overflow-y: auto;
+  background: var(--cream);
+}
+
+.booked--in {
+  background: linear-gradient(var(--coral-soft), var(--cream) 55%);
+}
+
+.booked__close {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--navy);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.booked__body {
+  width: min(100%, 440px);
+  margin: auto;
+  padding: 56px 20px calc(32px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.booked__art {
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+}
+
+.booked__title {
+  margin: 8px 0 0;
+  font-family: var(--display);
+  font-size: clamp(30px, 9vw, 38px);
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--navy);
+}
+
+.booked--in .booked__title {
+  font-size: clamp(44px, 14vw, 60px);
+}
+
+.booked__title:focus {
+  outline: none;
+}
+
+.booked__class {
+  margin-top: 16px;
+}
+
+.booked__class-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.booked__class-when {
+  margin: 4px 0 0;
+}
+
+.booked__line {
+  margin: 12px 0 0;
+  text-wrap: balance;
+  color: var(--muted);
+}
+
+.booked__cta {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.booked .heard-about {
+  margin: 24px 0 0;
+  text-align: left;
+}
+
+.booked .heard-about--thanks {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .booked:not(.booked--in) .booked__art {
+    animation: booked-wait 1.2s ease-in-out infinite alternate;
+  }
+
+  .booked--in .booked__art {
+    animation: booked-high-five 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+}
+
+@keyframes booked-wait {
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes booked-high-five {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-6deg);
+  }
 }
 
 .admin-promo--off > p {
