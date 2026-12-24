@@ -61,6 +61,7 @@ export default function TopNav({
   isLoggedIn = false,
   isAdmin = false,
   verificationStatus,
+  listingIds,
   userId,
   avatarUrl,
   name,
@@ -190,6 +191,7 @@ export default function TopNav({
           isLoggedIn={isLoggedIn}
           isAdmin={isAdmin}
           verificationStatus={verificationStatus}
+          listingIds={listingIds}
           userId={userId}
         />
       </div>

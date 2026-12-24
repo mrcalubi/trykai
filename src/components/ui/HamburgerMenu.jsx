@@ -15,10 +15,11 @@ const LOGGED_OUT_ITEMS = [
 const HOST_BLURB = {
   'Become a host': 'Teach what you love, on your own schedule.',
   'Host a session': 'Create a listing.',
+  'Add dates': 'Keep your classes open to book.',
 }
 
-function loggedInItems({ isAdmin, verificationStatus, userId }) {
-  const host = hostEntry(verificationStatus)
+function loggedInItems({ isAdmin, verificationStatus, userId, listingIds }) {
+  const host = hostEntry(verificationStatus, { userId, listingIds })
   return [
     { label: 'Browse', to: '/', icon: 'search' },
     ...(userId ? [{ label: 'Profile', to: `/u/${userId}`, icon: 'user' }] : []),
@@ -54,10 +55,11 @@ export default function HamburgerMenu({
   isAdmin = false,
   verificationStatus,
   userId,
+  listingIds,
   className = '',
 }) {
   const items = isLoggedIn
-    ? loggedInItems({ isAdmin, verificationStatus, userId })
+    ? loggedInItems({ isAdmin, verificationStatus, userId, listingIds })
     : LOGGED_OUT_ITEMS
 
   function handleLinkClick() {

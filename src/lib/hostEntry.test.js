@@ -9,6 +9,19 @@ describe('hostEntry', () => {
     })
   })
 
+  it('sends a host with one listing straight to its Add dates form', () => {
+    expect(hostEntry('approved', { userId: 'u1', listingIds: ['l1'] })).toEqual({
+      label: 'Add dates',
+      to: '/u/u1?tab=hosting&add=l1',
+    })
+  })
+
+  it('sends a host with several listings to choose one', () => {
+    expect(hostEntry('approved', { userId: 'u1', listingIds: ['l1', 'l2'] }).to).toBe(
+      '/u/u1?tab=hosting#your-listings'
+    )
+  })
+
   it('sends everyone else to verification', () => {
     expect(hostEntry('pending')).toEqual({
       label: 'Become a host',
