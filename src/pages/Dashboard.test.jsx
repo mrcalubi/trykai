@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Bookings from './Bookings'
 import Hosting from './Hosting'
@@ -970,6 +970,22 @@ describe('Dashboard add session', () => {
     expect(await screen.findByRole('dialog', { name: 'Add dates' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Table centrepiece' })).toBeChecked()
     await waitFor(() => expect(currentSearch()).not.toContain('add='))
+  })
+
+  it('opens Add dates from the menu when Hosting is already showing', async () => {
+    givenTwoClasses()
+    const { user } = renderWithRouter(
+      <RequireAuth>
+        <Link to="/hosting?add=listing-1">Menu add dates</Link>
+        <Hosting />
+      </RequireAuth>,
+      { route: '/hosting', path: '/hosting' },
+    )
+    await screen.findByRole('heading', { name: 'Your listings' })
+    expect(screen.queryByRole('dialog', { name: 'Add dates' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Menu add dates' }))
+    expect(await screen.findByRole('dialog', { name: 'Add dates' })).toBeInTheDocument()
   })
 
   it('makes a new class without leaving the sheet', async () => {
