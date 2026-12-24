@@ -2774,7 +2774,7 @@ describe('Dashboard post-payment status', () => {
     renderReturningFromPayment()
 
     expect(
-      await screen.findByText('Booking confirmed! Your payment was successful.')
+      await screen.findByRole('heading', { name: "You're in!" })
     ).toBeInTheDocument()
   })
 
@@ -2791,7 +2791,11 @@ describe('Dashboard post-payment status', () => {
       p_booking_id: 'booking-1',
       p_answer: 'friend',
     })
-    expect(screen.getByText('Booking confirmed! Your payment was successful.')).toBeInTheDocument()
+    expect(screen.getByText('Thank you, that really helps us.')).toBeInTheDocument()
+
+    expect(screen.getByRole('link', { name: 'See my booking' })).toHaveAttribute('href', '/bookings/booking-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('sends booking_paid only once the webhook has confirmed the booking', async () => {
@@ -2801,7 +2805,7 @@ describe('Dashboard post-payment status', () => {
     )
     renderReturningFromPayment()
 
-    await screen.findByText('Booking confirmed! Your payment was successful.')
+    await screen.findByRole('heading', { name: "You're in!" })
     expect(track).toHaveBeenCalledWith('booking_paid', expect.objectContaining({ booking_id: 'booking-1' }))
   })
 
@@ -2843,7 +2847,7 @@ describe('Dashboard post-payment status', () => {
     )
     const { currentSearch } = renderReturningFromPayment()
 
-    await screen.findByText('Booking confirmed! Your payment was successful.')
+    await screen.findByRole('heading', { name: "You're in!" })
     await waitFor(() => expect(currentSearch()).toBe(''))
   })
 
@@ -2866,7 +2870,7 @@ describe('Dashboard post-payment status', () => {
       )
       await screen.findByRole('heading', { name: 'Dashboard', level: 1 })
       scrollTo.mockClear()
-      await screen.findByText('Booking confirmed! Your payment was successful.')
+      await screen.findByRole('heading', { name: "You're in!" })
       await waitFor(() => expect(currentSearch()).toBe(''))
       expect(scrollTo).not.toHaveBeenCalledWith(0, 0)
     } finally {
@@ -2880,7 +2884,7 @@ describe('Dashboard post-payment status', () => {
     )
     renderReturningFromPayment()
 
-    await screen.findByText('Booking confirmed! Your payment was successful.')
+    await screen.findByRole('heading', { name: "You're in!" })
     const poll = supabase.__calls('bookings', 'select').find((call) => call.single)
     expect(poll.filters).toContainEqual({ method: 'eq', column: 'id', value: 'booking-1' })
     expect(poll.filters).toContainEqual({ method: 'eq', column: 'guest_id', value: USER_ID })
@@ -2924,7 +2928,7 @@ describe('Dashboard post-payment status', () => {
       { route: '/bookings?booking=booking-1&payment=succeeded', path: '/bookings' }
     )
 
-    expect(await screen.findByText('Processing your booking…')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Saving your spot' })).toBeInTheDocument()
     expect(screen.queryByText(/Payment received/)).not.toBeInTheDocument()
     expect(screen.queryByText(/not completed/)).not.toBeInTheDocument()
   })
