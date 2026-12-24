@@ -385,6 +385,19 @@ describe('BookingDetail', () => {
     }
   })
 
+  it('fills in the star tapped in the review email, and ignores a made-up one', async () => {
+    const past = () =>
+      givenBooking(detailBooking({ sessions: { ...detailBooking().sessions, starts_at: hoursFromNow(-5) } }))
+    past()
+    const { unmount } = renderDetail(`/bookings/${BOOKING_ID}?rating=4#review`)
+    expect(await screen.findByRole('button', { name: '4 stars' })).toHaveTextContent('★')
+    expect(screen.getByRole('button', { name: '5 stars' })).toHaveTextContent('☆')
+    unmount()
+    past()
+    renderDetail(`/bookings/${BOOKING_ID}?rating=9#review`)
+    expect(await screen.findByRole('button', { name: '1 star' })).toHaveTextContent('☆')
+  })
+
   it('does not scroll without the review anchor', async () => {
     const scrollIntoView = vi.fn()
     const original = HTMLElement.prototype.scrollIntoView

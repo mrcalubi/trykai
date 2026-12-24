@@ -60,6 +60,7 @@ import {
   firstRow,
   hostRatingFromRpc,
   reviewClosedOnLabel,
+  ratingFromSearch,
   reviewIsEditable,
 } from '../lib/twoWayReviews'
 import MyHiddenReview from '../components/MyHiddenReview'
@@ -422,7 +423,7 @@ export default function BookingDetail() {
   }, [loadBooking])
 
   // "Leave a review" on the Bookings list links here as /bookings/:id#review.
-  const { hash } = useLocation()
+  const { hash, search } = useLocation()
   useEffect(() => {
     if (loading || hash !== '#review') return
     document.getElementById('review')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
@@ -902,6 +903,7 @@ export default function BookingDetail() {
                 <ReviewForm
                   booking={booking}
                   userId={userId}
+                  initialRating={ratingFromSearch(search)}
                   closedOn={reviewClosedOnLabel(revealOn)}
                   onSubmitted={(posted, saved) => {
                     const revealed = Boolean(posted?.revealed)

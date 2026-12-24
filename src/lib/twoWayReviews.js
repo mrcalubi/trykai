@@ -128,3 +128,9 @@ export async function notifyReviewEmails(reviewId) {
     // Best effort; see above.
   }
 }
+
+/** ?rating=1..5 from the stars in the review email. Anything else is no rating. */
+export function ratingFromSearch(search) {
+  const value = new URLSearchParams(search ?? '').get('rating')
+  return /^[1-5]$/.test(value ?? '') ? Number(value) : 0
+}

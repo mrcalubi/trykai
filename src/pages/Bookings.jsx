@@ -537,8 +537,15 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
       />
     ) : null
 
+  // The screen keeps the same place in both returns, so it is not rebuilt
+  // (and its opening animation replayed) when the bookings finish loading.
   if (loading) {
-    return bookedScreen ?? <PageLoader />
+    return (
+      <>
+        {bookedScreen}
+        {bookedScreen ? null : <PageLoader />}
+      </>
+    )
   }
 
   const awaitingBookingId = awaitingPaidBookingId({
@@ -551,8 +558,9 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
     .filter((booking) => showGuestBooking(booking, { awaitingBookingId }))
 
   return (
+    <>
+    {bookedScreen}
     <div className="page page--narrow">
-      {bookedScreen}
       {embedded ? null : <h1 className="dashboard-heading">Dashboard</h1>}
 
       {location.state?.message && (
@@ -604,6 +612,7 @@ export default function Bookings({ embedded = false, hostCta = null, withCalenda
         </section>
       </div>
     </div>
+    </>
   )
 }
 

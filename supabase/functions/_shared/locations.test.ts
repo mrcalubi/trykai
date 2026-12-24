@@ -231,10 +231,10 @@ describe('emails name the location only for a listing with several', () => {
       guestsCount: 2,
       hostPayoutCents: 4500,
     }
-    expect(bookingConfirmedHostHtml({ ...base, locationName: 'Jurong East' })).toContain(
-      '<strong>Location:</strong> Jurong East',
+    expect(bookingConfirmedHostHtml({ ...base, locationName: 'Jurong East' })).toMatch(
+      />Location<\/td>\s*<td[^>]*>Jurong East<\/td>/,
     )
-    expect(bookingConfirmedHostHtml(base)).not.toContain('Location:')
+    expect(bookingConfirmedHostHtml(base)).not.toContain('>Location<')
     expect(
       bookingCancelledHostHtml({ ...base, guestName: 'Sam', locationName: 'Jurong East' }),
     ).toContain('<strong>Location:</strong> Jurong East')
@@ -250,8 +250,8 @@ describe('emails name the location only for a listing with several', () => {
     }
     const team = guestSessionReminderHtml({ ...base, locationName: 'Jurong East', runsWithTeam: true })
     expect(team).toMatch(/>Location<\/td>\s*<td[^>]*>Jurong East<\/td>/)
-    expect(team).toContain("say hi when you get there. Mei Ling's team is looking forward to meeting you.")
-    expect(team).not.toContain('say hi to Mei Ling')
+    expect(team).toContain("say hi to Mei Ling's team when you get there.")
+    expect(team).not.toContain('say hi to Mei Ling when')
     expect(guestSessionReminderHtml(base)).toContain('say hi to Mei Ling when you get there')
 
     const host = hostSessionReminderHtml({

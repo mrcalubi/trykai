@@ -151,7 +151,7 @@ export async function notifyThread(options: {
         apiKey: options.resendKey,
         to: person.email,
         replyTo,
-        subject: bookingMessageSubject(senderName, options.context.listingTitle),
+        subject: bookingMessageSubject(senderName),
         html: bookingMessageHtml({
           siteUrl: options.siteUrl,
           recipientName: person.display_name,

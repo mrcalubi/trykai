@@ -2944,7 +2944,10 @@ describe('Dashboard post-payment status', () => {
       { route: '/bookings?booking=booking-1&payment=succeeded', path: '/bookings' }
     )
 
-    expect(await screen.findByRole('heading', { name: 'Saving your spot' })).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'Saving your spot' })
+    // Still the same screen, not a rebuilt one, once the bookings have loaded.
+    await screen.findByText('No bookings yet.')
+    expect(heading).toBeInTheDocument()
     expect(screen.queryByText(/Payment received/)).not.toBeInTheDocument()
     expect(screen.queryByText(/not completed/)).not.toBeInTheDocument()
   })

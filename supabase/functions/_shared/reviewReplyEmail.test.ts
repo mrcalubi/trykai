@@ -38,7 +38,7 @@ describe('review-reply-email', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1)
     const [message] = sendEmail.mock.calls[0] as unknown as [{ to: string; subject: string; html: string }]
     expect(message.to).toBe('caleb@example.com')
-    expect(message.subject).toBe('Nicholas replied to your review')
+    expect(message.subject).toBe('Nicholas wrote back to your review')
     expect(message.html).toContain('Thank you, &lt;Caleb&gt;!')
     expect(message.html).toContain('https://trykai.sg/listings/listing-1#reviews')
     expect(message.html).toContain('Bouquet making')

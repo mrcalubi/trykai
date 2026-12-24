@@ -70,8 +70,8 @@ describe('review-emails rules', () => {
     expect(first).toEqual({ otherParty: true, privateNote: false })
     expect(sendEmail).toHaveBeenCalledTimes(1)
     expect(sendEmail.mock.calls[0][0].to).toBe('mei@example.com')
-    expect(sendEmail.mock.calls[0][0].subject).toBe('Sam reviewed Latte art')
-    expect(sendEmail.mock.calls[0][0].html).toContain('Review Sam by')
+    expect(sendEmail.mock.calls[0][0].subject).toBe('👀 Sam wrote about your class')
+    expect(sendEmail.mock.calls[0][0].html).toContain('Review Sam to open it')
     expect(sendEmail.mock.calls[0][0].html).toContain('/u/host-1?tab=hosting')
 
     const second = await sendReviewFollowUpEmails({
@@ -157,7 +157,7 @@ describe('review-emails rules', () => {
       now: Date.parse('2026-11-01T00:00:00Z'),
     })
     expect(result).toEqual({ otherParty: true, privateNote: true })
-    expect(sendEmail.mock.calls[0][0].subject).toBe('Mei reviewed you')
+    expect(sendEmail.mock.calls[0][0].subject).toBe('👀 Mei wrote about you')
     expect(sendEmail.mock.calls[0][0].html).toContain('/bookings/booking-1#review')
     const ops = sendEmail.mock.calls[1][0]
     expect(ops.to).toBe('hello@trykai.sg')

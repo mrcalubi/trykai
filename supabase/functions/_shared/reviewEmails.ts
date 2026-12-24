@@ -101,7 +101,7 @@ export async function sendReviewFollowUpEmails(options: {
         await send({
           apiKey: options.apiKey,
           to: options.host.email,
-          subject: reviewNudgeHostSubject(guestName, options.listingTitle),
+          subject: reviewNudgeHostSubject(guestName),
           html: reviewNudgeHostHtml({
             siteUrl: options.siteUrl,
             hostName: publicDisplayName(options.host) || null,
