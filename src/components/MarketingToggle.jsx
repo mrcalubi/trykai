@@ -29,7 +29,7 @@ export default function MarketingToggle() {
       return
     }
     setOptIn(saved)
-    setStatus(saved ? 'Saved. We email at most once a week.' : "Saved. You won't get offers by email.")
+    setStatus(saved ? 'Saved. We email at most once a week.' : "Saved. You won't get offers or nudges by email.")
   }
 
   return (

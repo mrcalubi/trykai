@@ -583,6 +583,7 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 | `00074` (guest tags and growth labels) | Not applied | Not applied | Applied by the deploy on merge. Additive: `guest_growth`, `should_ask_heard_about()`, `answer_heard_about()`, `booking_growth_labels`. Until it is applied the question does not show and the Guests tab shows an error. Then run `supabase/tests/guest_growth_check.sql` (begin/rollback). |
 | `00075` (delete promo codes) | Not applied | Not applied | Applied by the deploy on merge. Additive: `promo_codes.deleted_at`. |
 | `00076` (automatic welcome message) | Not applied | Not applied | Applied by the deploy on merge. Additive: `listing_welcome_messages`, `booking_messages.welcome`, `post_welcome_message` (service role); replaces `booking_thread`, `my_message_threads`, `booking_thread_status` and `message_send_allowed`. Check with `supabase/tests/welcome_message_check.sql` (staging only). |
+| `00077` (host date nudges) | Not applied | Not applied | Applied by the deploy on merge. Additive: `host_date_nudges`, `claim_host_date_nudges` (service role). Check with `supabase/tests/host_date_nudges_check.sql` (begin/rollback). |
 | `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
 
 Earlier migrations are assumed applied on both, since these build on them.
@@ -1167,6 +1168,15 @@ order by s.starts_at desc;
 
 The Edge Function log line `send-reminders {...}` includes `review_emails_sent`, `review_emails_failed` and `review_reminders_skipped` (true means `00051` is not applied).
 
+**Host date nudges (`00077`).** The same hourly run asks a host with no dates left to add one: 24 hours after their last date ended, then once more at 7 days, by email and Telegram, never from 9pm to 9am. Nothing to set up. The log line has `host_nudges_sent` and `host_nudges_failed`. Who has been nudged:
+
+```sql
+select u.display_name, n.kind, n.last_date_ended_at, n.sent_at
+from public.host_date_nudges n
+join public.users u on u.id = n.host_id
+order by n.sent_at desc;
+```
+
 # Day One guests and bring a friend
 
 > **Bring a friend ended 2 December 2026.** Friends' seats pay the booking fee again. To bring the offer back, set `BRING_A_FRIEND_FEE_WAIVER = true` in `supabase/functions/_shared/booking.ts` and ship it through the normal PR (the site and `create-payment-intent` both read it).
@@ -1188,7 +1198,7 @@ To take a number back (a founder or a test account): delete that row. Nobody els
 
 # Marketing emails
 
-Who may get marketing email (new sessions, offers, launch news): `users.marketing_opt_in = true`. People choose at sign-up (optional box above the Terms box) or in Settings; accounts that existed before 9 November 2026 were opted in (`marketing_opt_in_source = 'existing_account'`). Booking emails, reminders and review prompts are not marketing and always go out.
+Who may get marketing email (new sessions, offers, launch news): `users.marketing_opt_in = true`. People choose at sign-up (optional box above the Terms box) or in Settings; accounts that existed before 9 November 2026 were opted in (`marketing_opt_in_source = 'existing_account'`). Booking emails, reminders and review prompts are not marketing and always go out. Host date nudges (`00077`) are not marketing either, but they stop for anyone who used the unsubscribe link or the Settings switch.
 
 Rules for every marketing email:
 - **At most one a week per person.** Only send to people whose `marketing_last_sent_at` is empty or older than 7 days, then set it to now.
