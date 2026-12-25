@@ -2008,7 +2008,14 @@ function preheaderHtml(text?: string): string {
  * the legal footer. Good news gets a hero (big headline, the class photo) on
  * top of the card; cancellations, refunds and strikes stay plain.
  */
-function wrapEmail(body: string, siteUrl: string, preheader?: string, hero?: EmailHero): string {
+function wrapEmail(
+  body: string,
+  siteUrl: string,
+  preheader?: string,
+  hero?: EmailHero,
+  /** A quiet link of its own under Terms and Privacy, such as turning these emails off. */
+  footerLink?: { href: string; label: string },
+): string {
   const base = emailSiteUrl(siteUrl)
   const c = EMAIL_COLORS
   return `<!DOCTYPE html>
@@ -2062,7 +2069,12 @@ function wrapEmail(body: string, siteUrl: string, preheader?: string, hero?: Ema
               UEN 53526159D<br>
               <a href="${base}/terms" style="${QUIET_LINK_STYLE}">Terms</a>
               &nbsp;·&nbsp;
-              <a href="${base}/privacy" style="${QUIET_LINK_STYLE}">Privacy</a>
+              <a href="${base}/privacy" style="${QUIET_LINK_STYLE}">Privacy</a>${
+                footerLink
+                  ? `<br>
+              <a href="${footerLink.href}" style="${QUIET_LINK_STYLE}">${escapeHtml(footerLink.label)}</a>`
+                  : ''
+              }
             </td>
           </tr>
         </table>
@@ -2307,5 +2319,101 @@ export function reviewPromptHostHtml(options: {
     siteUrl,
     `Thank you for teaching. Leave a few words for ${who}?`,
     { title: "That's a wrap!", line: options.listingTitle },
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Out of dates (00077): 24 hours and 7 days after a host's last date. Playful
+// on purpose, but only with things we know: the class count is real, and
+// guests "miss out" because a class with no dates can't be booked.
+// ---------------------------------------------------------------------------
+
+export type HostDatesNudgeKind = 'day_1' | 'day_7'
+
+function classCount(count: number): string {
+  return count === 1 ? '1 class' : `${count} classes`
+}
+
+export function hostDatesNudgeSubject(kind: HostDatesNudgeKind, classesHeld: number): string {
+  if (kind === 'day_7') return '🥺 We miss you. Guests are missing out'
+  if (classesHeld < 1) return "💛 Quiet dates happen. Let's go again"
+  return `🔥 ${classCount(classesHeld)} down. When's number ${classesHeld + 1}?`
+}
+
+/** A host nobody has booked yet gets encouragement: no counts, no "nobody can book". */
+export function hostDatesNudgeHtml(options: {
+  kind: HostDatesNudgeKind
+  hostName?: string | null
+  listingId: string
+  listingTitle: string
+  /** Ended classes that had a guest. 0 when every date went by unbooked. */
+  classesHeld: number
+  unsubscribeToken?: string | null
+  siteUrl?: string
+}): string {
+  const siteUrl = emailSiteUrl(options.siteUrl)
+  const title = options.listingTitle
+  const taught = options.classesHeld > 0
+  const button = primaryButton(
+    `${siteUrl}/hosting?add=${encodeURIComponent(options.listingId)}`,
+    taught ? 'Add a date' : 'Try another date',
+  )
+  const turnOff = options.unsubscribeToken
+    ? {
+        href: `${siteUrl}/unsubscribe?t=${encodeURIComponent(options.unsubscribeToken)}`,
+        label: 'Turn off nudges and offers',
+      }
+    : undefined
+
+  if (options.kind === 'day_7') {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    <p style="margin:0 0 16px;">It's been a week since your last date, and it's a bit too quiet around here.</p>
+    <p style="margin:0 0 8px;">${
+      taught
+        ? `Guests are missing out too. With no dates up, nobody can book ${escapeHtml(title)}. Add one and you're back on.`
+        : `${escapeHtml(title)} deserves another shot. Add a date when you're ready. We're rooting for you.`
+    }</p>
+    ${button}
+    <p style="margin:16px 0 0;font-size:13px;color:${EMAIL_COLORS.muted};">Taking a break? All good. This is our last nudge until your next date.</p>
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `It's been a week since your last date. One new date for ${title} and you're back on.`,
+      { title: 'We miss you', line: "It's not the same without you." },
+      turnOff,
+    )
+  }
+
+  if (!taught) {
+    return wrapEmail(
+      `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    <p style="margin:0 0 16px;">No guests this time, and we know that stings. Putting a class out there takes guts, and you've already done that part.</p>
+    <p style="margin:0 0 8px;">Sometimes it's just the day. Try a different one for ${escapeHtml(title)} and let's give it another go.</p>
+    ${button}
+    <p style="margin:16px 0 0;">Want a second pair of eyes on your listing? Reply to this email and we'll help.</p>
+    ${emailSignOff('take-care')}
+    `,
+      siteUrl,
+      `Sometimes it's just the day. Try a different one for ${title}.`,
+      { title: "We're rooting for you", line: 'Quiet dates happen to great classes too.' },
+      turnOff,
+    )
+  }
+
+  return wrapEmail(
+    `
+    <p style="margin:0 0 16px;">${emailGreeting(options.hostName)}</p>
+    <p style="margin:0 0 16px;">Your calendar just ran out. With no dates up, nobody can book ${escapeHtml(title)}.</p>
+    <p style="margin:0 0 8px;">Don't leave us hanging at ${options.classesHeld}. Got a free afternoon? That's number ${options.classesHeld + 1} sorted.</p>
+    ${button}
+    ${emailSignOff('take-care')}
+    `,
+    siteUrl,
+    `Your calendar just ran out. Pick a day for ${title} and guests can book again.`,
+    { title: `${classCount(options.classesHeld)} down`, line: "Let's keep the streak going." },
+    turnOff,
   )
 }

@@ -2,7 +2,9 @@
 // in 2–24 hours. Claim the sent_at column first so two runs cannot
 // double-send. Protected the same way as release-payout.
 // Also sends review prompts and reminders after sessions end (00051,
-// _shared/reviewReminders.ts); a failure there never stops session reminders.
+// _shared/reviewReminders.ts), and nudges hosts who have run out of dates
+// (00077, _shared/hostDateNudges.ts). A failure in either never stops session
+// reminders.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { asRecord, hasValidSecret, jsonResponse, textResponse } from '../_shared/http.ts'
@@ -26,8 +28,10 @@ import {
   reminderWindowIso,
 } from '../_shared/reminders.ts'
 import { sendReviewReminders, type ReviewReminderSummary } from '../_shared/reviewReminders.ts'
+import { sendHostDateNudges, type HostDateNudgeSummary } from '../_shared/hostDateNudges.ts'
 import {
   notifyUserTelegram,
+  telegramDatesNudge,
   telegramReviewPrompt,
   telegramSessionReminder,
 } from '../_shared/telegram.ts'
@@ -109,6 +113,26 @@ Deno.serve(async (req) => {
       console.error('send-reminders: review reminders failed', errorMessage(err))
     }
 
+    let nudgeSummary: HostDateNudgeSummary = { host_nudges_sent: 0, host_nudges_failed: 0 }
+    try {
+      nudgeSummary = await sendHostDateNudges(admin, {
+        apiKey,
+        siteUrl,
+        cap: REMINDER_EMAIL_CAP - reviewSummary.review_emails_sent,
+        nowMs,
+        onSent: (row) =>
+          notifyUserTelegram(admin, row.host_id, telegramDatesNudge({
+            kind: row.kind,
+            classesHeld: Number(row.classes_held) || 0,
+            listingId: row.listing_id,
+            listingTitle: row.listing_title || 'your class',
+            siteUrl,
+          })),
+      })
+    } catch (err) {
+      console.error('send-reminders: host date nudges failed', errorMessage(err))
+    }
+
     const summary = {
       guests_scanned: 0,
       guests_sent: 0,
@@ -117,8 +141,9 @@ Deno.serve(async (req) => {
       skipped: 0,
       failed: 0,
       ...reviewSummary,
+      ...nudgeSummary,
     }
-    let emailsLeft = REMINDER_EMAIL_CAP - reviewSummary.review_emails_sent
+    let emailsLeft = REMINDER_EMAIL_CAP - reviewSummary.review_emails_sent - nudgeSummary.host_nudges_sent
 
     let { data: windowSessions, error: sessionError } = await admin
       .from('sessions')
