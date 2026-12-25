@@ -6,7 +6,7 @@ const COPY = {
   working: { title: 'Unsubscribing…', body: '' },
   done: {
     title: "You're unsubscribed",
-    body: "You won't get new sessions and offers by email any more. Booking emails and reminders still come as usual.",
+    body: "You won't get offers or nudges by email any more. Booking emails and reminders still come as usual.",
   },
   invalid: {
     title: 'That link has expired',

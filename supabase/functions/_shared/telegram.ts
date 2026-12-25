@@ -228,6 +228,29 @@ export function telegramReviewPrompt(o: {
   return { text, url: `${siteBase(o.siteUrl)}/hosting`, label: 'Review guests' }
 }
 
+/** Out of dates (00077): 24 hours after a host's last date, then 7 days. */
+export function telegramDatesNudge(o: {
+  kind: 'day_1' | 'day_7'
+  classesHeld: number
+  listingId: string
+  listingTitle: string
+  siteUrl?: string
+}): TelegramMessage {
+  const held = o.classesHeld === 1 ? '1 class' : `${o.classesHeld} classes`
+  const taught = o.classesHeld > 0
+  const firstNudge = taught
+    ? `🔥 ${held} down. When's number ${o.classesHeld + 1}? With no dates up, nobody can book ${o.listingTitle}.`
+    : `💛 Quiet dates happen to great classes too. Sometimes it's just the day. Try a different one for ${o.listingTitle}? We're rooting for you.`
+  const text = o.kind === 'day_7'
+    ? `🥺 We miss you, and guests are missing out. It's been a week since your last date. Add one for ${o.listingTitle} and you're back on.`
+    : firstNudge
+  return {
+    text,
+    url: `${siteBase(o.siteUrl)}/hosting?add=${encodeURIComponent(o.listingId)}`,
+    label: taught ? 'Add a date' : 'Try another date',
+  }
+}
+
 export function telegramGuestReviewed(o: {
   guestName: string
   listingTitle: string

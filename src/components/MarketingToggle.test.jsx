@@ -24,7 +24,7 @@ describe('MarketingToggle', () => {
     expect(box).toBeChecked()
     await userEvent.click(box)
     expect(marketing.setMarketingOptIn).toHaveBeenCalledWith(false)
-    expect(await screen.findByText("Saved. You won't get offers by email.")).toBeInTheDocument()
+    expect(await screen.findByText("Saved. You won't get offers or nudges by email.")).toBeInTheDocument()
     expect(box).not.toBeChecked()
     await userEvent.click(box)
     expect(await screen.findByText('Saved. We email at most once a week.')).toBeInTheDocument()
