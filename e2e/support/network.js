@@ -108,6 +108,31 @@ export async function stubStripe(page) {
   )
 }
 
+/** Made up, but shaped like the text in a real PayNow QR. */
+export const PAYNOW_QR_TEXT =
+  '00020101021226550009SG.PAYNOW010120213000000000E2E030100414202612312359595204000053037025405' +
+  '49.475802SG5925Stripe Payments Singapore6009Singapore62290125e2e0000000000000000000000063040000'
+
+/** Stripe answering a PayNow payment that is waiting to be scanned. Call after stubAllExternalCalls. */
+export async function stubStripePayNow(page) {
+  const answer = JSON.stringify({
+    paymentIntent: {
+      status: 'requires_action',
+      next_action: { paynow_display_qr_code: { data: PAYNOW_QR_TEXT } },
+    },
+  })
+  await page.route('https://js.stripe.com/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `window.Stripe = function () {
+        var answer = function () { return Promise.resolve(${answer}) }
+        return { elements: function () { return {} }, confirmPayNowPayment: answer, retrievePaymentIntent: answer }
+      }`,
+    })
+  )
+}
+
 export async function stubAllExternalCalls(page, tables, { showAnnouncements = false, ...options } = {}) {
   if (!showAnnouncements) await hideAnnouncements(page)
   await stubStripe(page)

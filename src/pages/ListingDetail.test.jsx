@@ -23,11 +23,20 @@ beforeEach(() => {
 })
 
 const stripe = vi.hoisted(() => ({
-  instance: { confirmPayment: vi.fn(async () => ({ error: null })) },
-  loadStripe: vi.fn(() => Promise.resolve({})),
+  instance: {
+    confirmPayment: vi.fn(async () => ({ error: null })),
+    confirmPayNowPayment: vi.fn(async () => ({ error: null })),
+    retrievePaymentIntent: vi.fn(async () => ({ error: null })),
+  },
+  loadStripe: vi.fn(),
 }))
 
-vi.mock('@stripe/stripe-js', () => ({ loadStripe: stripe.loadStripe }))
+vi.mock('@stripe/stripe-js', () => ({
+  loadStripe: (...args) => {
+    stripe.loadStripe(...args)
+    return Promise.resolve(stripe.instance)
+  },
+}))
 
 vi.mock('@stripe/react-stripe-js', async () => {
   const { createElement } = await import('react')
@@ -1134,38 +1143,94 @@ describe('ListingDetail booking', () => {
     expect(paynowRail()).toHaveTextContent('Save $1.92')
   })
 
-  it('tells PayNow guests to screenshot the QR only on the payment step', async () => {
-    givenSignedIn()
-    supabase.functions.invoke.mockResolvedValue({
-      data: { clientSecret: 'cs_test_1', booking_id: 'booking-1', total_amount: 4947 },
-      error: null,
+  describe('the PayNow QR step', () => {
+    const QR_INTENT = {
+      status: 'requires_action',
+      next_action: {
+        paynow_display_qr_code: { data: 'paynow-text', image_url_png: 'https://stripe.test/qr.png' },
+      },
+    }
+
+    async function openPayNow({ abandon = { data: { abandoned: true }, error: null } } = {}) {
+      givenSignedIn()
+      supabase.functions.invoke.mockImplementation(async (name) =>
+        name === 'abandon-checkout'
+          ? abandon
+          : {
+              data: { clientSecret: 'cs_test_1', booking_id: 'booking-1', total_amount: 4947 },
+              error: null,
+            },
+      )
+      const utils = renderPage()
+      await utils.user.click(await screen.findByRole('button', { name: 'Book' }))
+      await utils.user.click(continueToPayment())
+      return utils
+    }
+
+    beforeEach(() => {
+      stripe.instance.confirmPayNowPayment.mockReset()
+      stripe.instance.confirmPayNowPayment.mockResolvedValue({ paymentIntent: QR_INTENT })
+      stripe.instance.retrievePaymentIntent.mockReset()
+      stripe.instance.retrievePaymentIntent.mockResolvedValue({ paymentIntent: QR_INTENT })
     })
-    const { user } = renderPage()
-    const hint = "On your phone? If saving the QR doesn't work, take a screenshot of it instead."
 
-    await user.click(await screen.findByRole('button', { name: 'Book' }))
-    expect(paynowRail()).toHaveAttribute('aria-checked', 'true')
-    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    it('shows the QR straight after the pay button, without the Stripe form', async () => {
+      await openPayNow()
 
-    await user.click(continueToPayment())
-    expect(await screen.findByText(hint)).toBeInTheDocument()
-  })
-
-  it('does not show the PayNow screenshot note when paying by card', async () => {
-    givenSignedIn()
-    supabase.functions.invoke.mockResolvedValue({
-      data: { clientSecret: 'cs_test_1', booking_id: 'booking-1', total_amount: 5100 },
-      error: null,
+      expect(await screen.findByRole('img', { name: 'PayNow QR code' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Pay $49.47 with PayNow' })).toBeInTheDocument()
+      expect(screen.queryByTestId('payment-element')).not.toBeInTheDocument()
+      expect(stripe.instance.confirmPayment).not.toHaveBeenCalled()
     })
-    const { user } = renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Book' }))
-    await user.click(screen.getByRole('radio', { name: /^Card/ }))
-    await user.click(continueToPayment())
+    it('goes to the dashboard once Stripe says it is paid', async () => {
+      stripe.instance.confirmPayNowPayment.mockResolvedValue({ paymentIntent: { status: 'succeeded' } })
+      const { currentPath, currentSearch } = await openPayNow()
 
-    await waitFor(() => expect(supabase.functions.invoke).toHaveBeenCalledOnce())
-    expect(await screen.findByText(/^Total:/)).toBeInTheDocument()
-    expect(screen.queryByText(/take a screenshot of it instead/)).not.toBeInTheDocument()
+      await waitFor(() => expect(currentPath()).toBe('/dashboard'))
+      expect(currentSearch()).toBe('?booking=booking-1&payment=succeeded')
+    })
+
+    it('closes the PayNow payment, then goes back to checkout with card picked', async () => {
+      const { user } = await openPayNow()
+      await user.click(await screen.findByRole('button', { name: 'Pay by card instead' }))
+
+      await waitFor(() => expect(continueToPayment()).toHaveTextContent('by card'))
+      expect(supabase.functions.invoke).toHaveBeenCalledWith(
+        'abandon-checkout',
+        expect.objectContaining({ body: { booking_id: 'booking-1' } }),
+      )
+    })
+
+    it('never offers a card payment when the PayNow one already went through', async () => {
+      const { user, currentPath, currentSearch } = await openPayNow({
+        abandon: { data: { abandoned: false, reason: 'payment_succeeded' }, error: null },
+      })
+      await user.click(await screen.findByRole('button', { name: 'Pay by card instead' }))
+
+      await waitFor(() => expect(currentPath()).toBe('/dashboard'))
+      expect(currentSearch()).toBe('?booking=booking-1&payment=processing')
+    })
+
+    it('stays on the QR when the PayNow payment could not be closed', async () => {
+      const { user } = await openPayNow({ abandon: { data: null, error: new Error('offline') } })
+      await user.click(await screen.findByRole('button', { name: 'Pay by card instead' }))
+
+      expect(await screen.findByText("That didn't work. Please try again.")).toBeInTheDocument()
+      expect(screen.getByRole('img', { name: 'PayNow QR code' })).toBeInTheDocument()
+    })
+
+    it('closes the booking when the checkout timed out, and starts again', async () => {
+      stripe.instance.confirmPayNowPayment.mockResolvedValue({
+        error: { payment_intent: { status: 'canceled' } },
+      })
+      const { user } = await openPayNow()
+
+      expect(await screen.findByText(/This checkout timed out/)).toBeInTheDocument()
+      expect(supabase.functions.invoke).toHaveBeenCalledWith('abandon-checkout', expect.anything())
+      await user.click(screen.getByRole('button', { name: 'Start again' }))
+      expect(continueToPayment()).toBeInTheDocument()
+    })
   })
 
   it('disables PayNow when the session is more than 80 days away', async () => {
@@ -1987,7 +2052,7 @@ describe('ListingDetail checkout', () => {
     await user.click(screen.getByRole('button', { name: /^Pay \$/ }))
 
     expect(await screen.findByRole('heading', { name: 'Confirming your payment' })).toBeInTheDocument()
-    expect(screen.getByText(/PayNow and card payments both go through Stripe/)).toBeInTheDocument()
+    expect(screen.getByText(/Your payment goes through Stripe/)).toBeInTheDocument()
     release()
   })
 

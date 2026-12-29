@@ -48,6 +48,7 @@ import {
   pickedAddonLines,
 } from '../lib/bookingAddons'
 import CheckoutAddons from '../components/CheckoutAddons'
+import PayNowPanel from '../components/PayNowPanel'
 import { bookingClosedMessage, bookingCutoffHours, isBookingClosed } from '../lib/bookingCutoff'
 import { shouldBringCheckoutIntoView } from '../lib/checkoutScroll'
 import { formatDuration } from '../lib/duration'
@@ -125,12 +126,8 @@ function visibleAreaLabel(revealedAddress, area) {
   return ''
 }
 
-// Stripe's PayNow pop-up has a "Save image" button that can fail on iPhone
-// Safari (3 Nov 2026). Its pop-up can't be changed, so say it on the payment
-// step, after the guest has chosen PayNow (not on the busier checkout page).
-const PAYNOW_SCREENSHOT_HINT = "On your phone? If saving the QR doesn't work, take a screenshot of it instead."
-
-function CheckoutForm({ totalAmount, bookingId, rail, onSuccess, onPaymentFailed }) {
+// Card payments. PayNow has its own step, PayNowPanel.
+function CheckoutForm({ totalAmount, bookingId, onSuccess, onPaymentFailed }) {
   const stripe = useStripe()
   const elements = useElements()
   const [error, setError] = useState('')
@@ -175,7 +172,7 @@ function CheckoutForm({ totalAmount, bookingId, rail, onSuccess, onPaymentFailed
         <div className="payment-form-wrap__wait">
           <WaitingState
             title="Confirming your payment"
-            message="PayNow and card payments both go through Stripe. Please keep this page open."
+            message="Your payment goes through Stripe. Please keep this page open."
           />
         </div>
       ) : null}
@@ -189,7 +186,6 @@ function CheckoutForm({ totalAmount, bookingId, rail, onSuccess, onPaymentFailed
           Total: <FormattedPrice cents={totalAmount} />
         </p>
         <PaymentElement />
-        {rail === 'paynow' ? <p className="payment-form__hint">{PAYNOW_SCREENSHOT_HINT}</p> : null}
         {error && <p className="error-message">{error}</p>}
         <div className="payment-form__actions">
           <button type="submit" disabled={!stripe || loading} className="btn btn--primary">
@@ -624,14 +620,36 @@ export default function ListingDetail() {
   }
 
   async function abandonUnpaidCheckout(id) {
-    if (!id) return
+    if (!id) return null
     const {
       data: { session },
     } = await supabase.auth.getSession()
-    await supabase.functions.invoke('abandon-checkout', {
+    return supabase.functions.invoke('abandon-checkout', {
       body: { booking_id: id },
       headers: { Authorization: `Bearer ${session?.access_token}` },
     })
+  }
+
+  // Back to "Confirm and pay" with the guests, extras and code still picked.
+  function returnToCheckout() {
+    setClientSecret(null)
+    setBookingId(null)
+    setTotalAmount(null)
+  }
+
+  // Close the PayNow payment before a card one can start, so a guest who has
+  // already scanned the QR is never charged twice.
+  async function switchPayNowToCard() {
+    const { data, error: fnError } = (await abandonUnpaidCheckout(bookingId).catch(() => null)) ?? {}
+    if (fnError || !data || data.error) return false
+    if (!data.abandoned) {
+      // Paid, or no longer waiting to be paid. The dashboard shows which.
+      handlePaymentSuccess('processing')
+      return true
+    }
+    setCheckoutRail('card')
+    returnToCheckout()
+    return true
   }
 
   function cancelPayment() {
@@ -1563,12 +1581,22 @@ export default function ListingDetail() {
                 </p>
               </div>
             </>
+          ) : checkoutRail === 'paynow' ? (
+            <PayNowPanel
+              key={clientSecret}
+              stripePromise={stripePromise}
+              clientSecret={clientSecret}
+              totalAmount={totalAmount}
+              onPaid={handlePaymentSuccess}
+              onTimedOut={() => void abandonUnpaidCheckout(bookingId)}
+              onPayByCard={switchPayNowToCard}
+              onStartAgain={returnToCheckout}
+            />
           ) : (
             <Elements stripe={stripePromise} options={{ clientSecret }}>
               <CheckoutForm
                 totalAmount={totalAmount}
                 bookingId={bookingId}
-                rail={checkoutRail}
                 onSuccess={handlePaymentSuccess}
                 onPaymentFailed={() => void abandonUnpaidCheckout(bookingId)}
               />
