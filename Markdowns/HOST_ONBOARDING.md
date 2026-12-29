@@ -157,7 +157,7 @@ Add **How to find me** if the pin is not enough: lift, unit, which door, what to
 
 **Bookings close** a set time before each session: 3 hours (the default), 6, 12, 24 or 48. Pick longer if you need time to buy materials or prepare add-ons. Guests still see those times, marked Booking closed.
 
-In Settings you can add an optional **day-of contact number** and turn on sharing. Confirmed guests then get Call and WhatsApp from 24 hours before until the session ends, only for finding you or last-minute logistics. You can leave it off.
+In Settings you can add an optional **contact number for the day** and turn on **Share with confirmed guests**. Confirmed guests then get Call and WhatsApp from 24 hours before until the session ends, only for finding you or last-minute logistics. You can leave it off.
 
 If you are hosting at home, think about whether you are comfortable with that. A public or bookable venue is fine, and often easier. Follow your condo, landlord or venue rules, and keep noise and crowding considerate of neighbours.
 

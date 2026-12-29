@@ -13,6 +13,14 @@ export function dayOfPhoneLocal(value) {
   return stored ? stored.slice(3) : ''
 }
 
+/** "9123 4567" for the settings field. Unfinished numbers keep what was typed. */
+export function formatDayOfPhone(value) {
+  const raw = String(value ?? '').trim()
+  const digits = dayOfPhoneLocal(raw) || raw.replace(/\D/g, '')
+  if (!digits) return raw
+  return digits.length > 4 ? `${digits.slice(0, 4)} ${digits.slice(4)}` : digits
+}
+
 export function telHref(value) {
   const stored = parseDayOfPhone(value)
   return stored ? `tel:${stored}` : ''
@@ -30,11 +38,12 @@ export function isDayOfContactWindow(startsAt, durationMins, now = Date.now()) {
   return now >= start - 24 * 60 * 60 * 1000 && now <= start + minutes * 60 * 1000
 }
 
-export function dayOfPhoneError(value, { required = false } = {}) {
+/** The number is optional, so an empty field is fine. */
+export function dayOfPhoneError(value) {
   const raw = String(value ?? '').trim()
-  if (!raw) return required ? 'Enter an 8-digit Singapore number.' : ''
-  if (!parseDayOfPhone(raw)) {
+  if (!raw || parseDayOfPhone(raw)) return ''
+  if (raw.replace(/\D/g, '').length === 8) {
     return 'Use an 8-digit Singapore number starting with 3, 6, 8 or 9.'
   }
-  return ''
+  return 'Enter an 8-digit Singapore number.'
 }
