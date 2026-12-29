@@ -100,7 +100,7 @@ Details and reasons are in DECISIONS.md under the same dates.
 - **Review form matches the canvas** (#240): "Leave a review" on the Bookings list opens `/bookings/:id#review`; outlined empty stars; one "Post review" button.
 - **Emails send from `hello@trykai.sg`** (#241), so replies from guests and hosts reach the team. Supabase Auth emails stay `no-reply@`.
 - **Telegram in-app browser** (#242): a cream band above the fixed nav. Removed 9 November (#263): it could not cover Telegram's own header.
-- **PayNow stays on Stripe's pop-up** (#243 reverted by #244). An own QR panel was built and tested on iPhone: worse (extra tap, and Save QR could not use the share sheet because Stripe's QR image host blocks our fetch, so it opened the bare PNG on qr.stripe.com). Only a short "take a screenshot" line on the PayNow payment step remains; Stripe's pop-up already gives similar advice.
+- **PayNow QR is on our own checkout** (30 December 2026), drawn on the phone so it saves as a PNG. This replaces Stripe's pop-up. The first try (#243, reverted by #244) failed because it fetched Stripe's picture, which Stripe blocks. This one draws the QR from the text Stripe sends. See DECISIONS, 2026-12-30.
 - **Two-way reviews** (#246, `00048`, `00049`): reached production 7 November, see above.
 
 ## Shipped 26 October to 1 November
