@@ -1011,7 +1011,7 @@ describe('ListingDetail sessions', () => {
     const bounded = supabase.__calls('sessions', 'select').filter((call) =>
       call.chain.some((step) => step.method === 'limit')
     )
-    expect(bounded).toHaveLength(2)
+    expect(bounded).toHaveLength(3)
   })
 
   it('says when a month between the first and last session has nothing', async () => {
@@ -2446,6 +2446,25 @@ describe('ListingDetail booking cutoff', () => {
     expect(screen.getAllByRole('button', { name: 'Book' })).toHaveLength(1)
     expect(screen.queryByText('Booking closed')).not.toBeInTheDocument()
     expect(screen.queryByText('8 spots')).not.toBeInTheDocument()
+  })
+
+  it('opens on next month when the only date left this month is inside the cutoff', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-29T09:00:00Z'))
+    try {
+      givenListing(makeListing({ booking_cutoff_hours: 48, users: { stripe_payouts_enabled: true } }))
+      givenSessions([
+        makeSession({ id: 'session-soon', starts_at: hoursFromNow(24), spots_remaining: 8 }),
+        makeSession({ id: 'session-later', starts_at: hoursFromNow(72), spots_remaining: 4 }),
+      ])
+      givenReviews([])
+      renderPage()
+
+      expect(await screen.findByRole('button', { name: 'Book' })).toBeEnabled()
+      expect(screen.getByText('January 2027')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('still shows the host their own session inside the cutoff as Booking closed', async () => {
