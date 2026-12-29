@@ -1,3 +1,4 @@
+import { upcomingSessions } from './browseFilters'
 import { singaporeDateKey } from './sessionCalendar'
 
 /** True only when the embed says the host can take payments. */
@@ -17,13 +18,6 @@ export function listingsForGuestBrowse(listings) {
   )
 }
 
-function upcomingStartTimes(listing, nowMs) {
-  return (listing.sessions ?? [])
-    .filter((session) => session?.status === 'open')
-    .map((session) => new Date(session.starts_at).getTime())
-    .filter((startMs) => Number.isFinite(startMs) && startMs > nowMs)
-}
-
 function compareBrowseRank(a, b) {
   if (a.nextDateKey !== b.nextDateKey) {
     if (a.nextDateKey === null) return 1
@@ -38,20 +32,18 @@ function compareBrowseRank(a, b) {
  *   1. Soonest upcoming session, compared by Singapore calendar day.
  *   2. On the same day, more upcoming sessions first.
  *   3. Listings with no upcoming sessions last.
- * Only open sessions that have not started count. Ties keep the incoming order,
- * which the home query supplies newest-listing-first.
+ * Only open sessions still taking bookings count: one inside the host's notice
+ * period does not. Ties keep the incoming order, which the home query supplies
+ * newest-listing-first.
  */
 export function sortListingsForBrowse(listings, now = new Date()) {
-  const nowMs = now.getTime()
   return listings
     .map((listing) => {
-      const startTimes = upcomingStartTimes(listing, nowMs)
+      const open = upcomingSessions(listing, now).filter((session) => session.status === 'open')
       return {
         listing,
-        nextDateKey: startTimes.length
-          ? singaporeDateKey(Math.min(...startTimes))
-          : null,
-        upcomingCount: startTimes.length,
+        nextDateKey: open.length ? singaporeDateKey(open[0].starts_at) : null,
+        upcomingCount: open.length,
       }
     })
     .sort(compareBrowseRank)

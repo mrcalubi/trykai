@@ -8,9 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Home from './Home'
 import { supabase } from '../lib/supabase'
 import { PAGE_LOAD_ERROR } from '../lib/pageLoad'
+import { formatSessionDay } from '../lib/sessionDate'
 import { BROWSE_CACHE_TTL_MS, clearBrowseCache, writeBrowseCache } from '../lib/browseCache'
 import { renderWithDataRouter, renderWithRouter } from '../test/render'
-import { makeListing, makeSession } from '../test/fixtures'
+import { hoursFromNow, makeListing, makeSession } from '../test/fixtures'
 
 vi.mock('../lib/supabase')
 
@@ -333,6 +334,25 @@ describe('Home listing order', () => {
     await screen.findByText('Latte art')
 
     expect(listingTitles()).toEqual(['Pottery hour', 'Boxing basics', 'Latte art', 'Knife skills'])
+  })
+
+  it('puts a listing last, with no date, once bookings for its only session close', async () => {
+    const closed = {
+      ...POTTERY,
+      booking_cutoff_hours: 48,
+      sessions: [makeSession({ starts_at: hoursFromNow(30) })],
+    }
+    const open = { ...LATTE, sessions: [makeSession({ starts_at: hoursFromNow(96) })] }
+    givenListings([closed, open])
+    renderWithRouter(<Home />)
+    await screen.findByText('Latte art')
+
+    expect(listingTitles()).toEqual(['Latte art', 'Pottery hour'])
+    const card = screen.getByRole('heading', { name: 'Pottery hour' }).closest('a')
+    expect(card).toHaveTextContent('Bedok')
+    expect(card).not.toHaveTextContent(formatSessionDay(closed.sessions[0].starts_at))
+    // The mocked rows ignore the select, so check the column is asked for.
+    expect(supabase.__lastCall('listings', 'select').chain[0].args[0]).toMatch(/booking_cutoff_hours/)
   })
 
   it('keeps that order inside a filtered grid', async () => {

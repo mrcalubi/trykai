@@ -53,6 +53,12 @@ describe('hasSessionThisWeekend', () => {
     ).toBe(false)
   })
 
+  it('ignores a weekend session whose bookings have closed', () => {
+    const listing = { ...listingWith('2026-10-24T09:00:00.000Z'), booking_cutoff_hours: 48 }
+    expect(hasSessionThisWeekend(listing, WEDNESDAY)).toBe(true)
+    expect(hasSessionThisWeekend(listing, SATURDAY)).toBe(false)
+  })
+
   it('handles a listing with no sessions', () => {
     expect(hasSessionThisWeekend({}, WEDNESDAY)).toBe(false)
   })
@@ -82,6 +88,20 @@ describe('nextSessionLabel', () => {
 
   it('is empty without an upcoming session', () => {
     expect(nextSessionLabel(listingWith('2026-10-20T02:00:00.000Z'), WEDNESDAY)).toBe('')
+  })
+
+  it('skips a date once its bookings close, and is empty when none are left', () => {
+    const closed = '2026-10-22T04:00:00.000Z'
+    const later = '2026-10-31T02:00:00.000Z'
+    const cutoff = { booking_cutoff_hours: 48 }
+    expect(nextSessionLabel({ ...listingWith(closed, later), ...cutoff }, WEDNESDAY)).toBe('Sat, 31 Oct')
+    expect(nextSessionLabel({ ...listingWith(closed), ...cutoff }, WEDNESDAY)).toBe('')
+  })
+
+  it('closes exactly at the notice period, like checkout does', () => {
+    const listing = { ...listingWith('2026-10-23T04:00:00.000Z'), booking_cutoff_hours: 48 }
+    expect(nextSessionLabel(listing, new Date(WEDNESDAY.getTime() - 1))).toBe('Fri, 23 Oct')
+    expect(nextSessionLabel(listing, WEDNESDAY)).toBe('')
   })
 })
 

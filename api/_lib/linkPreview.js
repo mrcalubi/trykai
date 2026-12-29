@@ -118,6 +118,22 @@ export function withLocationAreas(listing, sessions, locations) {
   }
 }
 
+// Mirrors BOOKING_CUTOFF_HOURS and DEFAULT_BOOKING_CUTOFF_HOURS in _shared/booking.ts.
+const BOOKING_CUTOFF_HOURS = [3, 6, 12, 24, 48]
+const DEFAULT_BOOKING_CUTOFF_HOURS = 3
+
+/**
+ * Sessions still taking bookings: the ones inside the host's notice period are
+ * left out, as on the listing page. A copy of isBookingClosed, parity-tested
+ * in src/lib/linkPreview.test.js.
+ */
+export function sessionsTakingBookings(sessions, cutoffHours, now = Date.now()) {
+  const hours = BOOKING_CUTOFF_HOURS.includes(Number(cutoffHours))
+    ? Number(cutoffHours)
+    : DEFAULT_BOOKING_CUTOFF_HOURS
+  return sessions.filter((session) => now < Date.parse(session.starts_at) - hours * 60 * 60 * 1000)
+}
+
 /** "S$28 per person · Tiong Bahru". Area is left off when the listing has none. */
 export function listingPreviewDescription(listing) {
   const price = formatDollars(cardPriceForOneGuestCents(listing.price_per_person))
