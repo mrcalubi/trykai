@@ -951,3 +951,12 @@ The words live in their own table, not on `listings`, so guests can't read them 
 - **They can be turned off, unlike booking emails and reminders.** Each email has the one-tap link at the very bottom, under Terms and Privacy, which turns off nudges and offers together, on email and Telegram. A host who never ticked the offers box at sign-up still gets nudges, because this is about their own class, not an offer; a host who has actively said no (the link or the Settings switch) does not.
 - **Not a push notification.** Settings promises push for messages, so using it here means changing that promise first.
 - Not covered: a host who has never had a date, and anyone who ran out more than 10 days before this shipped.
+
+**2026-12-29: One refund per cancelled booking, and a declined card no longer cancels the booking.** Two payment bugs found while checking the app against a list of common attacks. Both were on production.
+- **Refunds could be multiplied.** `cancel-booking` refunded first and marked the booking cancelled after, so several cancel requests sent at once could each refund. Now every cancel of a booking shares one Stripe idempotency key, and only the request that actually cancels it gives the spots back, emails and counts for a strike.
+- **Refund first is kept on purpose.** Marking the booking cancelled first would also stop the repeats, but a crash in between would leave a guest cancelled and not refunded.
+- **The amount is not part of the key.** If the refund tier changes between two requests, Stripe refuses the second one instead of paying both.
+- **A declined card used to cancel the booking while the form still said to try again.** Paying with a second card then charged the guest and gave them no booking and no refund. The booking now stays open, so the second card pays for it.
+- **Unpaid checkouts close after 2 hours.** Failed payments used to be what cleared most of them, and an unpaid checkout stops a host changing or removing that date. The hourly payout job now closes them, which also covers guests who close the tab (those stayed open for good before). A guest who comes back later sees "This checkout timed out".
+- **If money still lands on a cancelled booking, it goes straight back** and ops gets an email. We refund rather than bring the booking back, because the date may have moved or the promo code may have been used since.
+- Not covered: guests this already happened to. Look in Stripe for succeeded payments with an earlier failed attempt and no confirmed booking.

@@ -2098,6 +2098,43 @@ describe('ListingDetail checkout', () => {
     expect(currentPath()).toBe('/listings/listing-1')
   })
 
+  it('leaves the booking open after a decline, so another card on the same form pays for it', async () => {
+    stripe.instance.confirmPayment.mockResolvedValueOnce({
+      error: { message: 'Your card was declined.', payment_intent: { status: 'requires_payment_method' } },
+    })
+    const { user, currentPath } = await openCheckout()
+
+    await user.click(screen.getByRole('button', { name: /^Pay \$/ }))
+    expect(await screen.findByText('Your card was declined.')).toBeInTheDocument()
+    expect(supabase.functions.invoke).not.toHaveBeenCalledWith('abandon-checkout', expect.anything())
+
+    await user.click(screen.getByRole('button', { name: /^Pay \$/ }))
+    await waitFor(() => expect(currentPath()).toBe('/dashboard'))
+    expect(stripe.instance.confirmPayment).toHaveBeenCalledTimes(2)
+  })
+
+  it('says a checkout left open too long timed out, and closes it', async () => {
+    stripe.instance.confirmPayment.mockResolvedValue({
+      error: {
+        message: 'You cannot confirm this PaymentIntent because it has a status of canceled.',
+        payment_intent: { status: 'canceled' },
+      },
+    })
+    const { user } = await openCheckout()
+
+    await user.click(screen.getByRole('button', { name: /^Pay \$/ }))
+
+    expect(
+      await screen.findByText('This checkout timed out. You have not been charged. Tap Cancel and book again.'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(supabase.functions.invoke).toHaveBeenCalledWith(
+        'abandon-checkout',
+        expect.objectContaining({ body: { booking_id: 'booking-1' } }),
+      ),
+    )
+  })
+
   it('closes the payment panel when the guest backs out', async () => {
     const { user } = await openCheckout()
 

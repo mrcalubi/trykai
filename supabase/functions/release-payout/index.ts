@@ -9,6 +9,7 @@ import {
   type PayoutCandidate,
   type PayoutSkipReason,
 } from '../_shared/payouts.ts'
+import { releaseLeftCheckouts } from '../_shared/unpaidCheckouts.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
   apiVersion: '2023-10-16',
@@ -165,8 +166,11 @@ Deno.serve(async (req) => {
       failed,
       skipped,
     })
-    console.log('release-payout', JSON.stringify(summary))
-    return jsonResponse(summary)
+    // After the payouts, so it can never delay one. It does not throw.
+    const unpaidCheckoutsClosed = await releaseLeftCheckouts({ admin, stripe })
+    const report = { ...summary, unpaid_checkouts_closed: unpaidCheckoutsClosed }
+    console.log('release-payout', JSON.stringify(report))
+    return jsonResponse(report)
   } catch (err) {
     const message = errorMessage(err)
     console.error('release-payout failed', message)
