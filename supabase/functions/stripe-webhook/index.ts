@@ -53,6 +53,11 @@ import {
   type StripeDisputeLike,
 } from '../_shared/chargebacks.ts'
 import { recordMoneyEvent } from '../_shared/money-events.ts'
+import {
+  isPaymentForUnpaidCancelled,
+  latePaymentRefundedEmail,
+  refundLatePayment,
+} from '../_shared/unpaidCheckouts.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
   apiVersion: '2023-10-16',
@@ -88,6 +93,10 @@ async function confirmSucceededPayment(paymentIntent: {
       addons_amount,
       addon_note,
       payment_rail,
+      refund_amount,
+      stripe_refund_id,
+      stripe_charge_id,
+      host_payout_amount,
       guest_id,
       session_id,
       sessions (
@@ -130,6 +139,23 @@ async function confirmSucceededPayment(paymentIntent: {
   }
 
   if (booking.status === 'confirmed') return
+  if (isPaymentForUnpaidCancelled(booking)) {
+    const refundId = await refundLatePayment({
+      admin,
+      stripe,
+      booking,
+      paymentIntentId: paymentIntent.id,
+      chargeId: chargeIdFromPaymentIntent(paymentIntent),
+    })
+    console.error('webhook: refunded a payment for a cancelled checkout', booking.id, refundId)
+    const { data: guest } = await admin.from('users').select('email').eq('id', booking.guest_id).maybeSingle()
+    await sendResendEmail({
+      apiKey: Deno.env.get('RESEND_API_KEY'),
+      to: opsEmail(),
+      ...latePaymentRefundedEmail({ booking, refundId, guestEmail: guest?.email ?? null }),
+    })
+    return
+  }
   if (booking.status !== 'pending') return
 
   const session = asRecord(booking.sessions)

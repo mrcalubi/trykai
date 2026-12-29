@@ -5,8 +5,8 @@ import {
   hostPayoutAfterGuestCancel,
   refundAmountForCancel,
   shouldEmailCancellation,
-  spotsToRestore,
 } from '../_shared/booking.ts'
+import { cancelOneBooking } from '../_shared/cancelBooking.ts'
 import {
   bookingReference,
   formatReminderSessionDate,
@@ -31,108 +31,6 @@ function adminClient() {
     Deno.env.get('SUPABASE_URL') ?? '',
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   )
-}
-
-async function reversePayment(
-  booking: {
-    status: string
-    stripe_payment_id: string | null
-    total_amount: number
-  },
-  refundAmount: number,
-): Promise<string | null> {
-  if (!booking.stripe_payment_id) return null
-
-  if (booking.status === 'pending') {
-    try {
-      await stripe.paymentIntents.cancel(booking.stripe_payment_id)
-      return null
-    } catch {
-      if (booking.total_amount > 0) {
-        const refund = await stripe.refunds.create({
-          payment_intent: booking.stripe_payment_id,
-        })
-        return refund.id
-      }
-      return null
-    }
-  }
-
-  if (refundAmount > 0) {
-    const refund = await stripe.refunds.create({
-      payment_intent: booking.stripe_payment_id,
-      amount: refundAmount,
-    })
-    return refund.id
-  }
-
-  return null
-}
-
-async function cancelOneBooking(
-  admin: ReturnType<typeof adminClient>,
-  booking: {
-    id: string
-    status: string
-    guests_count: number
-    total_amount: number
-    platform_fee: number | null
-    stripe_payment_id: string | null
-    session_id: string
-    sessions?: { starts_at: string; spots_remaining: number }
-  },
-  cancelledBy: 'guest' | 'host',
-  refundAmount: number,
-) {
-  if (booking.status !== 'pending' && booking.status !== 'confirmed') {
-    return { error: 'Booking cannot be cancelled' }
-  }
-
-  const stripeRefundId = await reversePayment(booking, refundAmount)
-  const restore = spotsToRestore(booking.status, booking.guests_count)
-
-  const { error: bookingError } = await admin
-    .from('bookings')
-    .update({
-      status: 'cancelled',
-      cancelled_by: cancelledBy,
-      cancelled_at: new Date().toISOString(),
-      refund_amount: stripeRefundId && booking.status === 'pending' ? booking.total_amount : refundAmount,
-      stripe_refund_id: stripeRefundId,
-    })
-    .eq('id', booking.id)
-    .in('status', ['pending', 'confirmed'])
-
-  if (bookingError) return { error: bookingError.message }
-
-  console.log('cancel-booking wrote', {
-    booking_id: booking.id,
-    cancelled_by: cancelledBy,
-    refund_amount: stripeRefundId && booking.status === 'pending' ? booking.total_amount : refundAmount,
-    stripe_refund_id: stripeRefundId,
-    spots_restored: restore,
-  })
-
-  if (restore > 0) {
-    const { data: session, error: sessionError } = await admin
-      .from('sessions')
-      .select('spots_remaining, spots_total, status')
-      .eq('id', booking.session_id)
-      .single()
-
-    if (sessionError) return { error: sessionError.message }
-
-    const nextSpots = session.spots_remaining + restore
-    await admin
-      .from('sessions')
-      .update({
-        spots_remaining: nextSpots,
-        status: session.status === 'full' ? 'open' : session.status,
-      })
-      .eq('id', booking.session_id)
-  }
-
-  return { ok: true, refund_amount: refundAmount }
 }
 
 async function notifyCancellation(
@@ -297,8 +195,10 @@ Deno.serve(async (req) => {
           platformFee: booking.platform_fee,
           sessionStartsAt: session.starts_at,
         })
-        const result = await cancelOneBooking(admin, { ...booking, sessions: { starts_at: session.starts_at, spots_remaining: 0 } }, 'host', refundAmount)
-        if (result.error) return jsonResponse({ error: result.error }, 500)
+        const result = await cancelOneBooking({ admin, stripe, booking, cancelledBy: 'host', refundAmount })
+        if ('error' in result) return jsonResponse({ error: result.error }, result.status ?? 500)
+        // Another request got here first and has already told the guest.
+        if (result.already_cancelled) continue
         if (shouldEmailCancellation(booking.status)) {
           await notifyCancellation(admin, {
             cancelledBy: 'host',
@@ -392,8 +292,10 @@ Deno.serve(async (req) => {
       sessionStartsAt: session.starts_at,
     })
 
-    const result = await cancelOneBooking(admin, { ...booking, sessions: session }, 'guest', refundAmount)
-    if (result.error) return jsonResponse({ error: result.error }, 500)
+    const result = await cancelOneBooking({ admin, stripe, booking, cancelledBy: 'guest', refundAmount })
+    if ('error' in result) return jsonResponse({ error: result.error }, result.status ?? 500)
+    // A second tap: the first request refunded, gave the spots back and emailed.
+    if (result.already_cancelled) return jsonResponse(result)
 
     // A pending row was never charged. Don't email a refund that does not exist.
     if (booking.status !== 'pending') {

@@ -14,7 +14,7 @@ import {
 describe('stripeEventAction', () => {
   it('routes the events the webhook actually handles', () => {
     expect(stripeEventAction('payment_intent.succeeded')).toBe('confirm')
-    expect(stripeEventAction('payment_intent.payment_failed')).toBe('cancel_pending')
+    expect(stripeEventAction('payment_intent.payment_failed')).toBe('ignore')
     expect(stripeEventAction('payment_intent.canceled')).toBe('cancel_pending')
     expect(stripeEventAction('account.updated')).toBe('sync_account')
     expect(stripeEventAction('identity.verification_session.verified')).toBe('review_identity')

@@ -761,13 +761,14 @@ The platform destination (signing secret `STRIPE_WEBHOOK_SECRET`) carries every 
 1. Open https://dashboard.stripe.com (Test mode on for staging).
 2. **Developers → Webhooks**, open the **Your account** destination whose URL is `https://YOUR_PROJECT_REF.supabase.co/functions/v1/stripe-webhook` (create it with **Add destination → Your account** if it is missing, then set its `whsec_…` as `STRIPE_WEBHOOK_SECRET`).
 3. **Edit destination → Select events.** It must listen to exactly these:
-   - `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`: confirm or cancel the booking.
+   - `payment_intent.succeeded`, `payment_intent.canceled`: confirm or cancel the booking.
+   - `payment_intent.payment_failed`: ignored since 29 December 2026, because a declined card can be retried on the same payment. Leave it ticked; it does no harm.
    - `identity.verification_session.verified`, `identity.verification_session.requires_input`: host verification outcome.
    - `charge.dispute.created`: hold the host payout and email ops (**Card chargeback** below).
    - `charge.dispute.closed`: email ops the outcome. The hold is not cleared.
    - `charge.refunded`: record refunds made in the Stripe Dashboard on the booking.
 4. Save. Adding events keeps the same signing secret, so no secret changes.
-5. Set `ADMIN_NOTIFY_EMAIL` as an Edge Function secret if ops mail should not go to the default (`calebong2002@gmail.com`). The chargeback emails and `notify-verification-pending` both use it.
+5. Set `ADMIN_NOTIFY_EMAIL` as an Edge Function secret if ops mail should not go to the default (`calebong2002@gmail.com`). The chargeback emails, the late payment email (**Refunded a late payment** below) and `notify-verification-pending` all use it.
 
 Check it in test mode with the Stripe CLI: `stripe trigger charge.dispute.created`. That makes a new test payment with no booking, so `stripe-webhook` logs should show `webhook: chargeback opened` with `outcome: 'no_booking'`, and ops should get the email.
 
@@ -793,6 +794,13 @@ The platform webhook (`STRIPE_WEBHOOK_SECRET`) receives payment and Identity eve
 Keep the existing platform destination for `payment_intent.*`, Identity, and `charge.*` events (**Platform webhook** above). Do not put those on the Connected-accounts destination.
 
 ---
+
+# Refunded a late payment
+
+Ops gets an email with the subject **Refunded a late payment** when a guest paid for a booking that had already been cancelled as unpaid. The full amount has gone back automatically and there is no booking. It should be very rare.
+
+1. Write to the guest (their address is in the email): the refund is on its way, and they can book again.
+2. In Stripe, open the refund by its `re_` number and check it says succeeded.
 
 # Host Transfers (`release-payout`)
 
@@ -932,6 +940,7 @@ Invoke-RestMethod -Method Post -Uri "https://hzgybclfvpuxkmytdoos.supabase.co/fu
 
 - `401 Unauthorized`: the `x-cron-secret` does not match `PAYOUT_CRON_SECRET`, or you used the wrong project.
 - JSON with `scanned`, `due`, `released`, `failed`, `skipped_by_reason`, `skipped`: the function ran. That is success even if `released` is `0`.
+- `unpaid_checkouts_closed`: checkouts nobody paid within 2 hours, closed at the end of the run (25 at most each time). This frees the date for the host. It never affects payouts.
 - `released` greater than 0: look in Stripe Test mode under **Payments → Transfers** (or **Balance → Transfers**) for `tr_` rows.
 
 Also open **Edge Functions → release-payout → Logs** and look for a line starting `release-payout`.

@@ -72,9 +72,9 @@ export async function constructStripeWebhookEvent<T>(options: {
 
 export function stripeEventAction(eventType: string): StripeEventAction {
   if (eventType === 'payment_intent.succeeded') return 'confirm'
-  if (eventType === 'payment_intent.payment_failed' || eventType === 'payment_intent.canceled') {
-    return 'cancel_pending'
-  }
+  // Not payment_intent.payment_failed: a declined card can be retried on the
+  // same PaymentIntent, so the booking has to stay pending (unpaidCheckouts.ts).
+  if (eventType === 'payment_intent.canceled') return 'cancel_pending'
   if (eventType === 'account.updated') return 'sync_account'
   if (
     eventType === 'identity.verification_session.verified' ||

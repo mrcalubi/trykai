@@ -1011,7 +1011,7 @@ describe('ListingDetail sessions', () => {
     const bounded = supabase.__calls('sessions', 'select').filter((call) =>
       call.chain.some((step) => step.method === 'limit')
     )
-    expect(bounded).toHaveLength(2)
+    expect(bounded).toHaveLength(3)
   })
 
   it('says when a month between the first and last session has nothing', async () => {
@@ -2098,6 +2098,43 @@ describe('ListingDetail checkout', () => {
     expect(currentPath()).toBe('/listings/listing-1')
   })
 
+  it('leaves the booking open after a decline, so another card on the same form pays for it', async () => {
+    stripe.instance.confirmPayment.mockResolvedValueOnce({
+      error: { message: 'Your card was declined.', payment_intent: { status: 'requires_payment_method' } },
+    })
+    const { user, currentPath } = await openCheckout()
+
+    await user.click(screen.getByRole('button', { name: /^Pay \$/ }))
+    expect(await screen.findByText('Your card was declined.')).toBeInTheDocument()
+    expect(supabase.functions.invoke).not.toHaveBeenCalledWith('abandon-checkout', expect.anything())
+
+    await user.click(screen.getByRole('button', { name: /^Pay \$/ }))
+    await waitFor(() => expect(currentPath()).toBe('/dashboard'))
+    expect(stripe.instance.confirmPayment).toHaveBeenCalledTimes(2)
+  })
+
+  it('says a checkout left open too long timed out, and closes it', async () => {
+    stripe.instance.confirmPayment.mockResolvedValue({
+      error: {
+        message: 'You cannot confirm this PaymentIntent because it has a status of canceled.',
+        payment_intent: { status: 'canceled' },
+      },
+    })
+    const { user } = await openCheckout()
+
+    await user.click(screen.getByRole('button', { name: /^Pay \$/ }))
+
+    expect(
+      await screen.findByText('This checkout timed out. You have not been charged. Tap Cancel and book again.'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(supabase.functions.invoke).toHaveBeenCalledWith(
+        'abandon-checkout',
+        expect.objectContaining({ body: { booking_id: 'booking-1' } }),
+      ),
+    )
+  })
+
   it('closes the payment panel when the guest backs out', async () => {
     const { user } = await openCheckout()
 
@@ -2409,6 +2446,25 @@ describe('ListingDetail booking cutoff', () => {
     expect(screen.getAllByRole('button', { name: 'Book' })).toHaveLength(1)
     expect(screen.queryByText('Booking closed')).not.toBeInTheDocument()
     expect(screen.queryByText('8 spots')).not.toBeInTheDocument()
+  })
+
+  it('opens on next month when the only date left this month is inside the cutoff', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-29T09:00:00Z'))
+    try {
+      givenListing(makeListing({ booking_cutoff_hours: 48, users: { stripe_payouts_enabled: true } }))
+      givenSessions([
+        makeSession({ id: 'session-soon', starts_at: hoursFromNow(24), spots_remaining: 8 }),
+        makeSession({ id: 'session-later', starts_at: hoursFromNow(72), spots_remaining: 4 }),
+      ])
+      givenReviews([])
+      renderPage()
+
+      expect(await screen.findByRole('button', { name: 'Book' })).toBeEnabled()
+      expect(screen.getByText('January 2027')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('still shows the host their own session inside the cutoff as Booking closed', async () => {
