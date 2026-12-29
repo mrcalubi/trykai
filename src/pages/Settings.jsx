@@ -5,6 +5,7 @@ import { useAuthedUserId } from '../lib/authedUser'
 import Input from '../components/ui/Input'
 import Button from '../components/ui/Button'
 import Icon from '../components/ui/Icon'
+import DayOfContactFields from '../components/DayOfContactFields'
 import PageLoader from '../components/PageLoader'
 import Avatar from '../components/ui/Avatar'
 import PhotoCropDialog from '../components/PhotoCropDialog'
@@ -32,7 +33,7 @@ import {
 } from '../lib/profileV2'
 import { settingsDraft } from '../lib/unsavedDraft'
 import { useUnsavedChangesGuard } from '../lib/useUnsavedChangesGuard'
-import { dayOfPhoneError, dayOfPhoneLocal, parseDayOfPhone } from '../lib/dayOfPhone'
+import { dayOfPhoneError, formatDayOfPhone, parseDayOfPhone } from '../lib/dayOfPhone'
 
 const PROFILE_V2_COLUMNS =
   'banner_preset, banner_url, featured_review_id, instagram_handle, tiktok_handle'
@@ -132,8 +133,11 @@ export default function Settings() {
     setIsHost(Boolean(row.is_host))
     const hasDayOf = typeof row.share_day_of_phone === 'boolean'
     setDayOfAvailable(hasDayOf)
-    setDayOfPhone(hasDayOf ? dayOfPhoneLocal(row.day_of_phone) : '')
-    setShareDayOfPhone(hasDayOf ? Boolean(row.share_day_of_phone) : false)
+    const nextDayOfPhone = hasDayOf ? formatDayOfPhone(row.day_of_phone) : ''
+    const nextShareDayOfPhone =
+      hasDayOf && Boolean(row.share_day_of_phone) && Boolean(parseDayOfPhone(nextDayOfPhone))
+    setDayOfPhone(nextDayOfPhone)
+    setShareDayOfPhone(nextShareDayOfPhone)
     setDayOfPhoneHint('')
     setV2Available(hasV2)
     setV2(nextV2)
@@ -145,8 +149,8 @@ export default function Settings() {
         displayName: nextDisplayName,
         bio: nextBio,
         ...nextV2,
-        dayOfPhone: hasDayOf ? dayOfPhoneLocal(row.day_of_phone) : '',
-        shareDayOfPhone: hasDayOf ? Boolean(row.share_day_of_phone) : false,
+        dayOfPhone: nextDayOfPhone,
+        shareDayOfPhone: nextShareDayOfPhone,
       }),
     )
     setLoading(false)
@@ -287,9 +291,7 @@ export default function Settings() {
     if (v2Available && (nextSocialErrors.instagram || nextSocialErrors.tiktok)) return
 
     const storedPhone = parseDayOfPhone(dayOfPhone)
-    const phoneError = dayOfAvailable
-      ? dayOfPhoneError(dayOfPhone, { required: shareDayOfPhone })
-      : ''
+    const phoneError = dayOfAvailable ? dayOfPhoneError(dayOfPhone) : ''
     setDayOfPhoneHint(phoneError)
     if (phoneError) return
 
@@ -347,7 +349,7 @@ export default function Settings() {
         displayName: handle,
         bio: nextBio,
         ...nextV2,
-        dayOfPhone,
+        dayOfPhone: formatDayOfPhone(dayOfPhone),
         shareDayOfPhone,
       }),
     )
@@ -361,7 +363,7 @@ export default function Settings() {
     displayName,
     bio,
     ...v2,
-    dayOfPhone,
+    dayOfPhone: formatDayOfPhone(dayOfPhone),
     shareDayOfPhone,
   })
   const isDirty = !loading && !saving && savedDraft != null && currentDraft !== savedDraft
@@ -711,10 +713,12 @@ export default function Settings() {
             ) : null}
 
             <section className="edit-card" aria-labelledby="settings-account-heading">
-              <h2 id="settings-account-heading" className="edit-card__title">
-                Private details
-              </h2>
-              <p className="edit-card__hint">Never shown on your profile.</p>
+              <div className="edit-card__head">
+                <h2 id="settings-account-heading" className="edit-card__title">
+                  Private details
+                </h2>
+                <p className="edit-card__hint">Never shown on your profile.</p>
+              </div>
 
               <Input
                 id="settings-full-name"
@@ -726,42 +730,24 @@ export default function Settings() {
                   clearSaveFeedback()
                 }}
                 autoComplete="name"
-                hint="Private, never shown publicly."
                 error={nameError}
               />
 
               {dayOfAvailable && isHost ? (
-                <div className="settings-day-of">
-                  <Input
-                    id="settings-day-of-phone"
-                    label="Day-of contact number (optional)"
-                    type="tel"
-                    value={dayOfPhone}
-                    onChange={(event) => {
-                      setDayOfPhone(event.target.value)
-                      setDayOfPhoneHint('')
-                      clearSaveFeedback()
-                    }}
-                    autoComplete="tel"
-                    hint="8-digit Singapore number. Shown only if you turn the toggle on."
-                    error={dayOfPhoneHint}
-                  />
-                  <label className="toggle-card">
-                    <input
-                      type="checkbox"
-                      checked={shareDayOfPhone}
-                      onChange={(event) => {
-                        setShareDayOfPhone(event.target.checked)
-                        clearSaveFeedback()
-                      }}
-                    />
-                    <span className="toggle-card__copy">
-                      <span className="toggle-card__title">
-                        Show it to confirmed guests from 24 hours before until the session ends.
-                      </span>
-                    </span>
-                  </label>
-                </div>
+                <DayOfContactFields
+                  phone={dayOfPhone}
+                  onPhoneChange={(next) => {
+                    setDayOfPhone(next)
+                    if (next !== dayOfPhone) clearSaveFeedback()
+                  }}
+                  share={shareDayOfPhone}
+                  onShareChange={(next) => {
+                    setShareDayOfPhone(next)
+                    clearSaveFeedback()
+                  }}
+                  error={dayOfPhoneHint}
+                  onErrorChange={setDayOfPhoneHint}
+                />
               ) : null}
 
               <div className="settings-email">
@@ -784,9 +770,7 @@ export default function Settings() {
 
               <p className="settings-delete__copy">
                 Account deletion is not available in the app yet. To delete your account, email{' '}
-                <a href="mailto:hello@trykai.sg">hello@trykai.sg</a>. Transaction records may need
-                to be kept for dispute and tax purposes while personal data is removed, and that
-                process has not been designed.
+                <a href="mailto:hello@trykai.sg">hello@trykai.sg</a>.
               </p>
 
               <div className="settings-logout">
