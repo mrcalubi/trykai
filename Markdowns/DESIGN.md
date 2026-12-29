@@ -181,7 +181,8 @@ No photo banner and no persistent search bar for launch (unchanged): with tens o
 - **Total, all in** appears once, with "Show price breakdown" under it (guests, each extra, PayNow saving).
 - **Pay button:** "Pay $66.64 with PayNow" or "Pay $51 by card", and under it one line: "Refund minus the booking fee if you cancel 48+ hours before. By booking, you agree to the Booking terms and Cancellation Policy." On the full-screen checkout (below 1024px) the button and that line are sticky at the bottom of the checkout, not fixed, so nothing scrolls under them.
 - Not built yet: the canvas option C offer of extras on the confirmation screen ("Make it extra · Add until …"), which needs a way to take a second payment for an existing booking.
-- Choosing a method still creates the payment straight away (unchanged flow, so the server's price check runs before the guest pays). Stripe's payment form then appears with "Pay $X", pinned to the bottom of the screen on phones.
+- Choosing a method still creates the payment straight away (unchanged flow, so the server's price check runs before the guest pays). For card, Stripe's payment form then appears with "Pay $X", pinned to the bottom of the screen on phones.
+- **PayNow step:** the QR shows straight away, centred at 240px on white (scanners need the white border), with a full-width navy **Save QR** under it, one line for guests paying on the same phone, then "Pay by card instead" as a link. An expired QR shows **Get a new QR**.
 
 ### Hosting, bookings, profile, settings, auth
 Same tokens and components: raised white cards with `--shadow-sm`, display titles, tabs with a navy underline, consistent banners. Inline `style={{…}}` in pages is not allowed; add a class instead.

@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { stubAllExternalCalls } from './support/network'
+import { stubAllExternalCalls, stubStripePayNow } from './support/network'
 import {
   hoursFromNow,
   LATTE_ART,
@@ -159,6 +160,49 @@ test.describe('listing detail', () => {
       page.getByText('PayNow is available for sessions within 80 days. Please pay by card.')
     ).toBeVisible()
     await expect(page.locator('.detail-booking-card__price')).toContainText('$51')
+  })
+
+  test('shows the PayNow QR on our page and saves it as a PNG picture', async ({ page }) => {
+    await stubAllExternalCalls(
+      page,
+      {
+        listings: [LATTE_ART],
+        sessions: [OPEN_SESSION],
+        reviews: [],
+        users: [{ id: SIGNED_IN_USER.id, full_name: 'Kai Guest', avatar_url: null, is_host: false }],
+      },
+      {
+        session: makeAuthSession(),
+        functions: {
+          'create-payment-intent': { clientSecret: 'cs_e2e', booking_id: 'booking-e2e', total_amount: 4947 },
+        },
+      }
+    )
+    await stubStripePayNow(page)
+
+    await page.goto('/login')
+    await page.getByLabel('Email').fill(SIGNED_IN_USER.email)
+    await page.getByLabel('Password', { exact: true }).fill(SIGNED_IN_USER.password)
+    await page.getByRole('button', { name: 'Log in' }).click()
+    await expect(page).toHaveURL(/\/$/)
+
+    await page.goto('/listings/listing-latte')
+    await page.getByRole('button', { name: 'Book' }).click()
+    await page.getByRole('button', { name: /^Pay .* with PayNow$/ }).click()
+
+    // Drawn by us, not loaded from Stripe.
+    await expect(page.getByRole('img', { name: 'PayNow QR code' })).toHaveAttribute('src', /^data:image\/png/)
+
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save QR' }).click()
+    const download = await downloading
+    expect(download.suggestedFilename()).toBe('trykai-paynow-qr.png')
+    const file = await readFile(await download.path())
+    expect(file.subarray(1, 4).toString()).toBe('PNG')
+    // Width and height from the PNG header: square, and big enough to scan.
+    expect(file.readUInt32BE(16)).toBe(file.readUInt32BE(20))
+    expect(file.readUInt32BE(16)).toBeGreaterThan(900)
+    await expect(page.getByText(/^Saved\./)).toBeVisible()
   })
 
   test('expands a long host bio in place', async ({ page }) => {

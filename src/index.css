@@ -6053,13 +6053,6 @@ body.lightbox-open {
   gap: 16px;
 }
 
-.payment-form__hint {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
 .payment-form__total {
   display: flex;
   justify-content: space-between;
@@ -6088,6 +6081,69 @@ body.lightbox-open {
   font-size: 11px;
   text-align: center;
   color: var(--muted);
+}
+
+.paynow-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.paynow-panel__title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+/* White in every theme: scanners need the light border around the code. */
+.paynow-panel__qr {
+  display: block;
+  width: 240px;
+  height: 240px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.paynow-panel__button {
+  width: 100%;
+  min-height: 54px;
+}
+
+.paynow-panel__text,
+.paynow-panel__small {
+  margin: 0;
+  max-width: 32em;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.paynow-panel__small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.paynow-panel__card {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.paynow-panel__card:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 
 /* Phones and tablets: checkout takes the whole screen, with the pay button
