@@ -48,7 +48,7 @@ import {
   pickedAddonLines,
 } from '../lib/bookingAddons'
 import CheckoutAddons from '../components/CheckoutAddons'
-import { bookingClosedMessage, isBookingClosed } from '../lib/bookingCutoff'
+import { bookingClosedMessage, bookingCutoffHours, isBookingClosed } from '../lib/bookingCutoff'
 import { shouldBringCheckoutIntoView } from '../lib/checkoutScroll'
 import { formatDuration } from '../lib/duration'
 import { edgeFunctionErrorMessage, isPayNowTooFarAheadError } from '../lib/edgeFunctionError'
@@ -153,10 +153,16 @@ function CheckoutForm({ totalAmount, bookingId, rail, onSuccess, onPaymentFailed
 
     if (confirmError || !checkoutCanLeaveForWebhook(paymentIntent?.status)) {
       setLoading(false)
-      setError(confirmError?.message || 'Payment was not completed. You have not been charged.')
+      // Left open too long: the hourly clean-up closed this payment in Stripe.
+      const timedOut = confirmError?.payment_intent?.status === 'canceled'
+      setError(
+        timedOut
+          ? 'This checkout timed out. You have not been charged. Tap Cancel and book again.'
+          : confirmError?.message || 'Payment was not completed. You have not been charged.',
+      )
       // A declined card can be retried on this same payment. Cancelling the
       // payment sheet, or Stripe cancelling the intent, closes the checkout.
-      if (paymentIntent?.status === 'canceled') onPaymentFailed?.()
+      if (timedOut || paymentIntent?.status === 'canceled') onPaymentFailed?.()
       return
     }
 
@@ -376,9 +382,16 @@ export default function ListingDetail() {
           })
       }
 
-      const [firstSessionResult, lastSessionResult, reviewsResult, hostRatingResult, authResult] =
+      const bookableAfter = new Date(
+        Date.now() + bookingCutoffHours(listingData.booking_cutoff_hours) * 60 * 60 * 1000,
+      ).toISOString()
+      const [firstSessionResult, firstBookableResult, lastSessionResult, reviewsResult, hostRatingResult, authResult] =
         await Promise.all([
           upcomingSessions(id, 'starts_at').order('starts_at', { ascending: true }).limit(1),
+          upcomingSessions(id, 'starts_at')
+            .gt('starts_at', bookableAfter)
+            .order('starts_at', { ascending: true })
+            .limit(1),
           upcomingSessions(id, 'starts_at').order('starts_at', { ascending: false }).limit(1),
           supabase.rpc('reviews_for_listing', { p_listing_id: id }),
           listingData.host_id
@@ -391,7 +404,11 @@ export default function ListingDetail() {
       if (sessionRangeError) {
         setError(PAGE_LOAD_ERROR)
       } else {
-        const firstStart = firstSessionResult.data?.[0]?.starts_at
+        const ownListing = authResult.data?.session?.user?.id === listingData.host_id
+        // Guests don't see dates past the cutoff, so open on the month of the
+        // first one they can book. The host sees them all.
+        const firstStart =
+          (ownListing ? null : firstBookableResult.data?.[0]?.starts_at) ?? firstSessionResult.data?.[0]?.starts_at
         const lastStart = lastSessionResult.data?.[0]?.starts_at ?? firstStart
         if (firstStart) {
           const first = singaporeMonthKey(firstStart)

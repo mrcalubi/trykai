@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminPromoCodes from './AdminPromoCodes'
 import { supabase } from '../lib/supabase'
 import { renderWithRouter } from '../test/render'
@@ -42,11 +42,18 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  // The codes below end on 26 December 2026. Later than that they read Ended.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-24T04:00:00Z'))
   supabase.__reset()
   supabase.auth.getSession.mockResolvedValue({
     data: { session: makeAuthSession({ user: { id: 'admin-1' } }) },
     error: null,
   })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('AdminPromoCodes', () => {
