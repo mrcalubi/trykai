@@ -159,6 +159,7 @@ export default function Home() {
           area,
           price_per_person,
           duration_mins,
+          booking_cutoff_hours,
           category,
           photo_urls,
           created_at,

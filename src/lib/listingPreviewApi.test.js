@@ -125,6 +125,35 @@ describe('api/listing-preview', () => {
     expect(res.body).toContain('"@type":"Event"')
   })
 
+  it('leaves out sessions whose bookings have closed, and still lists ten open ones', async () => {
+    const at = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
+    const closed = Array.from({ length: 12 }, (_, i) => at(24 + i))
+    const open = Array.from({ length: 11 }, (_, i) => at(72 + i))
+    const fetchMock = routeFetch({
+      listings: () => Response.json([{ ...fullListing, booking_cutoff_hours: 48 }]),
+      sessions: (url) => {
+        const limit = Number(new URL(url).searchParams.get('limit'))
+        return Response.json(
+          [...closed, ...open]
+            .slice(0, limit)
+            .map((starts_at) => ({ starts_at, duration_mins: 90, spots_remaining: 3 })),
+        )
+      },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const res = mockRes()
+    await handler(req(), res)
+
+    const urls = fetchMock.mock.calls.map(([u]) => String(u))
+    expect(urls.find((u) => u.includes('/rest/v1/listings'))).toContain('booking_cutoff_hours')
+    for (const starts_at of closed) expect(res.body).not.toContain(starts_at)
+    for (const starts_at of open.slice(0, 10)) {
+      expect(res.body).toContain(`<time datetime="${starts_at}">`)
+      expect(res.body).toContain(`"startDate":"${starts_at}"`)
+    }
+    expect(res.body).not.toContain(open[10])
+  })
+
   it('still serves the listing when sessions and rating fail', async () => {
     vi.stubGlobal(
       'fetch',

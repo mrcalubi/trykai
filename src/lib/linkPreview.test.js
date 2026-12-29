@@ -17,10 +17,12 @@ import {
   listingSearchDescription,
   listingStructuredData,
   previewTags,
+  sessionsTakingBookings,
   spotsLabel as previewSpotsLabel,
   textExcerpt,
   withLocationAreas,
 } from '../../api/_lib/linkPreview.js'
+import { BOOKING_CUTOFF_HOURS, isBookingClosed } from './bookingCutoff'
 import { formatDuration } from './duration'
 import { spotsLabel } from './listingSpots'
 import { formatGuestFacingPrice, guestFacingPriceCents } from './pricing'
@@ -33,6 +35,20 @@ const listing = {
   photo_urls: ['https://x.supabase.co/storage/v1/object/public/listing-photos/u/cover.jpg'],
 }
 const indexHtml = readFileSync(resolve(import.meta.dirname, '../../index.html'), 'utf8')
+
+describe('sessionsTakingBookings', () => {
+  it('agrees with isBookingClosed for every notice period, to the millisecond', () => {
+    const now = Date.parse('2026-12-29T04:00:00Z')
+    for (const cutoff of [...BOOKING_CUTOFF_HOURS, undefined, null, 5]) {
+      const sessions = [...BOOKING_CUTOFF_HOURS, 0].flatMap((hours) =>
+        [-1, 0, 1].map((ms) => ({ starts_at: new Date(now + hours * 3600000 + ms).toISOString() })),
+      )
+      expect(sessionsTakingBookings(sessions, cutoff, now)).toEqual(
+        sessions.filter((session) => !isBookingClosed(session.starts_at, cutoff, now)),
+      )
+    }
+  })
+})
 
 describe('cardPriceForOneGuestCents', () => {
   it('matches the app price in cents for every price a listing can have', () => {

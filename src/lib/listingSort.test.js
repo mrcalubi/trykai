@@ -89,6 +89,28 @@ describe('sortListingsForBrowse', () => {
     ])
   })
 
+  it('ignores sessions inside the notice period of the host', () => {
+    // Tomorrow, but this host stops bookings 48 hours before.
+    const closed = {
+      ...listingWithSessions('closed', ['2026-10-06T02:00:00.000Z']),
+      booking_cutoff_hours: 48,
+    }
+    const closedThenOpen = {
+      ...listingWithSessions('closed-then-open', [
+        '2026-10-06T02:00:00.000Z',
+        '2026-10-20T02:00:00.000Z',
+      ]),
+      booking_cutoff_hours: 48,
+    }
+    const nextWeek = listingWithSessions('next-week', ['2026-10-12T02:00:00.000Z'])
+
+    expect(ids(sortListingsForBrowse([closed, closedThenOpen, nextWeek], NOW))).toEqual([
+      'next-week',
+      'closed-then-open',
+      'closed',
+    ])
+  })
+
   it('does not count started or closed sessions towards the tie-break', () => {
     const withExtras = makeListing({
       id: 'with-extras',

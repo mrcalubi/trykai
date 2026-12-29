@@ -1,3 +1,4 @@
+import { isBookingClosed } from './bookingCutoff'
 import { spotsLabel } from './listingSpots'
 import { singaporeDateKey } from './sessionCalendar'
 
@@ -249,14 +250,23 @@ export function medalHint(medals, count, { host = true, nextSessionLabel = '' } 
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export function comingUpSessions(sessions, { now = Date.now(), days = 30, limit = 3 } = {}) {
+/**
+ * The next few sessions a guest can still book. `listings` supplies each one's
+ * booking_cutoff_hours, so a date inside the host's notice period is left out.
+ */
+export function comingUpSessions(
+  sessions,
+  { now = Date.now(), days = 30, limit = 3, listings = [] } = {},
+) {
   const end = now + days * DAY_MS
+  const cutoffs = new Map((listings ?? []).map((row) => [row.id, row.booking_cutoff_hours]))
   return (sessions ?? [])
     .filter((session) => !session.status || session.status === 'open')
     .filter((session) => {
       const start = new Date(session.starts_at).getTime()
       return start > now && start <= end
     })
+    .filter((session) => !isBookingClosed(session.starts_at, cutoffs.get(session.listing_id), now))
     .filter((session) => session.spots_remaining == null || Number(session.spots_remaining) > 0)
     .slice()
     .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))

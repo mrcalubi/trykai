@@ -22,18 +22,22 @@ import {
   listingPageBody,
   listingPreviewMeta,
   listingStructuredData,
+  sessionsTakingBookings,
   withLocationAreas,
 } from './_lib/linkPreview.js'
 
 const BASE_COLUMNS = 'title,area,price_per_person,photo_urls'
 const LISTING_COLUMNS =
-  `${BASE_COLUMNS},description,category,duration_mins,max_guests,whats_provided,what_to_bring,created_at,` +
+  `${BASE_COLUMNS},description,category,duration_mins,booking_cutoff_hours,max_guests,whats_provided,what_to_bring,created_at,` +
   'host_id,users!host_id(display_name,is_id_verified)'
 const SESSION_COLUMNS = 'starts_at,duration_mins,spots_remaining,created_at'
 // 00059: which location each session runs at. Public columns only, never the address.
 const SESSION_LOCATION_COLUMNS = `${SESSION_COLUMNS},location_id`
 const LOCATION_COLUMNS = 'id,area,position,created_at'
 const MAX_SESSIONS = 10
+// Sessions load alongside the listing, before its notice period is known. Read
+// extra so dropping the closed ones still leaves up to MAX_SESSIONS.
+const SESSIONS_TO_READ = 40
 
 const FALLBACK_HTML = `<!doctype html>
 <html lang="en">
@@ -99,7 +103,7 @@ async function fetchSessions(config, id) {
   const now = encodeURIComponent(new Date().toISOString())
   const filters =
     `&listing_id=eq.${encodeURIComponent(id)}` +
-    `&status=eq.open&starts_at=gt.${now}&order=starts_at.asc&limit=${MAX_SESSIONS}`
+    `&status=eq.open&starts_at=gt.${now}&order=starts_at.asc&limit=${SESSIONS_TO_READ}`
   // A database before 00059 has no location_id: read the sessions without it.
   const rows =
     (await restGet(config, `sessions?select=${SESSION_LOCATION_COLUMNS}${filters}`)) ??
@@ -162,7 +166,11 @@ export default async function handler(req, res) {
         optional(fetchLocations(config, id), []),
       ])
       if (found === null) status = 404
-      const { listing, sessions } = withLocationAreas(found, foundSessions, locations)
+      const openSessions = sessionsTakingBookings(foundSessions, found?.booking_cutoff_hours).slice(
+        0,
+        MAX_SESSIONS,
+      )
+      const { listing, sessions } = withLocationAreas(found, openSessions, locations)
       const pageUrl = `${origin}/listings/${id}`
       const meta = listing ? listingPreviewMeta(listing, pageUrl) : null
       if (meta) {

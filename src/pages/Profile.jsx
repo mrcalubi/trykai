@@ -517,7 +517,9 @@ export default function Profile() {
         await Promise.all([
           supabase
             .from('listings')
-            .select('id, title, area, price_per_person, duration_mins, category, photo_urls')
+            .select(
+              'id, title, area, price_per_person, duration_mins, booking_cutoff_hours, category, photo_urls',
+            )
             .eq('host_id', id)
             .eq('is_active', true)
             .eq('review_status', 'approved')
@@ -671,7 +673,7 @@ export default function Profile() {
   const comingUp =
     isOwn || profile.stripe_payouts_enabled !== true
       ? []
-      : comingUpSessions(openSessions, { now: nowMs, days: COMING_UP_DAYS })
+      : comingUpSessions(openSessions, { now: nowMs, days: COMING_UP_DAYS, listings })
   const medals = isHost
     ? hostMedals({
         sessionsHeld,

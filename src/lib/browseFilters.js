@@ -1,3 +1,4 @@
+import { isBookingClosed } from './bookingCutoff'
 import { singaporeDateKey } from './sessionCalendar'
 import { formatSessionDay } from './sessionDate'
 import { guestFacingPriceCents } from './pricing'
@@ -7,10 +8,19 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** All-in price at or under which a listing counts as "Under $30". */
 export const BUDGET_LIMIT_CENTS = 3000
 
-function upcoming(listing, now) {
+/**
+ * The listing's sessions still taking bookings, soonest first. One inside the
+ * host's notice period is left out, as on the listing page, so browse never
+ * shows or sorts by a date nobody can book.
+ */
+export function upcomingSessions(listing, now = new Date()) {
   const nowMs = new Date(now).getTime()
   return (listing.sessions ?? [])
-    .filter((session) => session?.starts_at && new Date(session.starts_at).getTime() > nowMs)
+    .filter(
+      (session) =>
+        new Date(session?.starts_at ?? NaN).getTime() > nowMs &&
+        !isBookingClosed(session.starts_at, listing.booking_cutoff_hours, nowMs),
+    )
     .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
 }
 
@@ -28,7 +38,7 @@ export function weekendDateKeys(now = new Date()) {
 
 export function hasSessionThisWeekend(listing, now = new Date()) {
   const keys = weekendDateKeys(now)
-  return upcoming(listing, now).some((session) => keys.has(singaporeDateKey(session.starts_at)))
+  return upcomingSessions(listing, now).some((session) => keys.has(singaporeDateKey(session.starts_at)))
 }
 
 export function isBudgetFriendly(listing) {
@@ -37,9 +47,9 @@ export function isBudgetFriendly(listing) {
   return guestFacingPriceCents(price) <= BUDGET_LIMIT_CENTS
 }
 
-/** "Sat, 25 Oct" for the listing's soonest upcoming session, else ''. */
+/** "Sat, 25 Oct" for the listing's soonest session still taking bookings, else ''. */
 export function nextSessionLabel(listing, now = new Date()) {
-  const next = upcoming(listing, now)[0]
+  const next = upcomingSessions(listing, now)[0]
   return next ? formatSessionDay(next.starts_at, new Date(now).getTime()) : ''
 }
 

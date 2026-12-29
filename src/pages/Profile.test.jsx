@@ -1463,6 +1463,24 @@ describe('Profile card layout', () => {
     expect(supabase.__calls('bookings', 'select')).toHaveLength(0)
   })
 
+  it('leaves a session out of Coming up once its bookings close', async () => {
+    givenListings([
+      makeListing({ id: 'listing-9', title: 'Latte art', area: 'Bedok', booking_cutoff_hours: 48 }),
+    ])
+    givenSessions([
+      makeSession({ id: 'closed', listing_id: 'listing-9', starts_at: hoursFromNow(30), spots_remaining: 2 }),
+      makeSession({ id: 'open', listing_id: 'listing-9', starts_at: hoursFromNow(96), spots_remaining: 6 }),
+    ])
+    renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Coming up' })
+    const links = within(section).getAllByRole('link')
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveTextContent('6 spots')
+    // The mocked rows ignore the select, so check the column is asked for.
+    expect(supabase.__calls('listings', 'select')[0].chain[0].args[0]).toMatch(/booking_cutoff_hours/)
+  })
+
   it('hides Coming up when the host cannot take payments', async () => {
     givenProfile({
       id: HOST_ID,
