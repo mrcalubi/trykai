@@ -120,7 +120,7 @@ describe('Settings access', () => {
       screen.getByText('Tell guests a bit about yourself and what you love sharing.')
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Full name')).toHaveValue('Mei Ling')
-    expect(screen.getByText('Private, never shown publicly.')).toBeInTheDocument()
+    expect(screen.getByText('Never shown on your profile.')).toBeInTheDocument()
     expect(screen.getByLabelText('Display name')).toHaveValue('Mei')
     expect(screen.getByText('Shown on your profile and reviews.')).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toHaveValue('mei@example.com')
@@ -163,9 +163,9 @@ describe('Settings profile form', () => {
 
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Delete your account' })).not.toBeInTheDocument()
-    expect(
-      screen.getByText(/Transaction records may need to be kept for dispute and tax purposes/)
-    ).toBeInTheDocument()
+    expect(screen.getByText(/To delete your account, email/)).toHaveTextContent(
+      'Account deletion is not available in the app yet. To delete your account, email hello@trykai.sg.'
+    )
   })
 
   it('signs the user out and sends them home', async () => {
@@ -705,28 +705,76 @@ describe('Edit profile v2 fields', () => {
 describe('Settings day-of contact number', () => {
   it('hides the field from guests', async () => {
     await renderSettings()
-    expect(screen.queryByLabelText('Day-of contact number (optional)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Contact number for the day')).not.toBeInTheDocument()
   })
 
   it('hides the field before the column exists', async () => {
     givenProfile({ is_host: true })
     await renderSettings()
-    expect(screen.queryByLabelText('Day-of contact number (optional)')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Contact number for the day')).not.toBeInTheDocument()
   })
 
-  it('rejects an invalid Singapore number when the host turns sharing on', async () => {
+  it('greys the switch out until there is a complete number', async () => {
+    givenProfile({ is_host: true, share_day_of_phone: false, day_of_phone: null })
+    const { user } = await renderSettings()
+    const phone = screen.getByLabelText('Contact number for the day')
+    const share = screen.getByRole('switch', { name: 'Share with confirmed guests' })
+
+    expect(share).toBeDisabled()
+    expect(share).toHaveAccessibleDescription('From 24 hours before the session until it ends.')
+
+    await user.type(phone, '91234567')
+    expect(share).toBeEnabled()
+    expect(share).not.toBeChecked()
+
+    await user.click(share)
+    expect(share).toBeChecked()
+    expect(phone).toHaveValue('9123 4567')
+  })
+
+  it('turns sharing off when the number is cleared, but not when a digit is fixed', async () => {
+    givenProfile({ is_host: true, share_day_of_phone: true, day_of_phone: '+6591234567' })
+    const { user } = await renderSettings()
+    const phone = screen.getByLabelText('Contact number for the day')
+    const share = screen.getByRole('switch', { name: 'Share with confirmed guests' })
+    expect(phone).toHaveValue('9123 4567')
+    expect(share).toBeChecked()
+
+    await user.type(phone, '{Backspace}')
+    expect(share).toBeDisabled()
+    expect(share).not.toBeChecked()
+    await user.type(phone, '8')
+    expect(share).toBeChecked()
+
+    await user.clear(phone)
+    await user.type(phone, '81234567')
+    expect(share).toBeEnabled()
+    expect(share).not.toBeChecked()
+  })
+
+  it('flags a short number after leaving the field and does not save it', async () => {
+    givenProfile({ is_host: true, share_day_of_phone: false, day_of_phone: null })
+    const { user } = await renderSettings()
+    const phone = screen.getByLabelText('Contact number for the day')
+
+    await user.type(phone, '912345')
+    expect(screen.queryByText('Enter an 8-digit Singapore number.')).not.toBeInTheDocument()
+    await user.tab()
+
+    expect(screen.getByText('Enter an 8-digit Singapore number.')).toBeInTheDocument()
+    expect(phone).toHaveValue('9123 45')
+    expect(phone).toBeInvalid()
+    expect(screen.getByRole('switch', { name: 'Share with confirmed guests' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(supabase.__calls('users', 'update')).toHaveLength(0)
+  })
+
+  it('rejects 8 digits that are not a Singapore number', async () => {
     givenProfile({ is_host: true, share_day_of_phone: false, day_of_phone: null })
     const { user } = await renderSettings()
 
-    expect(screen.getByLabelText('Day-of contact number (optional)')).toBeInTheDocument()
-    expect(
-      screen.getByText('Show it to confirmed guests from 24 hours before until the session ends.'),
-    ).toBeInTheDocument()
-
-    await user.click(
-      screen.getByLabelText('Show it to confirmed guests from 24 hours before until the session ends.'),
-    )
-    await user.type(screen.getByLabelText('Day-of contact number (optional)'), '11111111')
+    await user.type(screen.getByLabelText('Contact number for the day'), '11111111')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(
@@ -747,7 +795,7 @@ describe('Settings day-of contact number', () => {
       return { data: null, error: null }
     })
     const { user } = await renderSettings()
-    await user.type(screen.getByLabelText('Day-of contact number (optional)'), '91234567')
+    await user.type(screen.getByLabelText('Contact number for the day'), '91234567')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(updates).toBe(2))
@@ -759,9 +807,9 @@ describe('Settings day-of contact number', () => {
     givenProfile({ is_host: true, share_day_of_phone: false, day_of_phone: null })
     const { user } = await renderSettings()
 
-    await user.type(screen.getByLabelText('Day-of contact number (optional)'), '9123 4567')
+    await user.type(screen.getByLabelText('Contact number for the day'), '9123 4567')
     await user.click(
-      screen.getByLabelText('Show it to confirmed guests from 24 hours before until the session ends.'),
+      screen.getByRole('switch', { name: 'Share with confirmed guests' }),
     )
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 

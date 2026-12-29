@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dayOfPhoneError,
   dayOfPhoneLocal,
+  formatDayOfPhone,
   isDayOfContactWindow,
   parseDayOfPhone,
   telHref,
@@ -26,9 +27,19 @@ describe('day-of Singapore numbers', () => {
     expect(whatsappHref('')).toBe('')
   })
 
-  it('requires a number only when sharing is on', () => {
-    expect(dayOfPhoneError('', { required: false })).toBe('')
-    expect(dayOfPhoneError('', { required: true })).toBe('Enter an 8-digit Singapore number.')
+  it('spaces the number for the field and keeps unfinished ones', () => {
+    expect(formatDayOfPhone('+6591234567')).toBe('9123 4567')
+    expect(formatDayOfPhone('91234567')).toBe('9123 4567')
+    expect(formatDayOfPhone('912345')).toBe('9123 45')
+    expect(formatDayOfPhone('912')).toBe('912')
+    expect(formatDayOfPhone('abc')).toBe('abc')
+    expect(formatDayOfPhone(null)).toBe('')
+  })
+
+  it('allows an empty number and explains a wrong one', () => {
+    expect(dayOfPhoneError('')).toBe('')
+    expect(dayOfPhoneError('9123 45')).toBe('Enter an 8-digit Singapore number.')
+    expect(dayOfPhoneError('abc')).toBe('Enter an 8-digit Singapore number.')
     expect(dayOfPhoneError('11111111')).toBe(
       'Use an 8-digit Singapore number starting with 3, 6, 8 or 9.',
     )
