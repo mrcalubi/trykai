@@ -187,6 +187,17 @@ describe('sessions', () => {
     expect(comingUpSessions(null, { now: NOW })).toEqual([])
   })
 
+  it('leaves out sessions inside their own listing\'s notice period', () => {
+    const rows = [
+      { id: 'closed', listing_id: 'two-days', starts_at: hours(30) },
+      { id: 'open', listing_id: 'two-days', starts_at: hours(49) },
+      { id: 'other', listing_id: 'default', starts_at: hours(30) },
+      { id: 'too-soon', listing_id: 'default', starts_at: hours(2) },
+    ]
+    const listings = [{ id: 'two-days', booking_cutoff_hours: 48 }, { id: 'default' }]
+    expect(comingUpSessions(rows, { now: NOW, listings }).map((row) => row.id)).toEqual(['other', 'open'])
+  })
+
   it('words spots', () => {
     expect(spotsLine(null)).toBe('')
     expect(spotsLine(0)).toBe('')
