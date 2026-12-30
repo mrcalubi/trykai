@@ -8,8 +8,12 @@
 //   { action: 'parallel_hosts' }                         hosts with 2+ live listings
 //   { action: 'set_parallel', host_id, on }              let a host's listings run
 //                                                        at the same time (00078)
+//   { action: 'auto_dates' }                             days and times that add
+//                                                        themselves (00079)
+//   { action: 'set_auto_dates', host_id, on, weekdays, start_times, closed_dates }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { autoDatesByHost, readAutoDates } from '../_shared/autoDates.ts'
 import {
   listingApprovedHtml,
   listingApprovedSubject,
@@ -234,6 +238,34 @@ async function setParallel(adminId: string, body: Record<string, unknown>) {
   return jsonResponse({ ok: true, on: body.on, changed: data ?? 0 })
 }
 
+async function listAutoDates() {
+  const { data, error } = await adminClient().rpc('admin_auto_dates')
+  if (error) return jsonResponse({ error: error.message }, 500)
+  return jsonResponse({ hosts: autoDatesByHost(data ?? []) })
+}
+
+async function setAutoDates(adminId: string, body: Record<string, unknown>) {
+  const hostId = typeof body.host_id === 'string' ? body.host_id : ''
+  if (!UUID.test(hostId)) return jsonResponse({ error: 'host_id is required' }, 400)
+  if (typeof body.on !== 'boolean') return jsonResponse({ error: 'on must be true or false' }, 400)
+  let settings: { weekdays: number[]; times: string[]; closed: string[] } | null = null
+  if (body.on) {
+    const read = readAutoDates(body)
+    if (!read.ok) return jsonResponse({ error: read.error }, 400)
+    settings = read
+  }
+  const { data, error } = await adminClient().rpc('set_host_auto_dates', {
+    p_host_id: hostId,
+    p_on: body.on,
+    p_weekdays: settings?.weekdays ?? null,
+    p_start_times: settings?.times ?? null,
+    p_closed_dates: settings?.closed ?? null,
+  })
+  if (error) return jsonResponse({ error: error.message }, 400)
+  console.log('auto dates', JSON.stringify({ host_id: hostId, on: body.on, added: data, by: adminId }))
+  return jsonResponse({ ok: true, on: body.on, added: data ?? 0 })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return textResponse('ok')
 
@@ -246,6 +278,8 @@ Deno.serve(async (req) => {
     if (body.action === 'review') return await review(auth.userId, body)
     if (body.action === 'parallel_hosts') return await listParallelHosts()
     if (body.action === 'set_parallel') return await setParallel(auth.userId, body)
+    if (body.action === 'auto_dates') return await listAutoDates()
+    if (body.action === 'set_auto_dates') return await setAutoDates(auth.userId, body)
     return jsonResponse({ error: 'Unknown action' }, 400)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error'

@@ -972,3 +972,11 @@ The words live in their own table, not on `listings`, so guests can't read them 
 - Turning it on brings hidden dates back at once. Turning it off hides clashing dates nobody booked and leaves booked ones alone. Both take the same per-host lock as a payment.
 - Add dates says "Each listing takes its own bookings, even at the same time." for them, and stops skipping times booked on the other listing. Next up shows every listing booked at that time.
 - Rejected: splitting them into two accounts (a second ID check and payout setup, two logins). Next, separately: filling their dates automatically.
+
+**2026-12-31: Dates can add themselves, for hosts who run the same times every day (`00079`).** Bits & Beads and Charms & Links run 1:30, 3:30 and 5:30pm, seven days a week, on two listings. By hand that is about 480 dates, and six more every day. The team now sets days, start times and closed days once per host at `/admin/listings`, and each night the newest day is added so 80 days stay open (the PayNow limit).
+- **It only moves forward.** It starts after the last date already on the listing, so dates a host added and the days they left out are never touched. Each day is looked at once, so a date the host removes never comes back.
+- **Closed days go in before turning it on.** A closed day is skipped when its turn comes. One added later doesn't close a day that is already open, because someone may be about to book it: the host removes that date themselves.
+- **Only for hosts switched on under "Listings at the same time".** Same reason: a guest booking a day nobody is there means a cancellation and a strike, so it is for hosts with a team, set up by us after asking. Turning that switch off stops new dates too.
+- **Not with classes or several places yet.** Each date would need one picked.
+- "I'm keen" emails are not sent for these dates. They only go out when a host adds dates by hand.
+- Rejected: repeating dates worked out on the fly with no rows (checkout, holds, moves and reminders all need a real session), and letting every host switch it on (a solo host would forget it is running).

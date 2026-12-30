@@ -1,23 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { edgeFunctionErrorMessage } from '../lib/edgeFunctionError'
 import { parallelSwitchedLine } from '../lib/parallelListings'
+import AdminAutoDates from './AdminAutoDates'
 
 /** Which hosts can run two listings at the same time (00078). */
 export default function AdminParallelHosts({ callFunction }) {
   const [hosts, setHosts] = useState([])
+  const [autoDates, setAutoDates] = useState({})
   const [busyId, setBusyId] = useState(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
+  // Only hosts switched on here come back. Before 00079 is live, none do.
+  const loadAutoDates = useCallback(async () => {
+    const { data } = await callFunction({ action: 'auto_dates' })
+    setAutoDates(data?.hosts ?? {})
+  }, [callFunction])
+
   useEffect(() => {
     let cancelled = false
     void Promise.resolve(callFunction({ action: 'parallel_hosts' })).then(({ data }) => {
-      if (!cancelled) setHosts(data?.hosts ?? [])
+      if (cancelled) return
+      setHosts(data?.hosts ?? [])
+      if (data?.hosts?.some((host) => host.on)) void loadAutoDates()
     })
     return () => {
       cancelled = true
     }
-  }, [callFunction])
+  }, [callFunction, loadAutoDates])
 
   async function toggle(host) {
     const on = !host.on
@@ -32,6 +42,7 @@ export default function AdminParallelHosts({ callFunction }) {
     }
     setHosts((prev) => prev.map((row) => (row.id === host.id ? { ...row, on } : row)))
     setNotice(parallelSwitchedLine(host.name, on, Number(data?.changed) || 0))
+    void loadAutoDates()
   }
 
   if (hosts.length === 0) return null
@@ -65,6 +76,15 @@ export default function AdminParallelHosts({ callFunction }) {
                 onChange={() => toggle(host)}
               />
             </label>
+            {host.on && autoDates[host.id] ? (
+              <AdminAutoDates
+                hostId={host.id}
+                hostName={host.name}
+                saved={autoDates[host.id]}
+                callFunction={callFunction}
+                onSaved={loadAutoDates}
+              />
+            ) : null}
           </li>
         ))}
       </ul>
