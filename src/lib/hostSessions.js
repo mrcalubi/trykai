@@ -63,7 +63,7 @@ export function sessionTimeRange(session, listing) {
  * them all. Takes booked sessions sorted soonest first; places tie by
  * `placeRank` (location id → position), so location 1 leads.
  */
-export function nextUpSessions(bookedSessions, listing, placeRank = {}) {
+export function nextUpSessions(bookedSessions, listing, placeRank = {}, parallelListings = false) {
   const [first] = bookedSessions ?? []
   if (!first) return []
   const startsAt = (session) => new Date(session.starts_at).getTime()
@@ -73,7 +73,7 @@ export function nextUpSessions(bookedSessions, listing, placeRank = {}) {
     .filter(
       (session) =>
         session === first ||
-        (session.listing_id === first.listing_id && startsAt(session) < endsAt),
+        ((parallelListings || session.listing_id === first.listing_id) && startsAt(session) < endsAt),
     )
     .sort((a, b) => startsAt(a) - startsAt(b) || rank(a) - rank(b))
 }

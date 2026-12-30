@@ -47,16 +47,22 @@ function ViewSession({ className, href, placeName }) {
  * multi-location listing (00059) can run several places at once: each one
  * booked at that time gets its own row, named, with its own guests.
  *
- * `items`: [{ session, guestRows, note, placeName, href }], soonest first.
+ * A host whose team runs several listings at once (00078) gets the same, one
+ * row per listing.
+ *
+ * `items`: [{ session, listing, guestRows, note, placeName, href }], soonest first.
  */
 export default function HostNextUp({ items = [], listing }) {
   const [first] = items
   if (!first) return null
   const { session } = first
   const tile = sessionDateTile(session.starts_at)
-  const title = listing?.title ?? session.listings?.title ?? 'Your session'
+  const mixed = items.some((item) => item.session.listing_id !== session.listing_id)
+  const title = mixed
+    ? `${items.length} sessions booked`
+    : (listing?.title ?? session.listings?.title ?? 'Your session')
   const grouped = items.length > 1
-  const times = items.map((item) => sessionTimeRange(item.session, listing))
+  const times = items.map((item) => sessionTimeRange(item.session, item.listing ?? listing))
   const sharedTime = times.every((time) => time === times[0])
 
   return (
@@ -92,7 +98,7 @@ export default function HostNextUp({ items = [], listing }) {
                 <div className="next-up__place-info">
                   {item.placeName ? <p className="next-up__place">{item.placeName}</p> : null}
                   {sharedTime ? null : <p className="next-up__place-time">{times[index]}</p>}
-                  <GuestsLine session={item.session} listing={listing} guestRows={item.guestRows ?? []} />
+                  <GuestsLine session={item.session} listing={item.listing ?? listing} guestRows={item.guestRows ?? []} />
                   {item.note ? <p className="next-up__note">“{item.note}”</p> : null}
                 </div>
                 <ViewSession

@@ -18,6 +18,7 @@ import { hostBannerLine, hostInterestById, keenNotifiedLine, listingsWithOpenUpc
 import { acceptedLine, hostRequestsByListing, requestTimeLabel } from '../lib/dateRequests'
 import HostDateRequests from '../components/HostDateRequests'
 import { heldByTitleMap, isHeld, sharedBatchLine } from '../lib/sharedAvailability'
+import { loadParallelListings } from '../lib/parallelListings'
 import PageLoader from '../components/PageLoader'
 import WaitingState from '../components/WaitingState'
 import OverflowMenu from '../components/ui/OverflowMenu'
@@ -91,6 +92,8 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
 
   const [listings, setListings] = useState([])
   const [hostSessions, setHostSessions] = useState([])
+  // Their team can run several listings at once (00078).
+  const [parallelListings, setParallelListings] = useState(false)
   const [sessionTypeRows, setSessionTypeRows] = useState([])
   const [locationRows, setLocationRows] = useState([])
   const [classesAvailable, setClassesAvailable] = useState(false)
@@ -261,6 +264,7 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
     // Listing locations (00059); none until it is applied.
     const { rows: placeRows } = await queryListingLocations(supabase, listingIds)
     setLocationRows(placeRows)
+    setParallelListings(listingIds.length > 1 && (await loadParallelListings(supabase)))
     // 00032. Until it is applied the RPC errors; the page simply shows no banner.
     const { data: interestRows } = await supabase.rpc('host_listing_interest')
     const interest = hostInterestById(interestRows)
@@ -924,14 +928,20 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
     })
   }
   const nextUpListing = listings.find((listing) => listing.id === bookedHostSessions[0]?.listing_id)
-  const nextUpItems = nextUpSessions(bookedHostSessions, nextUpListing, placeRank).map((session) => ({
+  const nextUpRows = nextUpSessions(bookedHostSessions, nextUpListing, placeRank, parallelListings)
+  // Rows from different listings are named by listing, then by place.
+  const nextUpMixed = nextUpRows.some((session) => session.listing_id !== nextUpRows[0].listing_id)
+  const nextUpItems = nextUpRows.map((session) => ({
     session,
+    listing: listings.find((listing) => listing.id === session.listing_id),
     guestRows: guestsBySession[session.id] ?? [],
     note:
       activeBookingsOn(session)
         .map((booking) => notesByBooking[booking.id]?.note)
         .find(Boolean) ?? '',
-    placeName: locationNameById[session.location_id] ?? '',
+    placeName: [nextUpMixed ? session.listings?.title : '', locationNameById[session.location_id]]
+      .filter(Boolean)
+      .join(', '),
     href: sessionHref(session.id),
   }))
 
@@ -1277,6 +1287,7 @@ export default function Hosting({ embedded = false, onListingDeleted, onSessions
                       <AddSessionsForm
                         listing={listing}
                         existingSessions={hostSessions}
+                        parallelListings={parallelListings}
                         otherListings={listings.filter(
                           // A team listing's places never share a time with other listings.
                           (other) => other.id !== listing.id && (activeLocationsByListing[other.id]?.length ?? 0) <= 1,

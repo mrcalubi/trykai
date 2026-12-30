@@ -167,5 +167,7 @@ describe('nextUpSessions (multiple locations, 00059)', () => {
     const mine = at('2026-11-21T06:00:00Z', { id: 'mine' })
     const other = at('2026-11-21T06:00:00Z', { id: 'other', listing_id: 'l2' })
     expect(nextUpSessions([mine, other], listing).map((s) => s.id)).toEqual(['mine'])
+    // Unless their team can run both (00078).
+    expect(nextUpSessions([mine, other], listing, {}, true).map((s) => s.id)).toEqual(['mine', 'other'])
   })
 })

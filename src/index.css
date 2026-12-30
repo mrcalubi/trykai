@@ -7727,6 +7727,37 @@ body.lightbox-open {
   color: var(--text-h);
 }
 
+/* Hosts whose listings can run at the same time (/admin/listings) */
+.parallel-hosts__list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parallel-hosts__list li {
+  border-bottom: 1px solid var(--border);
+}
+
+.parallel-hosts__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.parallel-hosts__name,
+.parallel-hosts__listings {
+  display: block;
+}
+
+.parallel-hosts__listings {
+  font-size: 14px;
+  color: var(--muted);
+}
+
 /* Cancellation policy */
 .cancellation-policy {
   margin-bottom: 20px;

@@ -10,6 +10,7 @@ import { MAX_PHOTOS } from '../lib/listingPhotos'
 import { MAX_LISTING_REVIEW_NOTE_LENGTH } from '../../supabase/functions/_shared/listingReview.ts'
 import Button from '../components/ui/Button'
 import PageLoader from '../components/PageLoader'
+import AdminParallelHosts from '../components/AdminParallelHosts'
 
 function formatRequestedAt(iso) {
   if (!iso) return 'Submitted date unknown'
@@ -272,6 +273,8 @@ export default function AdminListings() {
           ) : null}
         </>
       )}
+
+      <AdminParallelHosts callFunction={callFunction} />
     </div>
   )
 }
