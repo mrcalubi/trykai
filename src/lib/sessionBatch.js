@@ -183,6 +183,9 @@ function hasConfirmedBooking(session) {
  * Locations (00059): with `locationId`, the batch is for that place only. The
  * same listing's sessions at its other places are run by the host's team, so
  * they never clash with it, never hold it, and are not "shared".
+ *
+ * Parallel listings (00078): with `parallelListings`, the host's team runs
+ * other listings at the same time, so only this listing's sessions count.
  */
 export function previewSessionBatch({
   timesByDate,
@@ -194,6 +197,7 @@ export function previewSessionBatch({
   typeId = null,
   classNameById = {},
   locationId = null,
+  parallelListings = false,
   now = Date.now(),
 } = {}) {
   const duration = Number(durationMins)
@@ -206,6 +210,7 @@ export function previewSessionBatch({
   const existing = existingSessions.filter(
     (session) =>
       session.status !== 'cancelled' &&
+      !(parallelListings && listingId && session.listing_id !== listingId) &&
       !(
         locationId &&
         session.listing_id === listingId &&

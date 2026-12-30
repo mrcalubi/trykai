@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminListings from './AdminListings'
@@ -60,6 +61,45 @@ beforeEach(() => {
   supabase.auth.getSession.mockResolvedValue({
     data: { session: makeAuthSession({ user: { id: 'admin-1' } }) },
     error: null,
+  })
+})
+
+describe('Listings at the same time (00078)', () => {
+  it('switches a host on and says how many dates came back', async () => {
+    const calls = []
+    supabase.functions.invoke.mockImplementation(async (_name, { body }) => {
+      calls.push(body)
+      if (body.action === 'list') return { data: { listings: [] }, error: null }
+      if (body.action === 'parallel_hosts') {
+        return { data: { hosts: [{ id: 'h1', name: 'Two Brands', listings: ['Beads', 'Charms'], on: false }] }, error: null }
+      }
+      return { data: { ok: true, on: body.on, changed: 3 }, error: null }
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const toggle = await screen.findByRole('switch', { name: 'Two Brands can run listings at the same time' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText('Beads · Charms')).toBeInTheDocument()
+    await user.click(toggle)
+    expect(await screen.findByText('Two Brands can run listings at the same time. 3 dates came back.')).toBeInTheDocument()
+    expect(toggle).toBeChecked()
+    expect(calls).toContainEqual({ action: 'set_parallel', host_id: 'h1', on: true })
+  })
+
+  it('stays off when it could not save', async () => {
+    supabase.functions.invoke.mockImplementation(async (_name, { body }) => {
+      if (body.action === 'list') return { data: { listings: [] }, error: null }
+      if (body.action === 'parallel_hosts') {
+        return { data: { hosts: [{ id: 'h1', name: 'Two Brands', listings: ['Beads', 'Charms'], on: false }] }, error: null }
+      }
+      return { data: { error: 'host not found' }, error: null }
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const toggle = await screen.findByRole('switch', { name: /Two Brands/ })
+    await user.click(toggle)
+    expect(await screen.findByText('host not found')).toBeInTheDocument()
+    expect(toggle).not.toBeChecked()
   })
 })
 

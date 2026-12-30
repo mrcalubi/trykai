@@ -584,6 +584,7 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 | `00075` (delete promo codes) | Not applied | Not applied | Applied by the deploy on merge. Additive: `promo_codes.deleted_at`. |
 | `00076` (automatic welcome message) | Not applied | Not applied | Applied by the deploy on merge. Additive: `listing_welcome_messages`, `booking_messages.welcome`, `post_welcome_message` (service role); replaces `booking_thread`, `my_message_threads`, `booking_thread_status` and `message_send_allowed`. Check with `supabase/tests/welcome_message_check.sql` (staging only). |
 | `00077` (host date nudges) | Not applied | Not applied | Applied by the deploy on merge. Additive: `host_date_nudges`, `claim_host_date_nudges` (service role). Check with `supabase/tests/host_date_nudges_check.sql` (begin/rollback). |
+| `00078` (listings at the same time) | Not applied | Not applied | Applied by the deploy on merge. Additive: `host_parallel_listings`, `set_host_parallel_listings` (service role); replaces the six-argument `host_booked_overlap`. Off for everyone. Check with `supabase/tests/parallel_listings_check.sql` (staging only). |
 | `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
 
 Earlier migrations are assumed applied on both, since these build on them.
@@ -1761,3 +1762,13 @@ Run through this before soft launch. Mark every item done, not done, or blocked.
 - [ ] Creation flow is clear to a non technical host
 - [ ] Host knows what to expect after submitting verification
 - [ ] Host knows what to expect once the listing is live
+
+# Listings at the same time
+
+For a host with a team who can run two of their listings at once (Bits & Beads and Charms & Links). Off, a booking on one listing hides their others at that time.
+
+**Turn it on:** `/admin/listings`, bottom of the page, "Listings at the same time". Hosts with two or more live listings are there. Dates that were hidden by a booking come back straight away. It takes effect on whichever site you are on, so do it once on trykai.sg after the release.
+
+**Turn it off:** same switch. Dates nobody has booked are hidden again where they clash. Anything already booked stays booked, so check for two bookings at the same time first.
+
+Ask the host before turning it on: do they have someone to run each class at every time they list?

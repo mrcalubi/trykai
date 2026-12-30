@@ -119,6 +119,7 @@ export default function AddSessionsForm({
   listing,
   existingSessions,
   otherListings = [],
+  parallelListings = false,
   sessionTypes = [],
   classNameById = {},
   classesAvailable = false,
@@ -277,6 +278,7 @@ export default function AddSessionsForm({
       listingId: listing.id,
       typeId: chosenType?.id ?? null,
       classNameById,
+      parallelListings,
     }
     if (!multiPlace) return previewSessionBatch(batch)
     const removed = new Set(removedPlaceSlots)
@@ -300,6 +302,7 @@ export default function AddSessionsForm({
     listing.id,
     chosenType,
     classNameById,
+    parallelListings,
     multiPlace,
     chosenLocations,
     removedPlaceSlots,
@@ -1036,7 +1039,9 @@ export default function AddSessionsForm({
                 </label>
               ))}
               <p className="add-dates__hint">
-                {oneOther
+                {parallelListings
+                  ? 'Each listing takes its own bookings, even at the same time.'
+                  : oneOther
                   ? 'Whichever gets booked first takes the slot. The other closes, and reopens if that booking is cancelled.'
                   : 'Whichever gets booked first takes the slot. The others close, and reopen if that booking is cancelled.'}
               </p>
