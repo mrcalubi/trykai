@@ -585,6 +585,7 @@ CI can apply migrations itself. The deploy job runs `scripts/push-migrations.mjs
 | `00076` (automatic welcome message) | Not applied | Not applied | Applied by the deploy on merge. Additive: `listing_welcome_messages`, `booking_messages.welcome`, `post_welcome_message` (service role); replaces `booking_thread`, `my_message_threads`, `booking_thread_status` and `message_send_allowed`. Check with `supabase/tests/welcome_message_check.sql` (staging only). |
 | `00077` (host date nudges) | Not applied | Not applied | Applied by the deploy on merge. Additive: `host_date_nudges`, `claim_host_date_nudges` (service role). Check with `supabase/tests/host_date_nudges_check.sql` (begin/rollback). |
 | `00078` (listings at the same time) | Not applied | Not applied | Applied by the deploy on merge. Additive: `host_parallel_listings`, `set_host_parallel_listings` (service role); replaces the six-argument `host_booked_overlap`. Off for everyone. Check with `supabase/tests/parallel_listings_check.sql` (staging only). |
+| `00079` (dates that add themselves) | Not applied | Not applied | Applied by the deploy on merge. Additive: `listing_auto_dates`, `fill_auto_dates`, `set_host_auto_dates`, `admin_auto_dates` (service role) and the `fill-auto-dates-nightly` cron job. Adds nothing until a host is turned on. Check with `supabase/tests/auto_dates_check.sql` (staging only). |
 | `00069` (address until the session ends) | Not applied | Not applied | Applied by the deploy on merge, ahead of `00070_date_requests.sql`. Redefines `listing_address`, `listing_arrival_instructions` and `listing_location_details`: a guest or friend gets the address and directions only until their session ends; the host always does. No data changes. Then run `supabase/tests/address_until_session_end_check.sql` (begin/rollback). |
 
 Earlier migrations are assumed applied on both, since these build on them.
@@ -1772,3 +1773,27 @@ For a host with a team who can run two of their listings at once (Bits & Beads a
 **Turn it off:** same switch. Dates nobody has booked are hidden again where they clash. Anything already booked stays booked, so check for two bookings at the same time first.
 
 Ask the host before turning it on: do they have someone to run each class at every time they list?
+
+## Dates that add themselves
+
+For a host already switched on above who runs the same times every day. The form is under their switch at `/admin/listings`.
+
+1. Ask the host for their days, start times and closed days (public holidays, Chinese New Year). Guests can book every date this opens.
+2. Fill in the form. **Add closed days before turning it on.** A day that is already open stays open until the host removes it.
+3. Tap Turn on. Dates appear straight away, from the day after the last one already there up to 80 days ahead. After that one more day is added each night at 12:05am.
+
+**Change times or days:** edit and Save. It applies to days not added yet; dates already there stay as they are.
+
+**Turn it off:** Turn off. Dates already there stay.
+
+**Check last night's run** (SQL Editor, read only):
+
+```sql
+select status, return_message, start_time
+from cron.job_run_details
+where jobid = (select jobid from cron.job where jobname = 'fill-auto-dates-nightly')
+order by start_time desc
+limit 3;
+```
+
+If a listing's "open to" date at `/admin/listings` is not 80 days ahead, that listing failed last night. It tries again every night. The reason is in the Postgres logs, "auto dates failed for listing".
