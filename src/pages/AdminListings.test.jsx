@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminListings from './AdminListings'
@@ -60,6 +61,45 @@ beforeEach(() => {
   supabase.auth.getSession.mockResolvedValue({
     data: { session: makeAuthSession({ user: { id: 'admin-1' } }) },
     error: null,
+  })
+})
+
+describe('Listings at the same time (00078)', () => {
+  it('switches a host on and says how many dates came back', async () => {
+    const calls = []
+    supabase.functions.invoke.mockImplementation(async (_name, { body }) => {
+      calls.push(body)
+      if (body.action === 'list') return { data: { listings: [] }, error: null }
+      if (body.action === 'parallel_hosts') {
+        return { data: { hosts: [{ id: 'h1', name: 'Two Brands', listings: ['Beads', 'Charms'], on: false }] }, error: null }
+      }
+      return { data: { ok: true, on: body.on, changed: 3 }, error: null }
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const toggle = await screen.findByRole('switch', { name: 'Two Brands can run listings at the same time' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText('Beads · Charms')).toBeInTheDocument()
+    await user.click(toggle)
+    expect(await screen.findByText('Two Brands can run listings at the same time. 3 dates came back.')).toBeInTheDocument()
+    expect(toggle).toBeChecked()
+    expect(calls).toContainEqual({ action: 'set_parallel', host_id: 'h1', on: true })
+  })
+
+  it('stays off when it could not save', async () => {
+    supabase.functions.invoke.mockImplementation(async (_name, { body }) => {
+      if (body.action === 'list') return { data: { listings: [] }, error: null }
+      if (body.action === 'parallel_hosts') {
+        return { data: { hosts: [{ id: 'h1', name: 'Two Brands', listings: ['Beads', 'Charms'], on: false }] }, error: null }
+      }
+      return { data: { error: 'host not found' }, error: null }
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const toggle = await screen.findByRole('switch', { name: /Two Brands/ })
+    await user.click(toggle)
+    expect(await screen.findByText('host not found')).toBeInTheDocument()
+    expect(toggle).not.toBeChecked()
   })
 })
 
@@ -226,5 +266,72 @@ describe('AdminListings', () => {
     renderPage()
 
     expect(await screen.findByText('Not authorised')).toBeInTheDocument()
+  })
+})
+
+describe('Dates that add themselves (00079)', () => {
+  function givenHost(autoDates, setResult = { data: { ok: true, added: 480 }, error: null }) {
+    const calls = []
+    supabase.functions.invoke.mockImplementation(async (_name, { body }) => {
+      calls.push(body)
+      if (body.action === 'list') return { data: { listings: [] }, error: null }
+      if (body.action === 'parallel_hosts') {
+        return { data: { hosts: [{ id: 'h1', name: 'Two Brands', listings: ['Beads'], on: true }] }, error: null }
+      }
+      if (body.action === 'auto_dates') return autoDates
+      if (body.action === 'set_auto_dates') return setResult
+      return { data: null, error: null }
+    })
+    return calls
+  }
+  const settings = {
+    on: false,
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    start_times: ['13:30', '15:30'],
+    closed_dates: [],
+    listings: [{ id: 'l1', title: 'Beads', last_date: '2027-01-13' }],
+  }
+
+  it('sends the days, times and closed days, and says how many dates were added', async () => {
+    const calls = givenHost({ data: { hosts: { h1: settings } }, error: null })
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(await screen.findByText('Beads: open to 13 Jan')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sun' }))
+    await user.type(screen.getByLabelText('Closed days'), '2999-02-06')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Turn on' }))
+
+    expect(await screen.findByText('Two Brands: 480 dates added.')).toBeInTheDocument()
+    expect(calls.find((body) => body.action === 'set_auto_dates')).toEqual({
+      action: 'set_auto_dates',
+      host_id: 'h1',
+      on: true,
+      weekdays: [1, 2, 3, 4, 5, 6],
+      start_times: ['13:30', '15:30'],
+      closed_dates: ['2999-02-06'],
+    })
+  })
+
+  it('can be turned off, and shows why a save was refused', async () => {
+    const calls = givenHost(
+      { data: { hosts: { h1: { ...settings, on: true } } }, error: null },
+      { data: { error: 'Those times overlap: Beads runs 120 minutes.' }, error: null },
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Those times overlap: Beads runs 120 minutes.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Turn off' }))
+    await waitFor(() => expect(calls.at(-1)).toEqual({ action: 'set_auto_dates', host_id: 'h1', on: false }))
+  })
+
+  it('stays hidden while the database does not have it yet', async () => {
+    givenHost({ data: null, error: new Error('missing') })
+    renderPage()
+    expect(await screen.findByRole('switch')).toBeInTheDocument()
+    expect(screen.queryByText(/Dates that add themselves/)).not.toBeInTheDocument()
   })
 })

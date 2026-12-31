@@ -7727,6 +7727,108 @@ body.lightbox-open {
   color: var(--text-h);
 }
 
+/* Hosts whose listings can run at the same time (/admin/listings) */
+.parallel-hosts__list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parallel-hosts__list > li {
+  border-bottom: 1px solid var(--border);
+}
+
+.parallel-hosts__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.parallel-hosts__name,
+.parallel-hosts__listings {
+  display: block;
+}
+
+.parallel-hosts__listings {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Dates that add themselves, under a host's switch */
+.auto-dates {
+  padding: 4px 0 24px;
+}
+
+.auto-dates__title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--text-h);
+}
+
+.auto-dates__state {
+  margin-left: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.auto-dates__listings,
+.auto-dates__times,
+.auto-dates__closed {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auto-dates__listings {
+  font-size: 14px;
+}
+
+.auto-dates .label {
+  display: block;
+  margin: 20px 0 8px;
+}
+
+.auto-dates__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.auto-dates__row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 220px;
+  min-height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--navy);
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+}
+
+.auto-dates__closed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auto-dates__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
 /* Cancellation policy */
 .cancellation-policy {
   margin-bottom: 20px;

@@ -1625,6 +1625,27 @@ describe('Hosting Next up', () => {
     expect(supabase.rpc).toHaveBeenCalledWith('host_session_guests', { p_session_ids: ['s-group'] })
   })
 
+  it('shows both listings booked at once for a host whose team can run them (00078)', async () => {
+    const startsAt = hoursFromNow(30)
+    givenData({
+      listings: [makeMyListing(), makeMyListing({ id: 'listing-2', title: 'Charm bracelets' })],
+      hostSessions: [
+        makeHostSession({ id: 's-1', starts_at: startsAt }),
+        makeHostSession({ id: 's-2', listing_id: 'listing-2', starts_at: startsAt, listings: { title: 'Charm bracelets' } }),
+      ],
+    })
+    supabase.__on('host_parallel_listings', 'select', { data: { host_id: 'host-1' }, error: null })
+    await renderHosting()
+
+    const next = sectionFor('Next up')
+    expect(await within(next).findByText('2 sessions booked')).toBeInTheDocument()
+    expect(within(next).getByRole('link', { name: 'View session at Latte art' })).toBeInTheDocument()
+    expect(within(next).getByRole('link', { name: 'View session at Charm bracelets' })).toHaveAttribute(
+      'href',
+      '/hosting?session=s-2',
+    )
+  })
+
   describe('with multiple locations (00059)', () => {
     const PLACES = [
       { id: 'loc-1', listing_id: 'listing-1', label: 'Studio', area: 'Bishan', position: 0, is_active: true },

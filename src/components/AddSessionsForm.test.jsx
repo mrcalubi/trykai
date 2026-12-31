@@ -327,6 +327,23 @@ describe('Also offer on another listing', () => {
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ alsoListingIds: ['listing-2'] }))
   })
 
+  it('says each listing takes its own bookings when they can run together (00078)', async () => {
+    const at = `${dateKeyFromToday(1)}T10:00:00+08:00`
+    const { user } = renderForm({
+      parallelListings: true,
+      otherListings: [{ id: 'listing-2', title: 'Pottery taster' }],
+      existingSessions: [
+        { id: 's9', listing_id: 'listing-2', starts_at: at, duration_mins: 90, status: 'open', bookings: [{ status: 'confirmed' }], listings: { title: 'Pottery taster' } },
+      ],
+    })
+    expect(screen.getByText('Each listing takes its own bookings, even at the same time.')).toBeInTheDocument()
+    expect(screen.queryByText(/Whichever gets booked first/)).not.toBeInTheDocument()
+    await pickDates(user, dateKeyFromToday(1))
+    await user.click(screen.getByRole('button', { name: '10:00 am' }))
+    expect(screen.queryByText(/skipped for clashes/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Shared with/)).not.toBeInTheDocument()
+  })
+
   it('lists each listing when there are several', () => {
     renderForm({
       otherListings: [
