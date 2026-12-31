@@ -65,8 +65,15 @@ function useRouteTitle() {
   }, [title])
 }
 
+/** Create listing, Edit listing and open chats: a block of links would only lead people away mid-task. */
+function useHideFooter() {
+  const matches = useMatches()
+  return Boolean(matches[matches.length - 1]?.handle?.hideFooter)
+}
+
 function AppLayout() {
   useRouteTitle()
+  const hideFooter = useHideFooter()
   return (
     <>
       <ScrollRestoration />
@@ -76,7 +83,7 @@ function AppLayout() {
         <BackButton />
         <Outlet />
       </BackSlotProvider>
-      <Footer />
+      {hideFooter ? null : <Footer />}
     </>
   )
 }
@@ -100,7 +107,7 @@ function appRoutes() {
         <Route path="/join/:code" handle={{ title: 'Join a booking' }} element={<JoinBooking />} />
         <Route path="/u/:id" element={<Profile />} />
         <Route
-          path="/create-listing" handle={{ title: 'Create a listing' }}
+          path="/create-listing" handle={{ title: 'Create a listing', hideFooter: true }}
           element={
             <RequireAuth>
               <CreateListing />
@@ -116,7 +123,7 @@ function appRoutes() {
           }
         />
         <Route
-          path="/edit-listing/:id" handle={{ title: 'Edit listing' }}
+          path="/edit-listing/:id" handle={{ title: 'Edit listing', hideFooter: true }}
           element={
             <RequireAuth>
               <EditListing />
@@ -211,7 +218,7 @@ function appRoutes() {
             }
           />
           <Route
-            path="/messages/ask/:inquiryId" handle={{ title: 'Messages' }}
+            path="/messages/ask/:inquiryId" handle={{ title: 'Messages', hideFooter: true }}
             element={
               <RequireAuth>
                 <MessageThreadPage kind="inquiry" />
@@ -219,7 +226,7 @@ function appRoutes() {
             }
           />
           <Route
-            path="/messages/:bookingId" handle={{ title: 'Messages' }}
+            path="/messages/:bookingId" handle={{ title: 'Messages', hideFooter: true }}
             element={
               <RequireAuth>
                 <MessageThreadPage />
