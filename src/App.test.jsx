@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('App chrome', () => {
-  it('shows the top nav and footer on every page', async () => {
+  it('shows the top nav and footer', async () => {
     renderAt('/')
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
@@ -40,6 +40,39 @@ describe('App chrome', () => {
 
     expect(await screen.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Dispute Policy' })).toBeInTheDocument()
+  })
+
+  it.each(['/create-listing', '/edit-listing/l1', '/messages/b1', '/messages/ask/q1'])(
+    'leaves the footer off %s',
+    async (path) => {
+      supabase.auth.getSession.mockResolvedValue({
+        data: { session: makeAuthSession() },
+        error: null,
+      })
+      const host = { is_host: true, verification_status: 'approved', stripe_payouts_enabled: true }
+      supabase.rpc.mockImplementation(async (fn) => ({
+        data: fn === 'my_account' || fn === 'my_verification' ? [host] : null,
+        error: null,
+      }))
+      renderAt(path)
+
+      expect(await screen.findByRole('banner')).toBeInTheDocument()
+      await waitFor(() => expect(supabase.auth.getSession).toHaveBeenCalled())
+      expect(window.location.pathname).toBe(path)
+      expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(['/messages', '/settings', '/listings/l1'])('keeps the footer on %s', async (path) => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: makeAuthSession() }, error: null })
+    supabase.__on('listings', 'select', {
+      data: { id: 'l1', title: 'Latte art', host_id: 'host-1', photo_urls: [] },
+      error: null,
+    })
+    renderAt(path)
+
+    expect(await screen.findByRole('contentinfo')).toBeInTheDocument()
+    expect(window.location.pathname).toBe(path)
   })
 
   it('shows a not-found page on an unknown path', async () => {

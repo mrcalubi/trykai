@@ -5,8 +5,15 @@
 //                                                        team or on the host's fix
 //   { action: 'review', listing_id, decision, note }     approve, or ask for a
 //                                                        change; emails the host
+//   { action: 'parallel_hosts' }                         hosts with 2+ live listings
+//   { action: 'set_parallel', host_id, on }              let a host's listings run
+//                                                        at the same time (00078)
+//   { action: 'auto_dates' }                             days and times that add
+//                                                        themselves (00079)
+//   { action: 'set_auto_dates', host_id, on, weekdays, start_times, closed_dates }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { autoDatesByHost, readAutoDates } from '../_shared/autoDates.ts'
 import {
   listingApprovedHtml,
   listingApprovedSubject,
@@ -17,6 +24,7 @@ import {
 import { asRecord, jsonResponse, textResponse } from '../_shared/http.ts'
 import { prepareListingReview } from '../_shared/listingReview.ts'
 import { loadListingPlaceNames } from '../_shared/locations.ts'
+import { parallelHosts } from '../_shared/parallelHosts.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -201,6 +209,63 @@ async function review(reviewerId: string, body: Record<string, unknown>) {
   return jsonResponse({ ok: true, decision: prepared.decision })
 }
 
+async function listParallelHosts() {
+  const admin = adminClient()
+  const [{ data: rows, error }, { data: onRows, error: onError }] = await Promise.all([
+    admin
+      .from('listings')
+      .select('title, host_id, users!host_id (display_name, full_name)')
+      .eq('is_active', true)
+      .eq('review_status', 'approved')
+      .order('created_at', { ascending: true }),
+    admin.from('host_parallel_listings').select('host_id'),
+  ])
+  if (error || onError) return jsonResponse({ error: (error ?? onError)?.message }, 500)
+  // deno-lint-ignore no-explicit-any
+  return jsonResponse({ hosts: parallelHosts((rows ?? []) as any[], (onRows ?? []).map((row) => row.host_id)) })
+}
+
+async function setParallel(adminId: string, body: Record<string, unknown>) {
+  const hostId = typeof body.host_id === 'string' ? body.host_id : ''
+  if (!UUID.test(hostId)) return jsonResponse({ error: 'host_id is required' }, 400)
+  if (typeof body.on !== 'boolean') return jsonResponse({ error: 'on must be true or false' }, 400)
+  const { data, error } = await adminClient().rpc('set_host_parallel_listings', {
+    p_host_id: hostId,
+    p_on: body.on,
+  })
+  if (error) return jsonResponse({ error: error.message }, 400)
+  console.log('parallel listings', JSON.stringify({ host_id: hostId, on: body.on, changed: data, by: adminId }))
+  return jsonResponse({ ok: true, on: body.on, changed: data ?? 0 })
+}
+
+async function listAutoDates() {
+  const { data, error } = await adminClient().rpc('admin_auto_dates')
+  if (error) return jsonResponse({ error: error.message }, 500)
+  return jsonResponse({ hosts: autoDatesByHost(data ?? []) })
+}
+
+async function setAutoDates(adminId: string, body: Record<string, unknown>) {
+  const hostId = typeof body.host_id === 'string' ? body.host_id : ''
+  if (!UUID.test(hostId)) return jsonResponse({ error: 'host_id is required' }, 400)
+  if (typeof body.on !== 'boolean') return jsonResponse({ error: 'on must be true or false' }, 400)
+  let settings: { weekdays: number[]; times: string[]; closed: string[] } | null = null
+  if (body.on) {
+    const read = readAutoDates(body)
+    if (!read.ok) return jsonResponse({ error: read.error }, 400)
+    settings = read
+  }
+  const { data, error } = await adminClient().rpc('set_host_auto_dates', {
+    p_host_id: hostId,
+    p_on: body.on,
+    p_weekdays: settings?.weekdays ?? null,
+    p_start_times: settings?.times ?? null,
+    p_closed_dates: settings?.closed ?? null,
+  })
+  if (error) return jsonResponse({ error: error.message }, 400)
+  console.log('auto dates', JSON.stringify({ host_id: hostId, on: body.on, added: data, by: adminId }))
+  return jsonResponse({ ok: true, on: body.on, added: data ?? 0 })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return textResponse('ok')
 
@@ -211,6 +276,10 @@ Deno.serve(async (req) => {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
     if (body.action === 'list') return await listQueue()
     if (body.action === 'review') return await review(auth.userId, body)
+    if (body.action === 'parallel_hosts') return await listParallelHosts()
+    if (body.action === 'set_parallel') return await setParallel(auth.userId, body)
+    if (body.action === 'auto_dates') return await listAutoDates()
+    if (body.action === 'set_auto_dates') return await setAutoDates(auth.userId, body)
     return jsonResponse({ error: 'Unknown action' }, 400)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected error'
